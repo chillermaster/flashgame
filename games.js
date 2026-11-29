@@ -75,5 +75,6 @@ window.GAMES = [
   { title:"제국의 금괴 : 금괴 돌리기", sub:"음악이 멈추면 금괴를 쥔 갱단이 끌려간다", tags:["액션","서부","12인"], post:54, play:"imperial-gold.html", verify:"imperial-gold-verify.html" },
   { title:"마녀솥 회합 : 스프 속 첩자", sub:"8~12인 마녀 솥에 숨은 첩자를 찾아라", tags:["카드","보드게임","추리"], post:57, play:"witch-cauldron.html", verify:"witch-cauldron-verify.html", new:true },
   { title:"마법사 도서관 정리", sub:"흩어진 마도서를 먼저 정리하는 VS AI 퍼즐", tags:["퍼즐","전략","로웬"], post:58, play:"rowen-library.html", verify:"rowen-library-verify.html", new:true },
+  { title:"룬 봉인 해독전", sub:"숫자야구로 붙는 VS AI 두뇌 결투 · 디버프 난이도", tags:["퍼즐","전략","두뇌"], post:0, play:"rune-cipher-duel.html", verify:"rune-cipher-duel-verify.html", new:true },
 
 ];

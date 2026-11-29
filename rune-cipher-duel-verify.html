@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>룬 봉인 해독전 — 점수검증기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%;background:radial-gradient(ellipse at 50% 0%,#1d2160,#07081a 70%) fixed;color:#eef0ff}
+body{font-family:system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;touch-action:manipulation;-webkit-tap-highlight-color:transparent;padding:max(16px,env(safe-area-inset-top)) 12px max(24px,env(safe-area-inset-bottom))}
+.box{max-width:520px;margin:0 auto;background:rgba(18,20,50,.94);border:2px solid #f3c969;border-radius:16px;padding:18px 16px;box-shadow:0 14px 40px rgba(0,0,0,.5)}
+h1{font-family:'Black Han Sans',system-ui,sans-serif;font-weight:400;text-align:center;font-size:clamp(24px,7vw,32px);color:#f3c969;text-shadow:0 3px 0 #5a3b0a,0 0 20px rgba(243,201,105,.45);line-height:1.25}
+.sub{text-align:center;font-size:13px;color:#7ff6ff;font-weight:800;letter-spacing:.12em;margin-top:4px}
+p.help{font-size:13px;line-height:1.6;color:#c9cdf2;margin:12px 0 8px}
+textarea{width:100%;height:12em;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#f3efff;color:#1d1640;border:2px solid #3a3f80;border-radius:10px;padding:9px;resize:vertical}
+.btns{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:9px}
+button{font-family:inherit;touch-action:manipulation;cursor:pointer;border-radius:11px}
+.go{border:0;background:linear-gradient(#ffd77a,#c9902c);color:#2b1a02;font-family:'Black Han Sans',system-ui,sans-serif;font-size:19px;padding:11px;box-shadow:0 4px 0 #6e4a0c}
+.sec{border:2px solid #3a3f80;background:#181b44;color:#eef0ff;font-size:14px;font-weight:800;padding:9px}
+#out{margin-top:14px}
+.verdict{text-align:center;border-radius:12px;padding:14px 10px;font-family:'Black Han Sans',system-ui,sans-serif;font-size:24px;line-height:1.3}
+.verdict small{display:block;font-family:system-ui,sans-serif;font-size:13px;font-weight:700;margin-top:4px;opacity:.92}
+.ok{background:linear-gradient(#2f7a38,#1d4f25);border:2px solid #8fe36b;color:#eaffdf}
+.bad{background:linear-gradient(#7a2f3a,#4f1d25);border:2px solid #ff8f9a;color:#ffe6e9}
+.warn{margin-top:8px;font-size:12.5px;line-height:1.55;color:#ffd479;background:#1d2050;border-radius:9px;padding:8px 10px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:13.5px;margin-top:12px;background:#14163a;border-radius:10px;padding:10px 12px}
+dt{color:#c9b0ff;font-weight:800}dd{text-align:right;word-break:keep-all}
+.score{text-align:center;font-family:'Black Han Sans',system-ui,sans-serif;font-size:42px;color:#f3c969;margin-top:10px;text-shadow:0 0 16px rgba(243,201,105,.45)}
+.calc{font-size:12px;color:#c4c8f0;text-align:center;line-height:1.6;margin-top:4px}
+a.game{display:block;text-align:center;margin-top:14px;color:#7ff6ff;font-weight:800;text-decoration:none;font-size:14px}
+</style>
+</head>
+<body>
+<div class="box">
+ <h1>🔎 룬 봉인 해독전<br>점수검증기</h1>
+ <div class="sub">🔐 숫자야구 · VS AI</div>
+ <p class="help">게임이 끝나고 복사한 기록을 그대로 붙여넣으세요. 검증코드(<b>RD1.</b>로 시작)만 넣어도 됩니다. 이름·결과·점수 중 하나라도 고치면 검증에 실패합니다.</p>
+ <textarea id="inp" placeholder="🔐 룬 봉인 해독전 — 숫자야구 VS AI 기록&#10;👤 플레이어: …&#10;…&#10;🔐 검증코드: RD1.…"></textarea>
+ <div class="btns"><button class="go" id="bGo">🔎 검증하기</button><button class="sec" id="bClr">지우기</button></div>
+ <div id="out"></div>
+ <a class="game" href="https://chillermaster.github.io/flashgame/rune-cipher-duel.html" target="_blank" rel="noopener">🔐 룬 봉인 해독전 하러 가기</a>
+</div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const SALT='runecipherduel/luca/v1#3a71-f0d9';
+const MAXR=12;
+const TIERS=[{e:'🌱',n:'견습 봉인술사 핀',M:1.0},{e:'📘',n:'숙련 봉인술사 오렐',M:1.3},{e:'🔮',n:'대봉인술사 세라핀',M:1.7},{e:'👁️',n:'봉인의 현자',M:2.1}];
+const DEBUFFS=[{e:'⏳',n:'모래시계',M:1.2},{e:'🌫️',n:'짙은 안개',M:1.2},{e:'📜',n:'메모 봉인',M:1.1},{e:'🕯️',n:'꺼져가는 촛불',M:1.3},{e:'💠',n:'다섯째 룬',M:1.5},{e:'⚡',n:'선수 박탈',M:1.15},{e:'🧿',n:'투시안',M:1.25}];
+const RES_N=['💀 패배','🤝 무승부','🏆 승리','⛓️ 교착'];
+function h53(str,s){let h1=0xdeadbeef^s,h2=0x41c6ce57^s;for(let i=0;i<str.length;i++){const ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677)}
+ h1=Math.imul(h1^(h1>>>16),2246822507);h1^=Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507);h2^=Math.imul(h1^(h1>>>13),3266489909);return 4294967296*(2097151&h2)+(h1>>>0)}
+function sign(p){const s=SALT+'|'+p+'|'+SALT.length;const a=h53(s,11),b=h53(s+a,173);return(a.toString(36).padStart(11,'0')+b.toString(36).padStart(11,'0')).toUpperCase()}
+function b64d(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new TextDecoder('utf-8',{fatal:true}).decode(u)}
+function multOf(tier,mask){let m=TIERS[tier].M;DEBUFFS.forEach((d,i)=>{if(mask>>i&1)m*=d.M});return Math.round(m*1000)/1000}
+function calc(tier,mask,res,round,bs,bb,secs){const tb=Math.max(0,480-secs);let base;
+ if(res===2)base=1000+(MAXR-round)*100+tb;else if(res===1)base=500+(MAXR-round)*50+Math.floor(tb/2);else if(res===3)base=300+bs*40+bb*15;else base=bs*40+bb*15;
+ const mult=multOf(tier,mask);return{base,tb,mult,score:Math.round(base*mult)}}
+function calcText(res,round,bs,bb,C){const m=C.mult;
+ if(res===2)return`(승리 1000 + 남은 라운드 ${MAXR-round}×100 + 시간 보너스 ${C.tb}) × ${m}`;
+ if(res===1)return`(무승부 500 + 남은 라운드 ${MAXR-round}×50 + 시간 보너스 ${Math.floor(C.tb/2)}) × ${m}`;
+ if(res===3)return`(교착 300 + ${bs}S×40 + ${bb}B×15) × ${m}`;
+ return`(최고 판정 ${bs}S×40 + ${bb}B×15) × ${m}`}
+const fmt=n=>Number(n).toLocaleString('ko-KR');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function fail(msg){$('out').innerHTML=`<div class="verdict bad">❌ 검증 실패<small>${esc(msg)}</small></div>`}
+function line(text,re){const m=text.match(re);return m?m[1].trim():null}
+function verify(){
+ const text=$('inp').value.trim();if(!text){fail('기록을 붙여넣어 주세요.');return}
+ const m=text.match(/RD1\.([A-Za-z0-9_-]+)\.([0-9A-Z]{22})/);if(!m){fail('검증코드(RD1.…)를 찾지 못했습니다.');return}
+ let payload;try{payload=b64d(m[1])}catch(e){fail('검증코드가 손상되었습니다.');return}
+ if(sign(payload)!==m[2]){fail('서명이 맞지 않습니다. 기록이 변조되었을 수 있습니다.');return}
+ const f=payload.split('~');if(f.length!==11||f[0]!=='1'){fail('지원하지 않는 기록 형식입니다.');return}
+ const name=f[1];const[tier,mask,res,round,bs,bb,secs]=f.slice(2,9).map(Number);const date=f[9],score=+f[10];
+ const N=(mask>>4&1)?5:4;
+ const ints=[tier,mask,res,round,bs,bb,secs,score];
+ if(ints.some(x=>!Number.isInteger(x)||x<0)||tier>3||mask>127||res>3||round<1||round>MAXR||bs+bb>N||(bs===N-1&&bb>0)||((res===1||res===2)?bs!==N:bs>=N)||(res===3&&round!==MAXR)||secs>36000||!/^\d{8}$/.test(date)){fail('기록 값이 올바르지 않습니다.');return}
+ const C=calc(tier,mask,res,round,bs,bb,secs);if(C.score!==score){fail('점수 계산이 맞지 않습니다.');return}
+ const warns=[];
+ const ps=line(text,/💯\s*점수:\s*([\d,]+)/);if(ps!==null&&+ps.replace(/,/g,'')!==score)warns.push(`붙여넣은 글의 점수(${ps})가 검증코드의 점수(${fmt(score)})와 다릅니다.`);
+ const pn=line(text,/👤\s*플레이어:\s*(.+)/);if(pn!==null&&pn!==name)warns.push(`붙여넣은 글의 이름(${pn})이 검증코드의 이름(${name})과 다릅니다.`);
+ const pr=line(text,/🏆\s*결과:\s*(.+)/);if(pr!==null&&!pr.startsWith(RES_N[res].slice(2).trim()))warns.push(`붙여넣은 글의 결과(${pr})가 검증코드의 결과(${RES_N[res]})와 다릅니다.`);
+ const t=TIERS[tier];const dbs=DEBUFFS.filter((d,i)=>mask>>i&1);const dbm=Math.round(dbs.reduce((a,d)=>a*d.M,1)*1000)/1000;
+ const ds=date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6),pt=Math.floor(secs/60)+'분 '+(secs%60)+'초';const bad=warns.length>0;
+ const det=res===2?`${round}라운드 해독`:res===1?`${round}라운드 동시 해독`:res===3?'12라운드 소진':`${round}라운드에 종료`;
+ $('out').innerHTML=`<div class="verdict ${bad?'bad':'ok'}">${bad?'⚠️ 코드는 진짜, 본문이 다름':'✅ 진짜 기록입니다'}<small>${bad?'검증코드 기준 값을 믿어 주세요':'룬 봉인 해독전에서 실제로 남긴 기록이에요'}</small></div>
+ ${warns.map(w=>`<div class="warn">⚠️ ${esc(w)}</div>`).join('')}
+ <div class="score">${fmt(score)}점</div>
+ <div class="calc">${calcText(res,round,bs,bb,C)}</div>
+ <dl><dt>👤 플레이어</dt><dd>${esc(name)}</dd><dt>🏆 결과</dt><dd>${RES_N[res]} (${det})</dd>
+ <dt>🧙 상대</dt><dd>${t.e} ${t.n} (×${t.M})</dd><dt>☠️ 디버프</dt><dd>${dbs.length?dbs.map(d=>d.e+d.n).join(' · ')+` (×${dbm})`:'없음'}</dd>
+ <dt>🔢 상대 봉인</dt><dd>${N}자리</dd><dt>🎯 최고 판정</dt><dd>${bs}S ${bb}B</dd><dt>⌛ 생각한 시간</dt><dd>${pt}</dd><dt>✖️ 최종 배율</dt><dd>×${C.mult}</dd><dt>📅 날짜</dt><dd>${ds}</dd></dl>`}
+$('bGo').onclick=verify;
+$('bClr').onclick=()=>{$('inp').value='';$('out').innerHTML='';$('inp').focus()};
+let lt=0;document.addEventListener('touchend',e=>{if(e.target.closest('input,textarea'))return;const n=Date.now();if(n-lt<350){e.preventDefault();const b=e.target.closest('button');if(b)b.click()}lt=n},{passive:false});
+document.addEventListener('dblclick',e=>e.preventDefault());
+document.addEventListener('gesturestart',e=>e.preventDefault());
+</script>
+</body>
+</html>
