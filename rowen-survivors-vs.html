@@ -539,7 +539,7 @@ class Arena{
   m.dead=true;this.kills++;
   if(m.xp>0)this.orbs.push({x:m.x,z:m.z,v:m.xp*(1+this.m.t/300),t:0,big:m.elite||!!m.boss});
   if(this.leech>0)this.heal(this.leech);
-  this.fx.push({k:'die',x:m.x,z:m.z,ti:m.def.i,el:m.elite?1:0,b:m.boss?1:0,r:m.r});
+  if(!m.boss)this.fx.push({k:'die',x:m.x,z:m.z,ti:m.def.i,el:m.elite?1:0,r:m.r});
   if(m.elite)this.eliteKills++;
   if(!m.boss){const d=Math.hypot(m.x-this.hx,m.z-this.hz),w=d>=8?1.5:d>=5?1:d>=2.5?0.65:0.4;this.addRift((m.elite?5:m.cursed?2:1)*w);this.fx.push({k:'rgk',w})}
   if(m.boss){
@@ -979,8 +979,8 @@ class View{
  addRing(x,z,r0,r1,col,life,y,disc){this.fxRings.push({x,z,r0,r1,c:hexRGB(col),t:0,l:life,y:y||.08,disc:!!disc})}
  onFx(e,A,isP,G){
   switch(e.k){
-   case'die':{const def=S.MONS[e.ti];this.dying.push({x:e.x,z:e.z,ti:e.ti,s:e.r/def.r,t:0,fly:def.fly,el:e.el});
-    this.sparkBurst(e.x,.5,e.z,e.el?16:(e.b?0:4),e.el?0xc05aff:MON_COL[e.ti],3,.45,e.el?1.3:.8);if(isP)G.sfx('kill');break}
+   case'die':{const def=S.MONS[e.ti];if(!def)break;this.dying.push({x:e.x,z:e.z,ti:e.ti,s:e.r/def.r,t:0,fly:def.fly,el:e.el});
+    this.sparkBurst(e.x,.5,e.z,e.el?16:4,e.el?0xc05aff:MON_COL[e.ti],3,.45,e.el?1.3:.8);if(isP)G.sfx('kill');break}
    case'num':{if(!(e.c||e.b||e.v>=400))break;const nw=performance.now();if(e.b){if(nw-(this.bnT||0)<(e.c?90:200))break;this.bnT=nw}else{if(nw-(this.cnT||0)<45)break;this.cnT=nw}G.num(this.side,e.x,1.2+e.h,e.z,e.v,e.c?'c':e.b?'b':'');break}
    case'slash':this.addRing(e.x,e.z,e.r*.6,e.r,0xe8f0ff,.22,.5);this.addRing(e.x,e.z,e.r*.9,e.r*1.05,0xffffff,.14,.4,true);if(isP)G.sfx('slash');break;
    case'nova':this.addRing(e.x,e.z,.5,e.r,0x6fc8ff,.4,.3);this.addRing(e.x,e.z,.3,e.r,0x2a5adf,.35,.1,true);this.sparkBurst(e.x,.4,e.z,12,0xcff4ff,e.r*1.4,.45,.8,1);if(isP)G.sfx('nova');break;
@@ -1325,7 +1325,7 @@ $('bCopy').onclick=()=>{const t=$('recT').value;const ok=()=>{$('bCopy').textCon
 /* ---------- 루프 ---------- */
 function drainFx(){
  const ar=[match.P,match.A];
- for(let i=0;i<2;i++){const a=ar[i],v=views[i];for(const e of a.fx)v.onFx(e,a,i===0&&!demo,G);a.fx.length=0}
+ for(let i=0;i<2;i++){const a=ar[i],v=views[i];const list=a.fx;a.fx=[];for(const e of list){try{v.onFx(e,a,i===0&&!demo,G)}catch(err){console.error('fx',e.k,err)}}}
  if(match.events.length){for(const e of match.events){if(e.k==='mid'){if(!demo){banner(`⚠️ 중간보스 출현!<small>${e.b.e} ${e.b.n} — 먼저 쓰러뜨려 상대에게 정예를 풀어라</small>`,2.6);sfx('boss')}}
   else if(e.k==='final'){if(!demo){banner(`👁️ 검은 첨탑의 군주 강림!<small>말레크를 먼저 쓰러뜨리면 승리 · 30초마다 분노</small>`,3.2);sfx('boss')}}}match.events.length=0}
  if(!demo){const P=match.P;if(P.hp<lastHp-.5){const d=lastHp-P.hp;if(d>=8)num(0,P.hx,2.2,P.hz,Math.round(d),'p');sfx('hurt')}lastHp=P.hp}
@@ -1337,7 +1337,7 @@ function frame(now){
  const running=state==='play'||(state==='menu'&&demo);
  if(running&&match&&!match.over){
   acc+=dt;let n=0;
-  while(acc>=STEP&&n<6){if(!demo)match.input=readInput();match.step(STEP);n++;acc-=STEP;drainFx();
+  while(acc>=STEP&&n<6){if(!demo)match.input=readInput();try{match.step(STEP)}catch(err){console.error('step',err)}n++;acc-=STEP;drainFx();
    if(match.over)break;if(!demo&&match.P.pending>0){openCards();acc=0;break}}
   if(n>=6)acc=0;
  }
@@ -1348,14 +1348,14 @@ function frame(now){
  if(state==='ending'){endT+=dt;if(endT>2.2)finish()}
  const fdt=(state==='cards'||state==='pause')?0:(state==='ending'?dt*.35:dt);
  time+=fdt;
- if(match){const ar=[match.P,match.A];for(let i=0;i<2;i++){views[i].tint(match.t,match.finalOn);views[i].sync(ar[i],fdt,time,G)}}
+ if(match){const ar=[match.P,match.A];for(let i=0;i<2;i++){try{views[i].tint(match.t,match.finalOn);views[i].sync(ar[i],fdt,time,G)}catch(err){console.error('sync',err)}}}
  updNums(fdt);
  if(bannerT>0){bannerT-=dt;if(bannerT<=0)$('banner').style.opacity=0}
  hudT-=dt;if(hudT<=0&&match&&state!=='menu'){hudT=.12;updHud()}
  for(let i=0;i<2;i++){const r=rects[i],y=H-r.y-r.h;renderer.setViewport(r.x,y,r.w,r.h);renderer.setScissor(r.x,y,r.w,r.h);renderer.render(views[i].scene,views[i].cam)}
 }
 applyQuality();layout();buildMenu();newMatch(true);showHud(false);requestAnimationFrame(frame);
-window.__RVS={get match(){return match},get state(){return state},views,startGame,finish,pickCard,cfg};
+window.__RVS={get match(){return match},get state(){return state},views,startGame,finish,pickCard,cfg,drainFx};
 })();
 </script>
 </body>
