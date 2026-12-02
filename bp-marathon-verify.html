@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>혈압 마라톤 1000 점수검증기</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:#0b0e14;color:#f2f4ff;font-family:system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;touch-action:manipulation}
+body{min-height:100vh;padding:16px;background:radial-gradient(ellipse at 50% 0%,#3d0f22,#0b0e14 70%)}
+.card{max-width:520px;margin:0 auto;background:linear-gradient(180deg,#1c1424e6,#0d0b14f2);border:1px solid #ffffff22;border-radius:18px;padding:18px 16px;box-shadow:0 10px 40px #0009}
+h1{font-size:22px;text-align:center}
+h1 b{color:#ff3d6e;text-shadow:0 0 12px #ff3d6e88}
+p.s{text-align:center;font-size:13px;opacity:.75;margin:6px 0 12px;line-height:1.5}
+textarea{width:100%;height:250px;border-radius:10px;border:1px solid #ffffff30;background:#000b;color:#fde;font-size:13px;padding:10px;resize:vertical;font-family:inherit;line-height:1.5}
+.btn{display:block;width:100%;padding:13px;border-radius:12px;border:0;font-size:16px;font-weight:800;margin-top:10px;cursor:pointer;font-family:inherit;text-align:center;text-decoration:none;color:#fff;background:#ffffff1c}
+.btn.big{background:linear-gradient(90deg,#ff3d6e,#ffb13d);color:#1a0a10}
+#out{margin-top:14px}
+.vd{font-size:22px;font-weight:900;text-align:center;padding:14px;border-radius:12px;margin-bottom:10px}
+.ok{background:#16c47a26;border:1px solid #16c47a;color:#5dffae}
+.ng{background:#ff335526;border:1px solid #ff3355;color:#ff8095}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:6px 2px;border-bottom:1px dashed #ffffff18;font-size:14px}
+.kv b{color:#ffe14d;text-align:right}
+.ck{font-size:13px;padding:4px 2px;line-height:1.5}
+.ck.x{color:#ff8095}
+.ck.o{color:#9fe8c0}
+h3{font-size:14px;margin:14px 0 6px;opacity:.9}
+</style>
+</head>
+<body>
+<div class="card">
+ <h1>🔍 혈압 <b>마라톤</b> 1000 점수검증기</h1>
+ <p class="s">게임 결과 화면에서 복사한 기록을 그대로 붙여넣고<br>검증 버튼을 눌러 주세요.</p>
+ <textarea id="t" placeholder="🩸 혈압 마라톤 1000 기록&#10;👤 이름: ...&#10;🏆 점수: ...&#10;...&#10;🔐 검증코드: BP-XXXX-XXXX-XXXX"></textarea>
+ <button class="btn big" id="go">✅ 검증하기</button>
+ <div id="out"></div>
+ <a class="btn" href="https://chillermaster.github.io/flashgame/bp-marathon.html" target="_blank" rel="noopener">🏃 게임 하러 가기</a>
+</div>
+<script>
+'use strict';
+const DIFF={'순한 맛':{id:'mild',mul:'0.80'},'보통 맛':{id:'normal',mul:'1.00'},'혈압 MAX':{id:'max',mul:'1.30'}};
+const STATUS=['우승','완주 실패','시간 종료','기권'];
+function bpHash(str){
+ const s=str+'#BPMARATHON-chillermaster-flashgame-2026';
+ let h1=0x811c9dc5,h2=0x9e3779b9,h3=0x85ebca6b;
+ for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,0x01000193);h2=Math.imul(h2^(c+i),0x5bd1e995);h2^=h2>>>15;h3=Math.imul(h3+c,0xc2b2ae35)^(h3>>>13);}
+ h1^=h2>>>7;h2^=h3>>>11;h3^=h1>>>5;
+ const hx=n=>(n>>>0).toString(16).toUpperCase().padStart(8,'0');
+ return 'BP-'+hx(h1).slice(0,4)+'-'+hx(h2).slice(0,4)+'-'+hx(h3).slice(0,4);
+}
+function canon(r){return['BP1',r.name,r.score,r.rank,r.N,r.laps,r.time,r.diff,r.kills,r.disrupt,r.goals,r.rerolls,r.deaths,r.jackpot,r.dud,r.trap,r.maxBp,r.status,r.date].join('|');}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function parse(txt){
+ const L=txt.replace(/\r/g,'').split('\n').map(s=>s.trim()).filter(Boolean);
+ const ni=L.findIndex(l=>/이름\s*:/.test(l));if(ni<0)return null;
+ const r={name:L[ni].replace(/^.*?이름\s*:\s*/,'').trim()};
+ const rest=L.slice(ni+1),all=rest.join('\n');
+ const num=re=>{const m=all.match(re);return m?parseInt(m[1].replace(/,/g,''),10):null;};
+ r.score=num(/점수\s*:\s*([\d,]+)/);
+ const rl=all.match(/결과\s*:\s*(우승|완주 실패|시간 종료|기권)\s*·\s*(\d+)위\s*\/\s*(\d+)명/);
+ r.status=rl?rl[1]:null;r.rank=rl?+rl[2]:null;r.N=rl?+rl[3]:null;
+ r.laps=num(/바퀴\s*:\s*(\d+)\s*\/\s*1000/);
+ const tm=all.match(/시간\s*:\s*(\d+:\d{2}\.\d)/);r.time=tm?tm[1]:null;
+ const dm=all.match(/난이도\s*:\s*(순한 맛|보통 맛|혈압 MAX)\s*\(x(\d\.\d{2})\)/);r.diffNm=dm?dm[1]:null;r.mult=dm?dm[2]:null;r.diff=dm?DIFF[dm[1]].id:null;
+ const bm=all.match(/내역\s*:\s*바퀴\s*(\d+)\s*\+\s*순위\s*(\d+)\s*\+\s*시간\s*(\d+)\s*=\s*(\d+)\s*×\s*(\d\.\d{2})/);
+ r.bLaps=bm?+bm[1]:null;r.rb=bm?+bm[2]:null;r.tb=bm?+bm[3]:null;r.base=bm?+bm[4]:null;r.bMult=bm?bm[5]:null;
+ r.kills=num(/처치\s*(\d+)/);r.disrupt=num(/방해\s*(\d+)/);r.goals=num(/골인\s*(\d+)/);r.rerolls=num(/리롤\s*(\d+)/);r.deaths=num(/사망\s*(\d+)/);
+ r.jackpot=num(/잭팟\s*(\d+)/);r.dud=num(/꽝\s*(\d+)/);r.trap=num(/함정\s*(\d+)/);
+ r.maxBp=num(/최고 혈압\s*:\s*(\d+)/);
+ const dt=all.match(/(\d{4}-\d{2}-\d{2} \d{2}:\d{2})/);r.date=dt?dt[1]:null;
+ const cm=txt.match(/(BP-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4})/i);r.code=cm?cm[1].toUpperCase():null;
+ return r;
+}
+function verify(){
+ const out=document.getElementById('out'),r=parse(document.getElementById('t').value);
+ if(!r){out.innerHTML='<div class="vd ng">❌ 기록을 읽을 수 없어요</div><p class="s">게임에서 복사한 기록 전체를 붙여넣어 주세요.</p>';return;}
+ const need=['score','status','rank','N','laps','time','diff','mult','bLaps','rb','tb','base','kills','disrupt','goals','rerolls','deaths','jackpot','dud','trap','maxBp','date','code'];
+ const miss=need.filter(k=>r[k]===null||r[k]===undefined);
+ if(miss.length){out.innerHTML='<div class="vd ng">❌ 기록 일부가 빠져 있어요</div><p class="s">누락: '+esc(miss.join(', '))+'<br>기록 전체를 그대로 붙여넣어 주세요.</p>';return;}
+ const ck=[],add=(ok,msg)=>ck.push({ok,msg});
+ const codeOK=bpHash(canon(r))===r.code;
+ add(codeOK,codeOK?'검증코드 일치 — 기록이 수정되지 않았어요':'검증코드 불일치 — 기록 내용이 바뀌었거나 손상됐어요');
+ const ts=r.time.split(':'),ds=(+ts[0])*600+Math.round(parseFloat(ts[1])*10),sec=Math.floor(ds/10);
+ const expRb=r.status==='기권'?0:(r.N-r.rank)*50;
+ const expTb=r.status==='우승'?Math.max(0,900-sec):0;
+ const expBase=r.laps+expRb+expTb,mul=parseFloat(r.mult),expScore=Math.round(expBase*mul);
+ add(r.N===10||r.N===12,'참가 인원 '+r.N+'명');
+ add(r.rank>=1&&r.rank<=r.N,'순위 '+r.rank+'위 / '+r.N+'명');
+ add(r.bLaps===r.laps&&r.laps>=0&&r.laps<=1000,'바퀴 '+r.laps+' / 1000');
+ add(r.rb===expRb,'순위 보너스 '+r.rb+(r.status==='기권'?' (기권 시 0)':' = ('+r.N+'−'+r.rank+')×50'));
+ add(r.tb===expTb,'시간 보너스 '+r.tb+(r.status==='우승'?' = 900−'+sec+'초 (최소 0)':' (우승 시에만)'));
+ add(r.base===expBase,'합계 '+r.laps+' + '+r.rb+' + '+r.tb+' = '+expBase);
+ add(r.mult===DIFF[r.diffNm].mul&&r.bMult===r.mult,'난이도 '+r.diffNm+' 배율 x'+r.mult);
+ add(expScore===r.score,`최종 점수 ${expBase.toLocaleString('en-US')} × ${r.mult} = ${expScore.toLocaleString('en-US')}`);
+ let stOK=true,stMsg='결과 '+r.status;
+ if(r.status==='우승'){stOK=r.rank===1&&r.laps===1000;stMsg+=' → 1위·1000바퀴';}
+ else if(r.status==='완주 실패'){stOK=r.rank>=2;stMsg+=' → 다른 주자가 먼저 1000바퀴 (2위 이하)';}
+ else if(r.status==='시간 종료'){stOK=sec>=900&&r.laps<1000;stMsg+=' → 15:00 경과';}
+ add(stOK,stMsg+' 상태 일치');
+ if(r.status!=='시간 종료')add(sec<=905,'플레이 시간 '+r.time+' (15분 제한 이내)');
+ const bonusMax=r.goals*400+(r.goals+r.deaths+r.rerolls+1)*130;
+ add(r.laps<=bonusMax,'바퀴 '+r.laps+' ≤ 골인 '+r.goals+'회로 얻을 수 있는 최대치');
+ add(sec>=r.goals*3,'골인 '+r.goals+'회 / '+r.time+' (골인 간격 정상)');
+ const units=1+r.goals+r.deaths+r.rerolls+3;
+ add(r.jackpot+r.dud+r.trap<=units,'잭팟·꽝·함정 '+(r.jackpot+r.dud+r.trap)+'회 ≤ 받은 유닛 수');
+ add(r.maxBp>=120&&r.maxBp<=240,'최고 혈압 '+r.maxBp+' (120~240)');
+ const allOK=ck.every(c=>c.ok);
+ out.innerHTML=`<div class="vd ${allOK?'ok':'ng'}">${allOK?'✅ 정상 기록입니다':codeOK?'⚠️ 의심스러운 기록':'❌ 위조·변조된 기록'}</div>
+ <div class="kv"><span>👤 이름</span><b>${esc(r.name)}</b></div>
+ <div class="kv"><span>🏆 점수</span><b>${r.score.toLocaleString('en-US')}</b></div>
+ <div class="kv"><span>🏁 결과</span><b>${esc(r.status)} · ${r.rank}위 / ${r.N}명</b></div>
+ <div class="kv"><span>🔁 바퀴</span><b>${r.laps} / 1000</b></div>
+ <div class="kv"><span>⏱️ 시간</span><b>${esc(r.time)}</b></div>
+ <div class="kv"><span>🌶️ 난이도</span><b>${esc(r.diffNm)} (x${r.mult})</b></div>
+ <div class="kv"><span>📅 기록 시각</span><b>${esc(r.date)}</b></div>
+ <h3>🧾 검사 항목</h3>${ck.map(c=>`<div class="ck ${c.ok?'o':'x'}">${c.ok?'✔':'✖'} ${esc(c.msg)}</div>`).join('')}`;
+}
+document.getElementById('go').onclick=verify;
+</script>
+</body>
+</html>

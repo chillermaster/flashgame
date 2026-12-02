@@ -77,5 +77,6 @@ window.GAMES = [
   { title:"마법사 도서관 정리", sub:"흩어진 마도서를 먼저 정리하는 VS AI 퍼즐", tags:["퍼즐","전략","로웬"], post:58, play:"rowen-library.html", verify:"rowen-library-verify.html", new:true },
   { title:"룬 봉인 해독전", sub:"숫자야구로 붙는 VS AI 두뇌 결투 · 디버프 난이도", tags:["퍼즐","전략","두뇌"], post:0, play:"rune-cipher-duel.html", verify:"rune-cipher-duel-verify.html", new:true },
   { title:"로웬 서바이버즈 VS : 균열 대전", sub:"AI와 각자의 결계에서 버티며 서로에게 정예 마물을 풀어라", tags:["액션","생존","대전","로웬"], post:59, play:"rowen-survivors-vs.html", verify:"rowen-survivors-vs-verify.html", new:true },
+  { title:"혈압 마라톤 1000", sub:"모서리마다 유닛이 랜덤으로 바뀌는 1000바퀴 레이스 · 10~12인", tags:["액션","대전","레이스","12인"], post:60, play:"bp-marathon.html", verify:"bp-marathon-verify.html", new:true },
 
 ];
