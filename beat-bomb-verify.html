@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>폭탄피하기 BEAT 점수검증기</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:#05060d;color:#eef0ff;font-family:system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;touch-action:manipulation}
+body{min-height:100vh;padding:16px;background:radial-gradient(ellipse at 50% 0%,#1a1240,#05060d 70%)}
+.card{max-width:520px;margin:0 auto;background:linear-gradient(180deg,#171a3ae6,#0b0d1ff2);border:1px solid #ffffff22;border-radius:18px;padding:18px 16px;box-shadow:0 10px 40px #0009}
+h1{font-size:22px;text-align:center}
+h1 b{color:#ff4fd8;text-shadow:0 0 12px #ff4fd8}
+p.s{text-align:center;font-size:13px;opacity:.75;margin:6px 0 12px;line-height:1.5}
+textarea{width:100%;height:230px;border-radius:10px;border:1px solid #ffffff30;background:#000b;color:#dfe;font-size:13px;padding:10px;resize:vertical;font-family:inherit;line-height:1.5}
+.btn{display:block;width:100%;padding:13px;border-radius:12px;border:0;font-size:16px;font-weight:800;margin-top:10px;cursor:pointer;font-family:inherit;text-align:center;text-decoration:none;color:#fff;background:#ffffff1c}
+.btn.big{background:linear-gradient(90deg,#ff4fd8,#38e8ff);color:#05060d}
+#out{margin-top:14px}
+.vd{font-size:22px;font-weight:900;text-align:center;padding:14px;border-radius:12px;margin-bottom:10px}
+.ok{background:#16c47a26;border:1px solid #16c47a;color:#5dffae}
+.ng{background:#ff335526;border:1px solid #ff3355;color:#ff8095}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:6px 2px;border-bottom:1px dashed #ffffff18;font-size:14px}
+.kv b{color:#38e8ff;text-align:right}
+.ck{font-size:13px;padding:4px 2px;line-height:1.5}
+.ck.x{color:#ff8095}
+.ck.o{color:#9fe8c0}
+h3{font-size:14px;margin:14px 0 6px;opacity:.9}
+</style>
+</head>
+<body>
+<div class="card">
+ <h1>🔍 폭탄피하기 <b>BEAT</b> 점수검증기</h1>
+ <p class="s">게임 결과 화면에서 복사한 기록을 그대로 붙여넣고<br>검증 버튼을 눌러 주세요.</p>
+ <textarea id="t" placeholder="💣 폭탄피하기 BEAT 기록&#10;👤 이름: ...&#10;🏆 점수: ...&#10;...&#10;🔐 검증코드: BB-XXXX-XXXX-XXXX"></textarea>
+ <button class="btn big" id="go">✅ 검증하기</button>
+ <div id="out"></div>
+ <a class="btn" href="https://chillermaster.github.io/flashgame/beat-bomb.html" target="_blank" rel="noopener">💣 게임 하러 가기</a>
+</div>
+<script>
+'use strict';
+const DEBUFFS=[{id:'mute',nm:'침묵의 마디',pct:20},{id:'dark',nm:'정전',pct:20},{id:'shift',nm:'미로 변동',pct:25},{id:'fog',nm:'안개',pct:15},{id:'fast',nm:'가속',pct:20},{id:'warn',nm:'짧은 예고',pct:30}];
+const MAPN=['네온 광장','픽셀 정원','노을 고속도로','대나무 골목','사막 시장','지하철 환승구','카니발 거리','레트로 오락실','펑키 롤러장','항구 창고','용광로 공장','크리스탈 동굴','오아시스 신전','사이버 야시장','벚꽃 성곽','화산 요새','궤도 정거장','빙하 연구소','네온 카지노','폭풍 등대','코어 리액터','하이퍼 드라이브','블랙홀 관측소','데이터 심연','최후의 무대'];
+function bbHash(str){
+ const s=str+'#BEATBOMB-chillermaster-flashgame-2026';
+ let h1=0x811c9dc5,h2=0x9e3779b9,h3=0x85ebca6b;
+ for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,0x01000193);h2=Math.imul(h2^(c+i),0x5bd1e995);h2^=h2>>>15;h3=Math.imul(h3+c,0xc2b2ae35)^(h3>>>13);}
+ h1^=h2>>>7;h2^=h3>>>11;h3^=h1>>>5;
+ const hx=n=>(n>>>0).toString(16).toUpperCase().padStart(8,'0');
+ return 'BB-'+hx(h1).slice(0,4)+'-'+hx(h2).slice(0,4)+'-'+hx(h3).slice(0,4);
+}
+function canon(r){return['BB2',r.name,r.score,r.rounds,r.time,r.hits,r.hearts,r.perfect,r.good,r.maxCombo,r.maps,r.debuffs,r.a,r.c,r.d,r.e,r.f,r.mult,r.date].join('|');}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function parse(txt){
+ const L=txt.replace(/\r/g,'').split('\n').map(s=>s.trim()).filter(Boolean);
+ const ni=L.findIndex(l=>/이름\s*:/.test(l));if(ni<0)return null;
+ const r={name:L[ni].replace(/^.*?이름\s*:\s*/,'').trim()};
+ const rest=L.slice(ni+1);
+ const line=re=>rest.find(l=>re.test(l))||'';
+ const num=(re)=>{const l=rest.find(x=>re.test(x));if(!l)return null;const m=l.match(re);return m?parseInt(m[1].replace(/,/g,''),10):null;};
+ r.score=num(/점수\s*:\s*([\d,]+)/);
+ r.rounds=num(/라운드\s*:\s*(\d)\s*\/\s*5/);
+ const tl=line(/시간\s*:/).match(/시간\s*:\s*(\d+:\d{2}\.\d)/);r.time=tl?tl[1]:null;
+ r.hits=num(/피격\s*:\s*(\d+)/);r.hearts=num(/남은 하트\s*:\s*(\d+)/);
+ r.perfect=num(/PERFECT\s*(\d+)/);r.good=num(/GOOD\s*(\d+)/);r.maxCombo=num(/최대콤보\s*(\d+)/);
+ const ml=line(/맵\s*:/);r.mapIds=[...ml.matchAll(/#(\d+)/g)].map(m=>parseInt(m[1],10));r.maps=r.mapIds.join(',');
+ const dl=line(/디버프\s*:/);const dm=dl.match(/x(\d+\.\d{2})/);r.mult=dm?dm[1]:null;
+ const dbs=DEBUFFS.filter(d=>dl.includes(d.nm));r.debuffs=dbs.map(d=>d.id).join(',')||'-';r.pct=dbs.reduce((s,d)=>s+d.pct,0);
+ const bl=line(/내역\s*:/);const g=k=>{const m=bl.match(new RegExp(k+'\\s+(\\d+)'));return m?parseInt(m[1],10):null;};
+ r.a=g('클리어');r.c=g('리듬');r.d=g('시간');r.e=g('노히트');r.f=g('하트');
+ const cm=txt.match(/(BB-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4})/i);r.code=cm?cm[1].toUpperCase():null;
+ const dt=txt.match(/(\d{4}-\d{2}-\d{2} \d{2}:\d{2})/);r.date=dt?dt[1]:null;
+ return r;
+}
+function verify(){
+ const out=document.getElementById('out');const r=parse(document.getElementById('t').value);
+ if(!r){out.innerHTML='<div class="vd ng">❌ 기록을 읽을 수 없어요</div><p class="s">게임에서 복사한 기록 전체를 붙여넣어 주세요.</p>';return;}
+ const need=['score','rounds','time','hits','hearts','perfect','good','maxCombo','mult','a','c','d','e','f','code','date'];
+ const miss=need.filter(k=>r[k]===null||r[k]===undefined);
+ if(miss.length||!r.mapIds.length){out.innerHTML='<div class="vd ng">❌ 기록 일부가 빠져 있어요</div><p class="s">누락: '+esc(miss.join(', ')||'맵')+'<br>기록 전체를 그대로 붙여넣어 주세요.</p>';return;}
+ const ck=[];const add=(ok,msg)=>ck.push({ok,msg});
+ const codeOK=bbHash(canon(r))===r.code;
+ add(codeOK,codeOK?'검증코드 일치 — 기록이 수정되지 않았어요':'검증코드 불일치 — 기록 내용이 바뀌었거나 손상됐어요');
+ const base=r.a+r.c+r.d+r.e+r.f,calc=Math.round(base*(100+r.pct)/100);
+ add(calc===r.score,`점수 계산 ${base.toLocaleString()} × ${((100+r.pct)/100).toFixed(2)} = ${calc.toLocaleString()}`);
+ add(((100+r.pct)/100).toFixed(2)===r.mult,'디버프 배율 x'+r.mult);
+ const n=r.rounds;
+ add(n>=0&&n<=5,'클리어 라운드 '+n+'/5');
+ add(r.a===1000*n*(n+1)/2,'클리어 점수 '+r.a+' (라운드별 1000×단계)');
+ const expMaps=n>=5?5:n+1;
+ add(r.mapIds.length===expMaps&&r.mapIds.every((id,i)=>id>=1&&id<=25&&Math.ceil(id/5)===i+1),'맵 구성 (라운드마다 해당 난이도 맵)');
+ add(r.c<=(r.perfect*20+r.good*10)*4,'리듬 점수 '+r.c+' (판정 횟수 대비 정상 범위)');
+ add(r.maxCombo<=r.perfect+r.good,'최대콤보 '+r.maxCombo+' ≤ 판정 합계');
+ add(r.d<=2000*n,'시간 보너스 '+r.d+' (라운드당 최대 2000)');
+ add(r.e%500===0&&r.e<=500*n&&(r.hits>0||r.e===500*n),'노히트 보너스 '+r.e);
+ add(r.hearts>=0&&r.hearts<=5&&r.f===(n===5?300*r.hearts:0),'하트 보너스 '+r.f+(n===5?' = 300 × '+r.hearts:' (올클리어 시에만)'));
+ add(n===5||r.hearts===0||/포기/.test(document.getElementById('t').value),'종료 상태와 남은 하트 일치');
+ const ts=r.time.split(':'),sec=+ts[0]*60+ +ts[1];
+ add(sec>=n*20,'플레이 시간 '+r.time);
+ const allOK=ck.every(c=>c.ok);
+ out.innerHTML=`<div class="vd ${allOK?'ok':'ng'}">${allOK?'✅ 정상 기록입니다':codeOK?'⚠️ 의심스러운 기록':'❌ 위조·변조된 기록'}</div>
+ <div class="kv"><span>👤 이름</span><b>${esc(r.name)}</b></div>
+ <div class="kv"><span>🏆 점수</span><b>${r.score.toLocaleString()}</b></div>
+ <div class="kv"><span>🎯 라운드</span><b>${n}/5</b></div>
+ <div class="kv"><span>⏱️ 시간</span><b>${esc(r.time)}</b></div>
+ <div class="kv"><span>🗺️ 맵</span><b>${r.mapIds.map(id=>'#'+String(id).padStart(2,'0')+' '+(MAPN[id-1]||'?')).join('<br>')}</b></div>
+ <div class="kv"><span>📅 기록 시각</span><b>${esc(r.date)}</b></div>
+ <h3>🧾 검사 항목</h3>${ck.map(c=>`<div class="ck ${c.ok?'o':'x'}">${c.ok?'✔':'✖'} ${esc(c.msg)}</div>`).join('')}`;
+}
+document.getElementById('go').onclick=verify;
+</script>
+</body>
+</html>

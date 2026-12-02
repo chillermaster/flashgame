@@ -79,4 +79,5 @@ window.GAMES = [
   { title:"로웬 서바이버즈 VS : 균열 대전", sub:"AI와 각자의 결계에서 버티며 서로에게 정예 마물을 풀어라", tags:["액션","생존","대전","로웬"], post:59, play:"rowen-survivors-vs.html", verify:"rowen-survivors-vs-verify.html", new:true },
   { title:"혈압 마라톤 1000", sub:"모서리마다 유닛이 랜덤으로 바뀌는 1000바퀴 레이스 · 10~12인", tags:["액션","대전","레이스","12인"], post:60, play:"bp-marathon.html", verify:"bp-marathon-verify.html", new:true },
 
+  { title:"폭탄피하기 BEAT", sub:"비트에 맞춰 터지는 폭탄 사이, 좁은 외길을 돌파하는 리듬 회피", tags:["액션","리듬","회피"], post:61, play:"beat-bomb.html", verify:"beat-bomb-verify.html", new:true },
 ];
