@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>마법사 도서관 정리 — 점수검증기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+html,body{min-height:100%;background:radial-gradient(ellipse at top,#3a2414,#0b0710 70%) fixed;color:#f1e6cc;font-family:'Pretendard','Noto Sans KR','Malgun Gothic','Apple SD Gothic Neo',sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:18px 12px 40px}
+.logo{text-align:center;font-size:40px;filter:drop-shadow(0 0 14px #ffcf7a)}
+h1{text-align:center;font-size:26px;color:#f6dc93;text-shadow:0 0 18px #c79b3b88;margin-top:4px;letter-spacing:1px}
+.sub{text-align:center;color:#e0cfae;font-size:13.5px;line-height:1.6;margin:8px 0 14px}
+textarea{width:100%;height:220px;border-radius:12px;background:#160e09;color:#f2e8cc;border:1px solid #d9b96a77;padding:10px;font-size:13.5px;line-height:1.55;font-family:inherit;resize:vertical;touch-action:auto}
+.btns{display:flex;gap:8px;margin-top:10px}
+.btns button{flex:1;height:52px;border-radius:12px;border:1px solid #f6dc93;background:linear-gradient(#a8692c,#5a3212);color:#fff;font-size:17px;font-weight:800;cursor:pointer;font-family:inherit}
+.btns button.sec{flex:.45;background:#2a1a10;border-color:#d9b96a88;color:#f3e7c4;font-size:15px}
+.note{margin-top:12px;font-size:12.5px;line-height:1.7;color:#cdbb98;background:#ffffff08;border:1px solid #ffffff18;border-radius:12px;padding:10px 12px}
+.note a{color:#ffd38a}
+#out{margin-top:14px}
+.vres{border-radius:14px;padding:12px 14px;margin-bottom:12px;border:1px solid}
+.vres.ok{background:#1d3a1f88;border-color:#6fdc7a}
+.vres.warn{background:#3a321488;border-color:#ffd25a}
+.vres.bad{background:#3a141488;border-color:#ff7a6a}
+.verdict{font-size:19px;font-weight:900;margin-bottom:6px}
+.ok .verdict{color:#9ff0a6}.warn .verdict{color:#ffe08a}.bad .verdict{color:#ffaaa0}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13.5px;margin-top:6px}
+dt{color:#d9c49a}
+dd{color:#fff6e0;word-break:break-all}
+ul{margin-top:8px;padding-left:18px}
+li{font-size:13px;line-height:1.6}
+li.x{color:#ffb3a8}li.w{color:#ffe08a}li.o{color:#a8f0b0}
+.sum{font-size:14px;color:#f0d68e;margin-bottom:10px;font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="logo">🔎</div>
+  <h1>마법사 도서관 정리 · 점수검증기</h1>
+  <div class="sub">📚 블로그 댓글에 올라온 기록을 통째로 붙여 넣고 검증하기를 누르세요.<br>검증코드(RLB1-…) 속 기록과 본문 내용을 대조해요. 여러 개를 한꺼번에 붙여 넣어도 돼요.</div>
+  <textarea id="vin" placeholder="📚 마법사 도서관 정리 — 로웬 서고 정리전&#10;👤 도서관장: …&#10;…&#10;🔐 검증코드: RLB1-…"></textarea>
+  <div class="btns"><button id="bV">🔎 검증하기</button><button class="sec" id="bC">🧹 비우기</button></div>
+  <div class="note">🛡️ 검증코드에는 이름·결과·난이도·결사·디버프·시간·정리한 서가 수·이동 수·주문 수·뒤섞기·되돌리기·퍼즐 번호·점수가 함께 봉인되어 있어요. 한 글자라도 바꾸면 봉인이 깨져요.<br>📐 퍼즐 번호로 처음 책장을 다시 만들어, 이동 수와 시간이 규칙상 가능한지도 따져 봐요.<br>🎮 게임 하러 가기: <a href="https://chillermaster.github.io/flashgame/rowen-library.html" target="_blank" rel="noopener">마법사 도서관 정리</a></div>
+  <div id="out"></div>
+</div>
+<script>
+'use strict';
+(()=>{
+const $=id=>document.getElementById(id);
+const CAP=4,EMPTY=2,LIMIT=600;
+const SALT='rowen-library#archive-2026',XK='LUCA-ROWEN-LIBRARY';
+const FACS=['별탑 학회','새벽 성당','잿빛 망토 길드'];
+const OPPS=[['견습','서고지기 노엘'],['수련','정보상 셀린'],['숙련','성역의 주교 그레고르'],['대마법사','비전 학자 카스파르'],['현자','별의 현자 엘시온']];
+const DIFFS=[{nc:5,base:600,par:100,tb:4},{nc:6,base:1000,par:130,tb:5},{nc:7,base:1600,par:160,tb:6},{nc:8,base:2400,par:190,tb:8},{nc:9,base:3500,par:230,tb:10}];
+const DEBUFFS=[['먼지 낀 책등',40],['첨탑의 저주',30],['서두르는 사서',30],['약해진 주문',20],['시간의 봉인',15],['치워진 독서대',20]];
+const RES_TXT={W:'승리 (책장 완전 정리)',w:'판정승 (시간 종료)',L:'패배',l:'판정패 (시간 종료)',D:'무승부 (시간 종료)'};
+function h32(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)}h^=h>>>13;h=Math.imul(h,0x5bd1e995);h^=h>>>15;return h>>>0}
+function multOf(mask){let m=100;for(let i=0;i<DEBUFFS.length;i++)if(mask>>i&1)m+=DEBUFFS[i][1];return m}
+function calcScore(r){const D=DIFFS[r.diff];const m=multOf(r.mask);let raw;
+ if(r.res==='W')raw=D.base+Math.max(0,Math.round((D.par*10-r.tenths)*D.tb/10))+(r.total-r.ai)*60;
+ else if(r.res==='w')raw=Math.round(D.base*.6)+(r.my-r.ai)*60;
+ else raw=Math.round(D.base*.3*r.my/r.total);
+ return Math.round(raw*m/100)}
+function fmtT(sec){const m=Math.floor(sec/60),s=sec-m*60;return m+':'+(s<10?'0':'')+s.toFixed(1)}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* 퍼즐 재현 (게임과 같은 생성기) */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function shuffle(a,r){for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));const t=a[i];a[i]=a[j];a[j]=t}return a}
+function prefixLen(a){if(!a.length||(a[0]&3)!==0)return 0;const s=a[0]>>2;let k=1;while(k<a.length&&(a[k]>>2)===s&&(a[k]&3)===k)k++;return k}
+function doneIds(a){return a.length===CAP&&prefixLen(a)===CAP}
+function hval(st){let m=0;for(const a of st.sh)m+=a.length-prefixLen(a);for(const d of st.dk)if(d>=0)m++;return m}
+function keyOf(st){const a=st.sh.map(x=>String.fromCharCode.apply(null,x.map(b=>b+48)));a.sort();let k=a.join('|');if(st.dk.length)k+='#'+st.dk.slice().sort((x,y)=>x-y).join(',');return k}
+const idMatch=(a,b)=>(a>>2)===(b>>2)||(a&3)===(b&3);
+function genMoves(st){const n=st.sh.length,res=[],srcs=[];
+ for(let i=0;i<n;i++){const a=st.sh[i];if(!a.length||doneIds(a))continue;srcs.push([i,a[a.length-1]])}
+ for(let d=0;d<st.dk.length;d++)if(st.dk[d]>=0)srcs.push([n+d,st.dk[d]]);
+ for(const[i,b]of srcs){let eu=false;const alone=i<n&&st.sh[i].length===1;
+  for(let j=0;j<n;j++){if(j===i)continue;const a=st.sh[j];
+   if(!a.length){if(eu||alone)continue;eu=true;res.push([i,j]);continue}
+   if(a.length<CAP&&!doneIds(a)&&idMatch(a[a.length-1],b))res.push([i,j])}
+  if(i<n){for(let d=0;d<st.dk.length;d++)if(st.dk[d]<0){res.push([i,n+d]);break}}}
+ return res}
+function applyMv(st,mv){const n=st.sh.length;const sh=st.sh.slice(),dk=st.dk.slice();let b;
+ if(mv[0]<n){const a=sh[mv[0]].slice();b=a.pop();sh[mv[0]]=a}else{b=dk[mv[0]-n];dk[mv[0]-n]=-1}
+ if(mv[1]<n){const a=sh[mv[1]].slice();a.push(b);sh[mv[1]]=a}else dk[mv[1]-n]=b;return{sh,dk}}
+function solve(start,limit,w){
+ const heap=[],seen=new Map();let ex=0;
+ const push=nd=>{heap.push(nd);let i=heap.length-1;while(i>0){const p=(i-1)>>1;if(heap[p].f<=heap[i].f)break;const t=heap[p];heap[p]=heap[i];heap[i]=t;i=p}};
+ const pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){heap[0]=last;let i=0;for(;;){const l=2*i+1,r=l+1;let m=i;if(l<heap.length&&heap[l].f<heap[m].f)m=l;if(r<heap.length&&heap[r].f<heap[m].f)m=r;if(m===i)break;const t=heap[m];heap[m]=heap[i];heap[i]=t;i=m}}return top};
+ if(hval(start)===0)return[];seen.set(keyOf(start),0);push({st:start,g:0,f:w*hval(start),p:null,m:null});
+ while(heap.length){if(ex>=limit)return null;const nd=pop();ex++;
+  for(const mv of genMoves(nd.st)){const st=applyMv(nd.st,mv);const k=keyOf(st),g=nd.g+1,old=seen.get(k);if(old!==undefined&&old<=g)continue;seen.set(k,g);
+   const hv=hval(st);const ch={st,g,f:g+w*hv,p:nd,m:mv};if(hv===0){const path=[];let x=ch;while(x.p){path.push(x.m);x=x.p}return path.reverse()}push(ch)}}
+ return null}
+function genPuzzle(seed,nc){const r=mulberry32(seed);
+ for(let t=0;t<300;t++){const u=[];for(let s=0;s<nc;s++)for(let v=0;v<CAP;v++)u.push(s*4+v);shuffle(u,r);
+  const sh=[];for(let i=0;i<nc;i++)sh.push(u.slice(i*CAP,i*CAP+CAP));for(let e=0;e<EMPTY;e++)sh.push([]);
+  if(sh.some(a=>prefixLen(a)>=3))continue;
+  if(solve({sh:sh.map(a=>a.slice()),dk:[]},20000,3))return sh}
+ return null}
+const puzCache=new Map();
+function puzzleOf(seed,nc){const k=seed+':'+nc;if(!puzCache.has(k))puzCache.set(k,genPuzzle(seed,nc));return puzCache.get(k)}
+
+/* 해독 */
+function decode(code){
+ try{let b=code.replace(/^RLB1-/,'').replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';
+  const bin=atob(b);const by=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)by[i]=bin.charCodeAt(i)^((XK.charCodeAt(i%XK.length)+i*7)&255);
+  const s=new TextDecoder('utf-8',{fatal:true}).decode(by);const parts=s.split('~');
+  if(parts.length!==19)return{err:'형식이 맞지 않아요'};
+  const cs=parts.pop();const body=parts.join('~');const valid=h32(SALT+body).toString(36)===cs;
+  const n=i=>Number(parts[i]);
+  const r={v:n(0),name:parts[1],res:parts[2],diff:n(3),fac:n(4),mask:n(5),tenths:n(6),my:n(7),ai:n(8),total:n(9),moves:n(10),cast:n(11),hit:n(12),shakes:n(13),undos:n(14),seed:n(15),score:n(16),date:n(17)};
+  return{r,valid}}catch(e){return{err:'해독할 수 없어요'}}}
+
+function check(r,text,dupe){
+ const bad=[],warn=[],good=[];
+ const ints=['v','diff','fac','mask','tenths','my','ai','total','moves','cast','hit','shakes','undos','seed','score','date'];
+ if(ints.some(k=>!Number.isInteger(r[k])||r[k]<0)){bad.push('숫자 항목이 올바르지 않아요.');return{bad,warn,good}}
+ if(r.v!==1)bad.push('알 수 없는 기록 버전이에요.');
+ if(!(r.res in RES_TXT))bad.push('결과 값이 올바르지 않아요.');
+ if(r.diff>4||r.fac>2||r.mask>63){bad.push('난이도·결사·디버프 값이 범위를 벗어났어요.');return{bad,warn,good}}
+ const D=DIFFS[r.diff];
+ if(r.total!==D.nc)bad.push('난이도와 서가 수가 맞지 않아요.');
+ if(r.my>r.total||r.ai>r.total)bad.push('정리한 서가 수가 전체보다 많아요.');
+ if(r.res==='W'&&!(r.my===r.total&&r.ai<r.total))bad.push('승리인데 서가를 모두 정리하지 않았어요.');
+ if(r.res==='L'&&!(r.ai===r.total&&r.my<r.total))bad.push('패배 기록의 서가 수가 맞지 않아요.');
+ if(r.res==='w'&&!(r.my>r.ai))bad.push('판정승인데 정리한 서가가 상대보다 많지 않아요.');
+ if(r.res==='l'&&!(r.my<r.ai))bad.push('판정패 기록의 서가 수가 맞지 않아요.');
+ if(r.res==='D'&&r.my!==r.ai)bad.push('무승부인데 서가 수가 달라요.');
+ if(r.tenths>LIMIT*10)bad.push('제한 시간(10분)을 넘었어요.');
+ if((r.res==='w'||r.res==='l'||r.res==='D')&&r.tenths!==LIMIT*10)bad.push('시간 판정 기록인데 시간이 10:00이 아니에요.');
+ if((r.res==='W'||r.res==='L')&&r.tenths>=LIMIT*10)bad.push('완전 정리 기록인데 시간이 10분을 채웠어요.');
+ if(r.mask>>4&1&&r.undos>0)bad.push('시간의 봉인(되돌리기 금지) 디버프인데 되돌리기 기록이 있어요.');
+ if(r.res==='W'&&r.cast<r.total-1)bad.push('서가를 정리할 때마다 주문이 나가는데, 보낸 주문 수가 너무 적어요.');
+ if(r.res!=='W'&&r.cast<r.my)bad.push('정리한 서가 수보다 보낸 주문 수가 적어요.');
+ if(r.shakes*150>r.tenths+150)bad.push('뒤섞기 재사용 대기(15초)보다 자주 뒤섞었어요.');
+ const sc=calcScore(r);if(sc!==r.score)bad.push(`점수가 규칙과 달라요 (계산값 ${sc.toLocaleString('en-US')}).`);
+ else good.push('점수 계산이 규칙과 일치해요.');
+ const pz=puzzleOf(r.seed,r.total);
+ if(!pz)bad.push('퍼즐 번호로 책장을 다시 만들 수 없어요.');
+ else{const h0=hval({sh:pz,dk:[]});const pw=(r.mask>>1&1)?3:2;
+  good.push(`퍼즐 #${r.seed} 재현 완료 · 처음 제자리에 없던 책 ${h0}권`);
+  if(r.res==='W'&&r.shakes===0){const lb=Math.max(0,h0-2*pw*r.hit);if(r.moves<lb)bad.push(`처음 책장을 정리하려면 최소 ${lb}번은 옮겨야 해요 (기록 ${r.moves}번).`);else good.push(`이동 수가 최소 이동 수(${lb}) 이상이에요.`)}}
+ if(r.moves>0&&r.tenths<r.moves*1.5)warn.push('한 번 옮기는 데 0.15초도 걸리지 않았어요. 매우 빠른 기록이에요.');
+ const today=new Date();const td=today.getFullYear()*10000+(today.getMonth()+1)*100+today.getDate();
+ const y=Math.floor(r.date/10000),mo=Math.floor(r.date/100)%100,dd=r.date%100;
+ if(y<2026||mo<1||mo>12||dd<1||dd>31)bad.push('기록 날짜가 올바르지 않아요.');else if(r.date>td+1)warn.push('기록 날짜가 오늘보다 뒤예요.');
+ if(text){
+  const nm=text.match(/👤\s*도서관장:\s*(.+?)\s*\(([^()]*)\)\s*$/m);if(nm){if(nm[1].trim()!==r.name)bad.push(`본문의 이름(${nm[1].trim()})이 검증코드(${r.name})와 달라요.`);if(nm[2].trim()!==FACS[r.fac])bad.push('본문의 결사가 검증코드와 달라요.')}
+  const sm=text.match(/⭐\s*점수:\s*([\d,]+)/);if(sm){if(Number(sm[1].replace(/,/g,''))!==r.score)bad.push(`본문의 점수(${sm[1]})가 검증코드(${r.score.toLocaleString('en-US')})와 달라요.`)}
+  const tm=text.match(/⏱️\s*시간:\s*([\d:.]+)/);if(tm&&tm[1]!==fmtT(r.tenths/10))bad.push(`본문의 시간(${tm[1]})이 검증코드(${fmtT(r.tenths/10)})와 달라요.`);
+  const rm=text.match(/🏆\s*결과:\s*(.+)$/m);if(rm&&rm[1].trim()!==RES_TXT[r.res])bad.push('본문의 결과가 검증코드와 달라요.');
+  const om=text.match(/📚\s*정리한 서가:\s*(\d+)\/(\d+)\s*·\s*상대\s*(\d+)/);if(om&&(Number(om[1])!==r.my||Number(om[2])!==r.total||Number(om[3])!==r.ai))bad.push('본문의 정리한 서가 수가 검증코드와 달라요.');
+  const mm=text.match(/🔄\s*이동\s*(\d+)/);if(mm&&Number(mm[1])!==r.moves)bad.push('본문의 이동 수가 검증코드와 달라요.');
+  if(!nm&&!sm)warn.push('기록 본문이 없어 검증코드만 확인했어요.')}
+ if(dupe)warn.push('같은 검증코드가 이미 위에 있어요 (중복 기록).');
+ return{bad,warn,good}}
+
+function run(){
+ const txt=$('vin').value;const out=$('out');
+ const re=/RLB1-[A-Za-z0-9_\-]+/g;const ms=[];let m;while((m=re.exec(txt)))ms.push({code:m[0],idx:m.index});
+ if(!ms.length){out.innerHTML='<div class="vres bad"><div class="verdict">✘ 검증코드를 찾을 수 없어요</div><ul><li class="x">기록 전체(🔐 검증코드: RLB1-… 줄 포함)를 붙여 넣어 주세요.</li></ul></div>';return}
+ const seen=new Set();let html='',nOk=0,nWarn=0,nBad=0;
+ ms.forEach((c,k)=>{
+  const start=k?ms[k-1].idx+ms[k-1].code.length:0;const head=txt.slice(start,c.idx);const blk=head.lastIndexOf('📚 마법사 도서관 정리');const text=blk>=0?head.slice(blk):head;
+  const dupe=seen.has(c.code);seen.add(c.code);
+  const d=decode(c.code);
+  if(d.err||!d.valid){nBad++;html+=`<div class="vres bad"><div class="verdict">✘ ${ms.length>1?(k+1)+'번 기록 — ':''}위조되었거나 손상된 검증코드</div><ul><li class="x">${d.err?esc(d.err):'봉인(체크섬)이 맞지 않아요. 코드가 바뀌었어요.'}</li></ul></div>`;return}
+  const r=d.r;const v=check(r,text,dupe);
+  const cls=v.bad.length?'bad':v.warn.length?'warn':'ok';if(cls==='bad')nBad++;else if(cls==='warn')nWarn++;else nOk++;
+  const vt=cls==='bad'?'✘ 의심스러운 기록 (규칙과 맞지 않음)':cls==='warn'?'⚠ 확인이 필요한 기록':'✔ 정상 기록';
+  const db=[];for(let i=0;i<DEBUFFS.length;i++)if(r.mask>>i&1)db.push(DEBUFFS[i][0]);
+  const o=OPPS[r.diff]||['?','?'];
+  html+=`<div class="vres ${cls}"><div class="verdict">${ms.length>1?(k+1)+'번 — ':''}${vt}</div><dl>
+  <dt>👤 도서관장</dt><dd>${esc(r.name)} (${esc(FACS[r.fac]||'?')})</dd>
+  <dt>⚔️ 상대</dt><dd>${esc(o[0])} · ${esc(o[1])}</dd>
+  <dt>🏆 결과</dt><dd>${esc(RES_TXT[r.res]||r.res)}</dd>
+  <dt>⏱️ 시간</dt><dd>${fmtT(r.tenths/10)}</dd>
+  <dt>📚 정리한 서가</dt><dd>${r.my}/${r.total} · 상대 ${r.ai}/${r.total}</dd>
+  <dt>🔄 이동</dt><dd>${r.moves}</dd>
+  <dt>✨ 주문</dt><dd>보냄 ${r.cast} · 받음 ${r.hit}</dd>
+  <dt>🌀 / ↩️</dt><dd>뒤섞기 ${r.shakes} · 되돌리기 ${r.undos}</dd>
+  <dt>☠️ 디버프</dt><dd>${db.length?esc(db.join(', ')):'없음'} (×${(multOf(r.mask)/100).toFixed(2)})</dd>
+  <dt>⭐ 점수</dt><dd><b>${r.score.toLocaleString('en-US')}</b></dd>
+  <dt>📅 날짜</dt><dd>${String(r.date).replace(/(\d{4})(\d{2})(\d{2})/,'$1-$2-$3')}</dd>
+  </dl><ul>${v.bad.map(x=>`<li class="x">✘ ${esc(x)}</li>`).join('')}${v.warn.map(x=>`<li class="w">⚠ ${esc(x)}</li>`).join('')}${v.good.map(x=>`<li class="o">✔ ${esc(x)}</li>`).join('')}</ul></div>`});
+ out.innerHTML=(ms.length>1?`<div class="sum">📋 기록 ${ms.length}개 · ✔ 정상 ${nOk} · ⚠ 확인 ${nWarn} · ✘ 의심 ${nBad}</div>`:'')+html;
+ out.scrollIntoView({behavior:'smooth',block:'start'})}
+$('bV').onclick=run;
+$('bC').onclick=()=>{$('vin').value='';$('out').innerHTML=''};
+document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
+document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
+let lastTouch=0;document.addEventListener('touchend',e=>{const now=Date.now();const tg=e.target;const tag=tg&&tg.tagName;
+ if(now-lastTouch<320&&tag!=='TEXTAREA'&&tag!=='A'){e.preventDefault();const bt=tg.closest&&tg.closest('button');if(bt)bt.click()}lastTouch=now},{passive:false});
+})();
+</script>
+</body>
+</html>

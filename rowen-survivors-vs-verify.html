@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>로웬 서바이버즈 VS — 점수검증기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%;background:radial-gradient(ellipse at 50% 0%,#3a2460,#07081a 70%) fixed;color:#eef0ff}
+body{font-family:system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;touch-action:manipulation;-webkit-tap-highlight-color:transparent;padding:max(16px,env(safe-area-inset-top)) 12px max(24px,env(safe-area-inset-bottom))}
+.box{max-width:540px;margin:0 auto;background:rgba(18,20,50,.94);border:2px solid #f3c969;border-radius:16px;padding:18px 16px;box-shadow:0 14px 40px rgba(0,0,0,.5)}
+h1{font-family:'Black Han Sans',system-ui,sans-serif;font-weight:400;text-align:center;font-size:clamp(24px,7vw,32px);color:#f3c969;text-shadow:0 3px 0 #5a3b0a,0 0 20px rgba(243,201,105,.45);line-height:1.25}
+.sub{text-align:center;font-size:13px;color:#c9b0ff;font-weight:800;letter-spacing:.08em;margin-top:4px}
+p.help{font-size:13px;line-height:1.6;color:#c9cdf2;margin:12px 0 8px}
+textarea{width:100%;height:12em;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#f3efff;color:#1d1640;border:2px solid #3a3f80;border-radius:10px;padding:9px;resize:vertical}
+.btns{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:9px}
+button{font-family:inherit;touch-action:manipulation;cursor:pointer;border-radius:11px}
+.go{border:0;background:linear-gradient(#ffd77a,#c9902c);color:#2b1a02;font-family:'Black Han Sans',system-ui,sans-serif;font-size:19px;padding:11px;box-shadow:0 4px 0 #6e4a0c}
+.sec{border:2px solid #3a3f80;background:#181b44;color:#eef0ff;font-size:14px;font-weight:800;padding:9px}
+#out{margin-top:14px}
+.verdict{text-align:center;border-radius:12px;padding:14px 10px;font-family:'Black Han Sans',system-ui,sans-serif;font-size:24px;line-height:1.3}
+.verdict small{display:block;font-family:system-ui,sans-serif;font-size:13px;font-weight:700;margin-top:4px;opacity:.92}
+.ok{background:linear-gradient(#2f7a38,#1d4f25);border:2px solid #8fe36b;color:#eaffdf}
+.bad{background:linear-gradient(#7a2f3a,#4f1d25);border:2px solid #ff8f9a;color:#ffe6e9}
+.warn{margin-top:8px;font-size:12.5px;line-height:1.55;color:#ffd479;background:#1d2050;border-radius:9px;padding:8px 10px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:13.5px;margin-top:12px;background:#14163a;border-radius:10px;padding:10px 12px}
+dt{color:#c9b0ff;font-weight:800}dd{text-align:right;word-break:keep-all}
+.score{text-align:center;font-family:'Black Han Sans',system-ui,sans-serif;font-size:42px;color:#f3c969;margin-top:10px;text-shadow:0 0 16px rgba(243,201,105,.45)}
+.calc{font-size:12px;color:#c4c8f0;text-align:center;line-height:1.6;margin-top:4px}
+a.game{display:block;text-align:center;margin-top:14px;color:#7ff6ff;font-weight:800;text-decoration:none;font-size:14px}
+</style>
+</head>
+<body>
+<div class="box">
+ <h1>🔎 로웬 서바이버즈 VS<br>점수검증기</h1>
+ <div class="sub">☀️ 균열 대전 · VS AI 🌙</div>
+ <p class="help">게임이 끝나고 복사한 기록을 그대로 붙여넣으세요. 검증코드(<b>RV1.</b>로 시작)만 넣어도 됩니다. 이름·결과·처치 수·점수 중 하나라도 고치면 검증에 실패합니다.</p>
+ <textarea id="inp" placeholder="⚔️ 로웬 서바이버즈 VS : 균열 대전&#10;👤 플레이어: …&#10;…&#10;🔐 검증코드: RV1.…"></textarea>
+ <div class="btns"><button class="go" id="bGo">🔎 검증하기</button><button class="sec" id="bClr">지우기</button></div>
+ <div id="out"></div>
+ <a class="game" href="https://chillermaster.github.io/flashgame/rowen-survivors-vs.html" target="_blank" rel="noopener">⚔️ 로웬 서바이버즈 VS 하러 가기</a>
+</div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const SALT='rowensurvivorsvs/luca/v1#7c2e-b41a';
+const DUR=600;
+const CLASSES=[{e:'⚔️',n:'서약 기사',g:'은빛 서약 기사단'},{e:'🏹',n:'녹엽 궁수',g:'녹엽 순찰대'},{e:'🔥',n:'화염 마법사',g:'별탑 학회'},{e:'🗡️',n:'잿빛 단검수',g:'잿빛 망토 길드'},{e:'✨',n:'새벽 수녀',g:'새벽 성당'},{e:'🌿',n:'늪뿌리 주술사',g:'늪뿌리 부족'}];
+const DIFFS=[{e:'🌱',t:'견습',n:'견습 기사 레오',M:1.0},{e:'🛡️',t:'숙련',n:'녹엽 궁수 리안',M:1.25},{e:'⚔️',t:'정예',n:'그림자 칼날 녹스',M:1.55},{e:'🌙',t:'영웅',n:'늪뿌리 주술사 모르탄',M:1.9},{e:'👑',t:'전설',n:'별의 현자 엘시온',M:2.3}];
+const DEBUFFS=[{e:'💔',n:'피폐한 몸',M:1.15},{e:'🐢',n:'무거운 갑주',M:1.1},{e:'🩸',n:'회복 봉인',M:1.2},{e:'⚡',n:'성급한 균열',M:1.2},{e:'💀',n:'강철 마물',M:1.2},{e:'🃏',n:'두 장의 운명',M:1.1},{e:'🔭',n:'좁은 결계',M:1.15},{e:'🟣',n:'넘치는 균열',M:1.15},{e:'🎎',n:'상대의 가호',M:1.2},{e:'⏳',n:'둔한 반응',M:1.15}];
+const RES_N=['💀 패배','🤝 무승부','🏆 승리'];
+function howTxt(res,how){if(res===2)return how?'말레크를 먼저 쓰러뜨림':'상대 수호자가 쓰러짐';if(res===0)return how?'상대가 먼저 말레크를 쓰러뜨림':'결계에서 쓰러짐';return how?'동시에 말레크 처치':'동시에 쓰러짐'}
+function h53(str,s){let h1=0xdeadbeef^s,h2=0x41c6ce57^s;for(let i=0;i<str.length;i++){const ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677)}
+ h1=Math.imul(h1^(h1>>>16),2246822507);h1^=Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507);h2^=Math.imul(h1^(h1>>>13),3266489909);return 4294967296*(2097151&h2)+(h1>>>0)}
+function sign(p){const s=SALT+'|'+p+'|'+SALT.length;const a=h53(s,11),b=h53(s+a,173);return(a.toString(36).padStart(11,'0')+b.toString(36).padStart(11,'0')).toUpperCase()}
+function b64d(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new TextDecoder('utf-8',{fatal:true}).decode(u)}
+function multOf(diff,mask){let m=DIFFS[diff].M;DEBUFFS.forEach((d,i)=>{if(mask>>i&1)m*=d.M});return Math.round(m*1000)/1000}
+function calc(o){
+ const fast=o.res===2?(o.how===1?Math.max(0,900-o.secs)*5:Math.max(0,DUR-o.secs)*8):0;
+ const resB=o.res===2?5000+(o.how===1?3000:0):o.res===1?2000:0;
+ const base=o.kills*10+o.mid*600+o.elite*120+o.secs*5+o.lv*50+resB+fast;
+ const mult=multOf(o.diff,o.mask);return{base,resB,fast,mult,score:Math.round(base*mult)}}
+const fmt=n=>Number(n).toLocaleString('ko-KR');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function fail(msg){$('out').innerHTML=`<div class="verdict bad">❌ 검증 실패<small>${esc(msg)}</small></div>`}
+function line(text,re){const m=text.match(re);return m?m[1].trim():null}
+function verify(){
+ const text=$('inp').value.trim();if(!text){fail('기록을 붙여넣어 주세요.');return}
+ const m=text.match(/RV1\.([A-Za-z0-9_-]+)\.([0-9A-Z]{22})/);if(!m){fail('검증코드(RV1.…)를 찾지 못했습니다.');return}
+ let payload;try{payload=b64d(m[1])}catch(e){fail('검증코드가 손상되었습니다.');return}
+ if(sign(payload)!==m[2]){fail('서명이 맞지 않습니다. 기록이 변조되었을 수 있습니다.');return}
+ const f=payload.split('~');if(f.length!==15||f[0]!=='1'){fail('지원하지 않는 기록 형식입니다.');return}
+ const name=f[1];const[cls,diff,mask,res,how,secs,kills,mid,elite,lv,sent]=f.slice(2,13).map(Number);const date=f[13],score=+f[14];
+ const ints=[cls,diff,mask,res,how,secs,kills,mid,elite,lv,sent,score];
+ if(ints.some(x=>!Number.isInteger(x)||x<0)||cls>5||diff>4||mask>1023||res>2||how>1||secs>1500||(how===1&&secs<DUR)||mid>Math.min(4,Math.floor(secs/120))||
+  kills>secs*14+30||elite>kills||lv<1||lv>200||sent>mid*6+Math.ceil(kills/12)||!/^\d{8}$/.test(date)){fail('기록 값이 올바르지 않습니다.');return}
+ const o={res,how,secs,kills,mid,elite,lv,diff,mask};const C=calc(o);if(C.score!==score){fail('점수 계산이 맞지 않습니다.');return}
+ const warns=[];
+ const ps=line(text,/💯\s*점수:\s*([\d,]+)/);if(ps!==null&&+ps.replace(/,/g,'')!==score)warns.push(`붙여넣은 글의 점수(${ps})가 검증코드의 점수(${fmt(score)})와 다릅니다.`);
+ const pn=line(text,/👤\s*플레이어:\s*(.+)/);if(pn!==null&&pn!==name)warns.push(`붙여넣은 글의 이름(${pn})이 검증코드의 이름(${name})과 다릅니다.`);
+ const pr=line(text,/🏆\s*결과:\s*(.+)/);if(pr!==null&&!pr.startsWith(RES_N[res].slice(2).trim()))warns.push(`붙여넣은 글의 결과(${pr})가 검증코드의 결과(${RES_N[res]})와 다릅니다.`);
+ const pk=line(text,/💀\s*처치:\s*([\d,]+)/);if(pk!==null&&+pk.replace(/,/g,'')!==kills)warns.push(`붙여넣은 글의 처치 수(${pk})가 검증코드의 처치 수(${fmt(kills)})와 다릅니다.`);
+ const c=CLASSES[cls],d=DIFFS[diff],dbs=DEBUFFS.filter((x,i)=>mask>>i&1),dbm=Math.round(dbs.reduce((a,x)=>a*x.M,1)*1000)/1000;
+ const ds=date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6),pt=Math.floor(secs/60)+'분 '+(secs%60)+'초',bad=warns.length>0;
+ $('out').innerHTML=`<div class="verdict ${bad?'bad':'ok'}">${bad?'⚠️ 코드는 진짜, 본문이 다름':'✅ 진짜 기록입니다'}<small>${bad?'검증코드 기준 값을 믿어 주세요':'로웬 서바이버즈 VS에서 실제로 남긴 기록이에요'}</small></div>
+ ${warns.map(w=>`<div class="warn">⚠️ ${esc(w)}</div>`).join('')}
+ <div class="score">${fmt(score)}점</div>
+ <div class="calc">(처치 ${fmt(kills)}×10 + 중간보스 ${mid}×600 + 정예 ${elite}×120 + 생존 ${secs}초×5 + 레벨 ${lv}×50${C.resB?' + 결과 '+fmt(C.resB):''}${C.fast?' + 빠른 승리 '+fmt(C.fast):''}) × ${C.mult}</div>
+ <dl><dt>👤 플레이어</dt><dd>${esc(name)}</dd><dt>🏆 결과</dt><dd>${RES_N[res]} (${howTxt(res,how)})</dd>
+ <dt>🛡️ 결사</dt><dd>${c.e} ${c.n} (${c.g})</dd><dt>🧙 상대</dt><dd>${d.e} ${d.t} ${d.n} (×${d.M})</dd>
+ <dt>☠️ 디버프</dt><dd>${dbs.length?dbs.map(x=>x.e+x.n).join(' · ')+` (×${dbm})`:'없음'}</dd>
+ <dt>⏱️ 생존 시간</dt><dd>${pt}</dd><dt>💀 처치</dt><dd>${fmt(kills)}</dd><dt>👹 중간보스</dt><dd>${mid}</dd><dt>🟣 정예 처치</dt><dd>${elite}</dd>
+ <dt>⭐ 레벨</dt><dd>${lv}</dd><dt>🌀 보낸 정예</dt><dd>${sent}</dd><dt>✖️ 최종 배율</dt><dd>×${C.mult}</dd><dt>📅 날짜</dt><dd>${ds}</dd></dl>`}
+$('bGo').onclick=verify;
+$('bClr').onclick=()=>{$('inp').value='';$('out').innerHTML='';$('inp').focus()};
+let lt=0;document.addEventListener('touchend',e=>{if(e.target.closest('input,textarea'))return;const n=Date.now();if(n-lt<350){e.preventDefault();const b=e.target.closest('button');if(b)b.click()}lt=n},{passive:false});
+document.addEventListener('dblclick',e=>e.preventDefault());
+document.addEventListener('gesturestart',e=>e.preventDefault());
+</script>
+</body>
+</html>
