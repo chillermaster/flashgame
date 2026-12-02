@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>🔎 전선 돌파 : 최전선 — 점수검증기</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#14110c;color:#f3ead7;font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;touch-action:manipulation}
+.wrap{max-width:640px;margin:0 auto;padding:16px}
+h1{text-align:center;color:#ffd77a;font-size:24px;margin:6px 0 4px;text-shadow:0 2px 0 #6b3d10}
+p.sub{text-align:center;color:#cbb994;font-size:13px;margin:0 0 12px;line-height:1.5}
+textarea{width:100%;height:190px;background:#0d0b08;color:#f0e6cf;border:1.5px solid #6c5631;border-radius:12px;padding:10px;font-size:13px;font-family:inherit;resize:vertical}
+.btns{display:flex;gap:8px;margin-top:8px}
+button{font-family:inherit;cursor:pointer;border-radius:12px;padding:11px;font-size:16px;font-weight:800;touch-action:manipulation}
+.go{flex:2;background:linear-gradient(180deg,#d9a441,#9b6a1c);border:2px solid #ffd77a;color:#2a1803}
+.sec{flex:1;background:#3a3122;border:1.5px solid #6c5631;color:#f3ead7}
+#out{margin-top:12px}
+.verdict{border-radius:14px;padding:12px 14px;font-size:20px;font-weight:900;text-align:center}
+.verdict small{display:block;font-size:13px;font-weight:600;margin-top:4px}
+.ok{background:#16351f;border:2px solid #4fd36a;color:#b6f2c2}
+.bad{background:#3a1414;border:2px solid #ff6a5a;color:#ffc0b8}
+.warn{background:#3a2c10;border:1.5px solid #ffc04a;color:#ffe2a0;border-radius:10px;padding:8px 10px;font-size:13px;margin-top:8px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;background:#1d1912;border:1px solid #4d3e24;border-radius:12px;padding:10px 12px;font-size:14px;margin-top:10px}
+dt{color:#e8cf95}dd{margin:0;text-align:right}
+.big{font-size:22px;font-weight:900;color:#fff}
+a.game{display:block;text-align:center;margin-top:14px;color:#ffd77a;font-weight:800}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <h1>🔎 전선 돌파 : 최전선<br>점수검증기</h1>
+ <p class="sub">게임이 끝난 뒤 복사한 기록을 그대로 붙여넣으세요. 검증코드(<b>FF1.</b>로 시작)만 넣어도 됩니다.<br>이름·결과·처치 수·점수 중 하나라도 고치면 검증에 실패합니다.</p>
+ <textarea id="inp" placeholder="⚔️ 전선 돌파 : 최전선&#10;👤 플레이어: …&#10;…&#10;🔐 검증코드: FF1.…"></textarea>
+ <div class="btns"><button class="go" id="bGo">🔎 검증하기</button><button class="sec" id="bClr">지우기</button></div>
+ <div id="out"></div>
+ <a class="game" href="https://chillermaster.github.io/flashgame/frontline-fps.html" target="_blank" rel="noopener">⚔️ 전선 돌파 : 최전선 하러 가기</a>
+</div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const SALT='frontlinefps/luca/v1#8c2f-a91d';
+const MAPS=[{e:'🌾',n:'초록 구릉'},{e:'🌲',n:'검은 숲'},{e:'🏜️',n:'붉은 협곡'},{e:'❄️',n:'서리 산맥'},{e:'🌋',n:'잿불 화산'}];
+const DIFFS=[{e:'🌱',t:'견습',M:1.0},{e:'🛡️',t:'보통',M:1.25},{e:'⚔️',t:'숙련',M:1.55},{e:'🔥',t:'정예',M:1.9},{e:'👑',t:'전설',M:2.4}];
+const DEBUFFS=[{e:'💸',n:'텅 빈 국고',M:1.15},{e:'🐌',n:'느린 징집',M:1.12},{e:'🛡️',n:'강철 적군',M:1.2},{e:'🗡️',n:'날 선 적군',M:1.2},{e:'🏚️',n:'금 간 심장석',M:1.15},
+ {e:'🩸',n:'유리 몸',M:1.15},{e:'⏳',n:'긴 부활',M:1.1},{e:'🌫️',n:'짙은 안개',M:1.1},{e:'🚫',n:'둔한 손',M:1.12},{e:'🎖️',n:'지휘권 박탈',M:1.12}];
+function h53(str,s){let h1=0xdeadbeef^s,h2=0x41c6ce57^s;for(let i=0;i<str.length;i++){const ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677)}
+ h1=Math.imul(h1^(h1>>>16),2246822507);h1^=Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507);h2^=Math.imul(h1^(h1>>>13),3266489909);return 4294967296*(2097151&h2)+(h1>>>0)}
+function sign(p){const s=SALT+'|'+p+'|'+SALT.length;const a=h53(s,11),b=h53(s+a,173);return(a.toString(36).padStart(11,'0')+b.toString(36).padStart(11,'0')).toUpperCase()}
+function b64d(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new TextDecoder('utf-8',{fatal:true}).decode(u)}
+function multOf(diff,mask){let m=DIFFS[diff].M;DEBUFFS.forEach((d,i)=>{if(mask>>i&1)m*=d.M});return Math.round(m*1000)/1000}
+function calcScore(o){const bdS=Math.floor(o.bd/10),k=o.kills*25+o.ck*250+o.cmd*5+bdS-o.deaths*60;
+ const base=Math.max(0,o.res===1?10000+k+Math.max(0,1800-o.secs)*4:k+Math.min(o.secs,1800));const mult=multOf(o.diff,o.mask);return{base,mult,score:Math.round(base*mult)}}
+const fmt=n=>Number(n).toLocaleString('ko-KR');
+const fmtT=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function fail(msg){$('out').innerHTML=`<div class="verdict bad">❌ 검증 실패<small>${esc(msg)}</small></div>`}
+function line(text,re){const m=text.match(re);return m?m[1].trim():null}
+function verify(){
+ const text=$('inp').value.trim();if(!text){fail('기록을 붙여넣어 주세요.');return}
+ const m=text.match(/FF1\.([A-Za-z0-9_-]+)\.([0-9A-Z]{22})/);if(!m){fail('검증코드(FF1.…)를 찾지 못했습니다.');return}
+ let payload;try{payload=b64d(m[1])}catch(e){fail('검증코드가 손상되었습니다.');return}
+ if(sign(payload)!==m[2]){fail('서명이 맞지 않습니다. 기록이 변조되었을 수 있습니다.');return}
+ const f=payload.split('~');if(f.length!==15||f[0]!=='1'){fail('지원하지 않는 기록 형식입니다.');return}
+ const name=f[1],[res,map,nl,diff,mask,secs,kills,ck,cmd,bd,deaths,score]=f.slice(2,14).map(Number),ts=parseInt(f[14],36);
+ if(!(map>=0&&map<MAPS.length)||!(diff>=0&&diff<DIFFS.length)||!(res>=0&&res<=2)){fail('기록 값이 올바르지 않습니다.');return}
+ const sc=calcScore({res,secs,kills,ck,cmd,bd,deaths,diff,mask});
+ if(sc.score!==score){fail('점수 계산이 맞지 않습니다.');return}
+ const warns=[];
+ const vn=line(text,/플레이어:\s*(.+)/);if(vn!==null&&vn!==name)warns.push(`본문의 이름(${vn})이 검증코드의 이름(${name})과 달라요.`);
+ const vs=line(text,/점수:\s*([\d,]+)/);if(vs!==null&&Number(vs.replace(/,/g,''))!==score)warns.push(`본문의 점수(${vs})가 검증코드의 점수(${fmt(score)})와 달라요.`);
+ const vk=line(text,/처치:\s*(\d+)/);if(vk!==null&&Number(vk)!==kills)warns.push(`본문의 처치 수(${vk})가 검증코드(${kills})와 달라요.`);
+ const debs=DEBUFFS.filter((d,i)=>mask>>i&1).map(d=>d.e+d.n).join(', ')||'없음',D=DIFFS[diff],M=MAPS[map];
+ const rt=res===1?'🏆 승리':res===2?'🏳️ 항복':'💀 패배';
+ const when=isFinite(ts)?new Date(ts).toLocaleString('ko-KR'):'-';
+ $('out').innerHTML=`<div class="verdict ok">✅ 진짜 기록입니다<small>검증코드의 서명과 점수 계산이 모두 맞아요.</small></div>`+
+  warns.map(w=>`<div class="warn">⚠️ ${esc(w)} 표시는 검증코드 기준으로 보세요.</div>`).join('')+
+  `<dl><dt>👤 플레이어</dt><dd>${esc(name)}</dd><dt>🏆 결과</dt><dd>${rt}</dd><dt>🗺️ 전장</dt><dd>${M.e} ${M.n} · 루트 ${nl}개</dd>
+  <dt>🎚️ 난이도</dt><dd>${D.e} ${D.t} (×${D.M})</dd><dt>🧪 디버프</dt><dd>${esc(debs)}</dd><dt>⏱️ 시간</dt><dd>${fmtT(secs)}</dd>
+  <dt>🗡️ 처치</dt><dd>${kills}</dd><dt>⚑ 적 지휘관 격파</dt><dd>${ck}</dd><dt>📯 지휘 공헌</dt><dd>${cmd}</dd><dt>🏰 건물 피해</dt><dd>${fmt(bd)}</dd><dt>💀 전사</dt><dd>${deaths}</dd>
+  <dt>🧮 계산</dt><dd>기본 ${fmt(sc.base)} × ${sc.mult}</dd><dt>🎯 점수</dt><dd class="big">${fmt(score)}점</dd><dt>🕒 기록 시각</dt><dd>${when}</dd></dl>`;
+}
+$('bGo').onclick=verify;$('bClr').onclick=()=>{$('inp').value='';$('out').innerHTML=''};
+let lt=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lt<320&&!(e.target.closest&&e.target.closest('textarea')))e.preventDefault();lt=n},{passive:false});
+document.addEventListener('dblclick',e=>e.preventDefault());
+</script>
+</body>
+</html>
