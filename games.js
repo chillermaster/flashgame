@@ -76,5 +76,6 @@ window.GAMES = [
   { title:"마녀솥 회합 : 스프 속 첩자", sub:"8~12인 마녀 솥에 숨은 첩자를 찾아라", tags:["카드","보드게임","추리"], post:57, play:"witch-cauldron.html", verify:"witch-cauldron-verify.html", new:true },
   { title:"마법사 도서관 정리", sub:"흩어진 마도서를 먼저 정리하는 VS AI 퍼즐", tags:["퍼즐","전략","로웬"], post:58, play:"rowen-library.html", verify:"rowen-library-verify.html", new:true },
   { title:"룬 봉인 해독전", sub:"숫자야구로 붙는 VS AI 두뇌 결투 · 디버프 난이도", tags:["퍼즐","전략","두뇌"], post:0, play:"rune-cipher-duel.html", verify:"rune-cipher-duel-verify.html", new:true },
+  { title:"로웬 서바이버즈 VS : 균열 대전", sub:"AI와 각자의 결계에서 버티며 서로에게 정예 마물을 풀어라", tags:["액션","생존","대전","로웬"], post:59, play:"rowen-survivors-vs.html", verify:"rowen-survivors-vs-verify.html", new:true },
 
 ];
