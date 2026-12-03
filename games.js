@@ -78,6 +78,7 @@ window.GAMES = [
   { title:"룬 봉인 해독전", sub:"숫자야구로 붙는 VS AI 두뇌 결투 · 디버프 난이도", tags:["퍼즐","전략","두뇌"], post:59, play:"rune-cipher-duel.html", verify:"rune-cipher-duel-verify.html", new:true },
   { title:"로웬 서바이버즈 VS : 균열 대전", sub:"AI와 각자의 결계에서 버티며 서로에게 정예 마물을 풀어라", tags:["액션","생존","대전","로웬"], post:60, play:"rowen-survivors-vs.html", verify:"rowen-survivors-vs-verify.html", new:true },
   { title:"전선 돌파 : 심장석 공방전", sub:"적 심장석을 부수는 3D 부대 공방전 · VS AI", tags:["전략","디펜스","3D"], post:61, play:"frontline-siege.html", verify:"frontline-siege-verify.html", new:true },
+  { title:"전선 돌파 : 최전선", sub:"심장석 공방전 한가운데, 1인칭 병사·지휘관이 되어 싸운다", tags:["액션","1인칭","3D"], post:0, play:"frontline-fps.html", verify:"frontline-fps-verify.html", new:true },
   { title:"폭탄피하기 BEAT", sub:"비트에 맞춰 터지는 폭탄 사이, 좁은 외길을 돌파하는 리듬 회피", tags:["액션","리듬","회피"], post:62, play:"beat-bomb.html", verify:"beat-bomb-verify.html", new:true },
   { title:"혈압 마라톤 1000", sub:"모서리마다 유닛이 랜덤으로 바뀌는 1000바퀴 레이스 · 10~12인", tags:["액션","대전","레이스","12인"], post:63, play:"bp-marathon.html", verify:"bp-marathon-verify.html", new:true },
 ];
