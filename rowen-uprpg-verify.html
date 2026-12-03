@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>로웬 업RPG 점수검증기</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%;background:radial-gradient(ellipse at 50% 0%,#3a2a4e 0%,#191220 60%,#0c0910 100%);color:#f4ecd8;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;touch-action:manipulation}
+.w{width:min(640px,94vw);margin:0 auto;padding:22px 0 40px}
+h1{text-align:center;font-size:clamp(20px,5vw,28px);color:#ffe3a3;text-shadow:0 3px 12px rgba(255,190,90,.4)}
+.sub{text-align:center;color:#cbbfa5;font-size:13px;margin:6px 0 16px}
+textarea{width:100%;height:230px;border-radius:10px;border:1px solid rgba(232,196,120,.6);background:#140f1a;color:#fff;padding:10px;font-size:13px;font-family:inherit;line-height:1.55;resize:vertical}
+.bts{display:flex;gap:8px;margin:10px 0}
+button{flex:1;border:1px solid rgba(232,196,120,.7);background:linear-gradient(#6a4a2a,#3e2a18);color:#ffe9b8;border-radius:9px;padding:11px;font-size:15px;font-weight:800;cursor:pointer;font-family:inherit}
+button.g{background:linear-gradient(#3a6a3a,#234223)}
+#out{margin-top:8px}
+.res{border-radius:12px;padding:14px;border:2px solid;background:rgba(0,0,0,.3)}
+.ok{border-color:#6ae07a}.bad{border-color:#ff6a6a}.warn{border-color:#e8d04a}
+.res h2{font-size:20px;margin-bottom:8px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.08)}
+td:first-child{color:#cfc3a8;width:38%}
+.note{font-size:12px;color:#bfb39a;margin-top:14px;line-height:1.7;background:rgba(255,255,255,.04);border-radius:10px;padding:10px 12px}
+.note b{color:#ffe3a3}
+a{color:#9fd0ff}
+</style>
+</head>
+<body>
+<div class="w">
+<h1>🔎 로웬 업RPG 점수검증기</h1>
+<div class="sub">🗼 첨탑으로 가는 길 — 복사한 기록을 그대로 붙여넣으면 검증코드와 점수를 다시 계산해 진위를 확인합니다</div>
+<textarea id="tx" placeholder="여기에 게임에서 복사한 기록을 붙여넣으세요&#10;&#10;🗼 로웬 업RPG : 첨탑으로 가는 길 (v1)&#10;👤 원정대장: …&#10;…&#10;🔐 검증코드: RU-XXXXX-XXXXX-XXXXX"></textarea>
+<div class="bts"><button class="g" id="bv">✅ 검증하기</button><button id="bc">🧹 지우기</button></div>
+<div id="out"></div>
+<div class="note">
+<b>⭐ 점수 계산</b><br>
+👑 보스 처치 × 10,000 + 🛡️ 등급(1~5단계) × 5,000 + ⚔️ 처치 × 5 − ☠️ 쓰러짐 × 1,500<br>
+🌅 엔딩 달성 시 +50,000 + 시간 보너스 (5시간 − 플레이 시간)초 × 5<br>
+🎚️ 난이도 배율: 🌱 순례자 ×0.8 · ⚔️ 원정대 ×1.0 · 👑 맹약의 수호자 ×1.3<br>
+<b>🔐 검증</b> 이름·결사·등급·난이도·결과·보스·시간·처치·쓰러짐·점수 중 하나라도 바뀌면 검증코드가 맞지 않습니다.<br>
+🎮 게임: <a href="https://chillermaster.github.io/flashgame/rowen-uprpg.html" target="_blank" rel="noopener">로웬 업RPG : 첨탑으로 가는 길</a>
+</div>
+</div>
+<script>
+'use strict';
+const VER='v1',SALT='RowenUpRPG#맹약의길#Spire2026';
+const DIFFS=[{name:'순례자',score:0.8},{name:'원정대',score:1},{name:'맹약의 수호자',score:1.3}];
+const CLS=[{id:'knight',guild:'은빛 서약 기사단',tiers:['견습 기사','서약 기사','은빛 돌격기사','성기사','용살자']},
+ {id:'rogue',guild:'잿빛 망토 길드',tiers:['소매치기','잿빛 단검수','독침 암살자','그림자 칼날','밤까마귀']},
+ {id:'archer',guild:'녹엽 순찰대',tiers:['사냥꾼','녹엽 궁수','매의 눈 저격수','별사냥꾼','폭풍 궁신']},
+ {id:'mage',guild:'별탑 학회',tiers:['불씨 견습생','서리 마법사','번개 술사','화염 대마법사','성운 마도사']},
+ {id:'shaman',guild:'늪뿌리 부족',tiers:['늪뿌리 주술사','저주 가면술사','뼈토템 주술사','역병 무당','영혼 사슬술사']},
+ {id:'priest',guild:'새벽 성당',tiers:['순례 사제','새벽 수녀','성가대장','성역의 주교','빛의 대주교']}];
+function cyrb53(str,seed){let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(let i=0;i<str.length;i++){const ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677);}
+ h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return 4294967296*(2097151&h2)+(h1>>>0);}
+function calcScore(r){let b=r.bosses*10000+r.tier*5000+r.kills*5-r.deaths*1500;if(r.cleared)b+=50000+Math.max(0,18000-r.sec)*5;return Math.max(0,Math.round(b*DIFFS[r.diff].score));}
+function makeCode(r){const s=[VER,r.name,r.cls,r.tier,r.diff,r.cleared?1:0,r.bosses,r.sec,r.kills,r.deaths,r.score].join('|');
+ const a=cyrb53(s+SALT,7).toString(36).toUpperCase().padStart(11,'0'),b=cyrb53(SALT+s,131).toString(36).toUpperCase().padStart(11,'0');return 'RU-'+a.slice(-5)+'-'+a.slice(-10,-5)+'-'+b.slice(-5);}
+function fmtTime(sec){const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return (h?h+'시간 ':'')+m+'분 '+s+'초';}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function parse(t){const g=(re)=>{const m=t.match(re);return m?m:null;};const r={};let m;
+ m=g(/원정대장:[ \t]*(.+)/);if(!m)throw'원정대장 이름을 찾을 수 없어요';r.name=m[1].trim();
+ m=g(/결사:[ \t]*(.+?)[ \t]*·[ \t]*(.+?)[ \t]*\((\d)단계\)/);if(!m)throw'결사·등급 줄을 찾을 수 없어요';
+ const ci=CLS.findIndex(c=>c.guild===m[1].trim());if(ci<0)throw'알 수 없는 결사: '+m[1];r.cls=CLS[ci].id;r.tier=+m[3]-1;r.tierName=m[2].trim();r.ci=ci;
+ if(r.tier<0||r.tier>4||CLS[ci].tiers[r.tier]!==r.tierName)throw'결사 등급 이름이 맞지 않아요';
+ m=g(/난이도:[ \t]*(.+)/);if(!m)throw'난이도를 찾을 수 없어요';r.diff=DIFFS.findIndex(d=>d.name===m[1].trim());if(r.diff<0)throw'알 수 없는 난이도';
+ m=g(/결과:[ \t]*(.+)/);if(!m)throw'결과 줄을 찾을 수 없어요';r.cleared=/엔딩 달성/.test(m[1]);
+ m=g(/보스 처치:[ \t]*(\d+)[ \t]*\/[ \t]*10/);if(!m)throw'보스 처치 수를 찾을 수 없어요';r.bosses=+m[1];
+ m=g(/\((\d+)초\)/);if(!m)throw'플레이 시간(초)을 찾을 수 없어요';r.sec=+m[1];
+ m=g(/처치:[ \t]*([\d,]+)[ \t]*·[ \t]*☠️?[ \t]*쓰러짐:[ \t]*([\d,]+)/);if(!m)throw'처치·쓰러짐 줄을 찾을 수 없어요';r.kills=+m[1].replace(/,/g,'');r.deaths=+m[2].replace(/,/g,'');
+ m=g(/점수:[ \t]*([\d,]+)/);if(!m)throw'점수를 찾을 수 없어요';r.score=+m[1].replace(/,/g,'');
+ m=g(/검증코드:[ \t]*(RU-[A-Z0-9]+-[A-Z0-9]+-[A-Z0-9]+)/);if(!m)throw'검증코드를 찾을 수 없어요';r.code=m[1];
+ m=g(/\((v\d+)\)/);r.ver=m?m[1]:'?';return r;}
+function verify(){const t=document.getElementById('tx').value;const out=document.getElementById('out');
+ if(!t.trim()){out.innerHTML='';return;}
+ let r;try{r=parse(t);}catch(e){out.innerHTML=`<div class="res bad"><h2>❌ 읽을 수 없는 기록</h2>${esc(e)}<br><small>게임의 [📋 기록 복사] 버튼으로 복사한 내용을 그대로 붙여넣어 주세요.</small></div>`;return;}
+ const sc=calcScore(r),code=makeCode(Object.assign({},r,{score:r.score}));const scOk=sc===r.score,codeOk=code===r.code,verOk=r.ver===VER;
+ const logical=r.bosses<=10&&(!r.cleared||r.bosses===10)&&r.sec>=0;
+ const ok=scOk&&codeOk&&verOk&&logical;const C=CLS[r.ci];
+ out.innerHTML=`<div class="res ${ok?'ok':'bad'}"><h2>${ok?'✅ 진짜 기록입니다!':'❌ 조작되었거나 잘못된 기록'}</h2><table>
+ <tr><td>👤 원정대장</td><td>${esc(r.name)}</td></tr>
+ <tr><td>🛡️ 결사·등급</td><td>${esc(C.guild)} · ${esc(r.tierName)} (${r.tier+1}단계)</td></tr>
+ <tr><td>🎚️ 난이도</td><td>${DIFFS[r.diff].name} (×${DIFFS[r.diff].score})</td></tr>
+ <tr><td>🏁 결과</td><td>${r.cleared?'🌅 엔딩 달성':'🚶 원정 중'}</td></tr>
+ <tr><td>👑 보스 처치</td><td>${r.bosses}/10</td></tr>
+ <tr><td>⏱️ 시간</td><td>${fmtTime(r.sec)}</td></tr>
+ <tr><td>⚔️ 처치 · ☠️ 쓰러짐</td><td>${r.kills.toLocaleString('ko-KR')} · ${r.deaths}</td></tr>
+ <tr><td>⭐ 기록된 점수</td><td>${r.score.toLocaleString('ko-KR')} ${scOk?'✅':'❌ (계산값 '+sc.toLocaleString('ko-KR')+')'}</td></tr>
+ <tr><td>🔐 검증코드</td><td>${esc(r.code)} ${codeOk?'✅':'❌'}</td></tr>
+ <tr><td>📦 버전</td><td>${esc(r.ver)} ${verOk?'✅':'❌'}</td></tr></table>
+ ${!logical?'<div style="margin-top:8px;color:#ff9a9a">⚠️ 기록 내용이 게임 규칙과 맞지 않습니다.</div>':''}</div>`;}
+document.getElementById('bv').onclick=verify;
+document.getElementById('bc').onclick=()=>{document.getElementById('tx').value='';document.getElementById('out').innerHTML='';};
+document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
+</script>
+</body>
+</html>
