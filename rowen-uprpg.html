@@ -508,9 +508,11 @@ function buildWorldGen(){
  const EDGES=[['T0','W0'],['T3','W1'],['T1','W2'],['W1','W3'],['T2','W3'],['W0','W4'],['W4','W7'],['W2','W5'],['W5','W6'],['T2','W6'],['W0','W8'],['W8','W9'],['W7','W8']];
  for(const[a,b]of EDGES){const A=nodes[a],B=nodes[b];const S=roadPath(A.x,A.z,B.x,B.z);if(S){ROADS.push(S);rasterDist(G.rdd,S,9);}}
  // 강 깎기 (도로가 건너는 곳은 얕은 여울)
- for(const S of ROADS)for(const p of S){const id=nodeIdx(p[0],p[1]);if(id>=0&&G.rv[id]<14){if(!FORDS.some(f=>Math.hypot(f.x-p[0],f.z-p[1])<30))FORDS.push({x:p[0],z:p[1]});}}
+ // 여울: 도로가 강을 지나는 구간 전체를 따라 얕게 (가장자리 한 점이 아니라 강 한가운데까지)
+ const FP=[];for(const S of ROADS){let run=[];const flush=()=>{if(run.length){const m=run[run.length>>1];if(!FORDS.some(f=>Math.hypot(f.x-m[0],f.z-m[1])<30))FORDS.push({x:m[0],z:m[1]});run=[];}};
+  for(const p of S){const id=nodeIdx(p[0],p[1]);if(id>=0&&G.rv[id]<26){FP.push(p);if(G.rv[id]<14)run.push(p);else flush();}else flush();}flush();}
  for(let j=0;j<G.nz;j++)for(let i=0;i<G.nx;i++){const id=j*G.nx+i,rv=G.rv[id];if(rv>30)continue;const x=WX0+i*CELL,z=WZ0+j*CELL;if(G.za[id]>=8)continue;
-  const rw=10+4*vnoise(x*0.01,z*0.01);let deep=-2.7;for(const f of FORDS){const d=Math.hypot(x-f.x,z-f.z);if(d<22)deep=lerp(-0.45,deep,sstep(12,22,d));}
+  const rw=10+4*vnoise(x*0.01,z*0.01);let deep=-2.7,dm=1e9;for(const p of FP){const d=(x-p[0])*(x-p[0])+(z-p[1])*(z-p[1]);if(d<dm)dm=d;}dm=Math.sqrt(dm);if(dm<20)deep=lerp(-0.45,deep,sstep(10,20,dm));
   const t=lerp(deep,G.h[id],sstep(rw*0.5,rw+8,rv));if(t<G.h[id])G.h[id]=t;}
  reachFill();
  // 마을 표시
@@ -636,7 +638,10 @@ function buildStructures(scene){
  for(const Lr of LAIRS){for(let k=0;k<9;k++){const a=k/9*6.283;const x=Lr.x+Math.cos(a)*(Lr.r+2),z=Lr.z+Math.sin(a)*(Lr.r+2),y=groundY(x,z);put(GEO.box,Lr.zi===6||Lr.zi===7?0xcfe0f0:Lr.zi>=8?0x3a2e3a:0x8a8478,x,y+2.4,z,a,1.6,5+(k%3),1.2);}}
  for(const W of WPS){put(GEO.cyl,0x6a6488,W.x,W.h+0.6,W.z,0,4.4,1.2,4.4);}
  // 여울의 징검돌·다리
- for(const f of FORDS){for(let k=-4;k<=4;k++){const x=f.x+k*3.2*0.7,z=f.z+k*3.2*0.7*0.3;put(GEO.box,0x9a9488,x,-0.2,z,k*0.7,2.6,0.8,2.2);}}
+ // 여울 디딤돌: 도로가 강을 지나는 구간을 따라 놓는다
+ {const R1=rng(31337);for(const S of ROADS){let acc=99;for(let i=1;i<S.length;i++){const p=S[i],q=S[i-1],id=nodeIdx(p[0],p[1]);acc+=Math.hypot(p[0]-q[0],p[1]-q[1]);if(id<0||G.rv[id]>18||acc<3.2)continue;acc=0;
+  const dx=p[0]-q[0],dz=p[1]-q[1],L=Math.hypot(dx,dz)||1,nx=-dz/L,nz=dx/L,ry=Math.atan2(dx,dz);
+  for(const o of[-2.6,0,2.6]){if(o&&R1()<0.25)continue;const x=p[0]+nx*o+(R1()-0.5)*0.5,z=p[1]+nz*o+(R1()-0.5)*0.5;put(GEO.box,o?0x8a8478:0x9a9488,x,Math.max(-0.2,groundY(x,z)+0.05),z,ry+(R1()-0.5)*0.4,2.2,0.7,1.9);}}}}
  // 첨탑
  {const p=SPIRE,y=groundY(p.x,p.z);for(let k=0;k<8;k++){const r=10-k*1.1;put(GEO.cyl,k%2?0x2a2236:0x1a1624,p.x,y+k*8+4,p.z,k*0.4,r*2,8,r*2);}put(GEO.cone,0x1a1624,p.x,y+72,p.z,0,4,14,4);put(GEO.oct,0xb070ff,p.x,y+81,p.z,0,3,4,3);}
  // 국가별 명소
@@ -1674,7 +1679,7 @@ function chestGeo(){if(CHGEO)return CHGEO;CHGEO=[];
   for(const x of[-0.45,0.45])part(Ld,GEO.box,C[1],x,0.22,0.43,0,0,0,0.1,0.42,0.9);
   CHGEO.push({b:merge(B),l:merge(Ld),s:[1,1.12,1.28][ty]});}
  return CHGEO;}
-const CH_VER=3;
+const CH_VER=4;
 function placeChests(){const R0=rng(77031);CHESTS.length=0;
  const cand=(zi)=>{const cs=RS.filter(s=>s[0]===zi);let x,z;if(zi===2){const q=RVS[Math.floor(R0()*RVS.length*0.88)];x=q[0]+(R0()<0.5?-1:1)*(22+R0()*55);z=q[1]+(R0()-0.5)*50;}else{const s=cs[Math.floor(R0()*cs.length)];x=s[1]+(R0()-0.5)*360;z=s[2]+(R0()-0.5)*360;}
   const id=nodeIdx(x,z);if(id<0||G.za[id]!==zi||G.zw[id]>0.45)return null;if(!okGround(x,z,6))return null;return{x,z,id};};
@@ -2321,7 +2326,7 @@ function drawDgMini(c,W,full){const h=R.hero,N=DN;c.fillStyle='#08070b';c.fillRe
  for(const a of R.allies)if(a.alive&&!a.hidden)dot(a.x,a.z,2.6,'#7aff8a');heroArrow(c,sc);c.restore();
  c.fillStyle='rgba(0,0,0,0.55)';c.fillRect(0,W-26,W,26);c.fillStyle='#e0c8ff';c.font='bold '+(full?20:14)+'px sans-serif';c.textAlign='center';c.fillText('⛏️ '+DG.D.n,W/2,W-8);}
 
-const BUILD='빌드 2026-12-05e · 지역 던전·함정·던전 우두머리';
+const BUILD='빌드 2026-12-05f · 강 여울 길 수정(늪·해안으로 건너기)';
 /* ================== 알림 ================== */
 const OV={c:null,x:null,w:1,h:1};
 function toast(t){const box=$('toasts');const d=document.createElement('div');d.className='toast';d.textContent=t;box.appendChild(d);while(box.children.length>4)box.removeChild(box.firstChild);setTimeout(()=>d.remove(),3200);}
