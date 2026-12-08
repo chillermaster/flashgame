@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>시지프스의 바위 · 점수검증기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--blk:#17110d;--clay:#d27a43;--cream:#f2e3c6;--red:#7e2a17}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#2a1a12 radial-gradient(ellipse at 50% 0%,#7a3118,#17110d 75%) fixed;font-family:'Gowun Batang','Nanum Myeongjo','Noto Serif KR',serif;color:var(--blk);touch-action:manipulation;word-break:keep-all;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:560px;margin:0 auto;padding:18px 10px 30px}
+.panel{background:radial-gradient(ellipse at 50% 20%,#eaa86e,#d27a43 72%);box-shadow:0 10px 40px rgba(0,0,0,.55)}
+.band{height:20px;background-color:var(--clay);border-top:3px solid var(--blk);border-bottom:3px solid var(--blk);background-repeat:repeat-x;background-size:20px 14px;
+background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='14'%3E%3Cpath d='M0 12.5H14.5V1.5H3.5V9H10.5V5H7.5M14.5 12.5H20' fill='none' stroke='%2317110d' stroke-width='2'/%3E%3C/svg%3E")}
+.in{padding:14px 18px 16px}
+.kick{text-align:center;font-size:13px;letter-spacing:3px;font-weight:700}
+h1{text-align:center;font-size:28px;margin:4px 0 4px;letter-spacing:2px}
+.sub{text-align:center;font-size:14px;line-height:1.55;margin-bottom:10px}
+textarea{width:100%;height:230px;font-family:inherit;font-size:14px;line-height:1.55;background:var(--cream);color:var(--blk);border:2px solid var(--blk);padding:8px 10px;border-radius:3px;resize:vertical}
+.btn{display:block;width:100%;padding:13px;font:inherit;font-weight:700;font-size:18px;background:var(--blk);color:var(--cream);border:none;border-radius:3px;cursor:pointer;margin-top:8px;text-align:center;text-decoration:none}
+.btn.g{background:rgba(242,227,198,.35);color:var(--blk);border:2px solid var(--blk);font-size:15px;padding:10px}
+#out{margin-top:12px;display:none}
+.verdict{padding:12px;text-align:center;font-size:20px;font-weight:700;border:3px solid var(--blk)}
+.verdict.ok{background:var(--blk);color:var(--cream)}
+.verdict.bad{background:var(--red);color:var(--cream)}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px;background:rgba(242,227,198,.55)}
+td{border:1px solid rgba(23,17,13,.35);padding:6px 8px;vertical-align:top}
+td:first-child{width:34%;font-weight:700}
+.chk{font-size:13.5px;line-height:1.7;margin-top:10px;background:rgba(23,17,13,.08);padding:8px 10px;border-left:3px solid var(--blk)}
+.foot{font-size:12px;text-align:center;margin-top:12px;line-height:1.6}
+a{color:var(--blk)}
+</style>
+</head>
+<body>
+<div class="wrap"><div class="panel"><div class="band"></div><div class="in">
+ <div class="kick">세계 신화 미니게임 · 그리스</div>
+ <h1>🔎 시지프스의 바위<br>점수검증기</h1>
+ <div class="sub">게임이 끝난 뒤 복사한 기록을 그대로 붙여넣으세요.<br>점수 계산과 검증코드를 함께 확인합니다.</div>
+ <textarea id="ta" placeholder="🪨 시지프스의 바위 — 등정 기록&#10;👤 이름: ...&#10;...&#10;🔐 검증코드: SISY-...."></textarea>
+ <button class="btn" id="vBtn">✅ 검증하기</button>
+ <button class="btn g" id="pBtn">📋 클립보드에서 붙여넣기</button>
+ <div id="out">
+  <div class="verdict" id="verdict"></div>
+  <table id="tbl"></table>
+  <div class="chk" id="chk"></div>
+ </div>
+ <div class="foot">점수 = 등정 성공 시 (5,000 + 남은 초 × 8, 20분 기준) × 디버프 배율<br>미완·실패 시 최고 고도(%) × 30 × 디버프 배율<br><a href="https://chillermaster.github.io/flashgame/myth-sisyphus.html" target="_blank" rel="noopener">🪨 게임 하러 가기</a></div>
+</div><div class="band"></div></div></div>
+<script>
+(function(){
+const DEB=[{sn:'낙석',b:30},{sn:'번개',b:30},{sn:'돌풍',b:25},{sn:'미끄러움',b:25},{sn:'무거운 바위',b:30},{sn:'갈증',b:25},{sn:'어둠',b:20},{sn:'모래시계',b:30}];
+function h32(str,seed){let h=seed>>>0;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),2654435761);h=(h<<13)|(h>>>19);}h=Math.imul(h^(h>>>16),2246822507);h=Math.imul(h^(h>>>13),3266489909);return (h^(h>>>16))>>>0;}
+function sisCode(canon){const s='SISY|'+canon+'|camus-1942|chillermaster';const t=[h32(s,0x9e3779b1),h32(s,0x85ebca6b),h32(s+'#',0xc2b2ae35)].map(v=>v.toString(36).toUpperCase().padStart(7,'0')).join('');return 'SISY-'+t.slice(0,4)+'-'+t.slice(4,8)+'-'+t.slice(8,12)+'-'+t.slice(12,16);}
+function calcScore(kind,tenths,alt,mp){let base;if(kind==='C')base=5000+Math.max(0,1200-Math.floor(tenths/10))*8;else base=Math.min(99,alt)*30;return Math.round(base*mp/100);}
+const $=id=>document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function grab(txt,re){const m=txt.match(re);return m?m:null;}
+function verify(){
+  const txt=$('ta').value.replace(/\r/g,'');
+  const errs=[],notes=[];
+  const mName=grab(txt,/이름\s*[:：]\s*([^\n]*)/), mRes=grab(txt,/결과\s*[:：]\s*([^\n]*)/), mScore=grab(txt,/점수\s*[:：]\s*([\d,]+)/),
+        mTime=grab(txt,/시간\s*[:：]\s*(\d+):(\d{2})\.(\d)/), mAlt=grab(txt,/최고\s*고도\s*[:：]\s*(\d+)\s*%/), mFalls=grab(txt,/굴러떨어진\s*횟수\s*[:：]\s*(\d+)/),
+        mDeb=grab(txt,/디버프\s*[:：]\s*([^\n(]*?)\s*\(\s*[×xX]\s*([\d.]+)\s*\)/), mDate=grab(txt,/날짜\s*[:：]\s*(\d{4}-\d{2}-\d{2} \d{2}:\d{2})/), mCode=grab(txt,/검증코드\s*[:：]\s*(SISY(?:-[A-Za-z0-9]{4}){4})/);
+  const miss=[];if(!mName)miss.push('이름');if(!mRes)miss.push('결과');if(!mScore)miss.push('점수');if(!mTime)miss.push('시간');if(!mAlt)miss.push('최고 고도');if(!mFalls)miss.push('굴러떨어진 횟수');if(!mDeb)miss.push('디버프');if(!mDate)miss.push('날짜');if(!mCode)miss.push('검증코드');
+  $('out').style.display='block';
+  if(miss.length){$('verdict').className='verdict bad';$('verdict').textContent='❌ 기록을 읽을 수 없어요';$('tbl').innerHTML='';$('chk').innerHTML='빠진 항목: '+esc(miss.join(', '))+'<br>게임에서 복사한 기록 전체를 그대로 붙여넣어 주세요.';return;}
+  const name=mName[1].trim();
+  const rs=mRes[1].trim();const kind=rs.indexOf('등정 성공')>=0?'C':(rs.indexOf('포기')>=0?'G':(rs.indexOf('시간 초과')>=0?'T':null));
+  if(!kind)errs.push('결과 항목을 알 수 없습니다');
+  const score=parseInt(mScore[1].replace(/,/g,''),10);
+  const tenths=parseInt(mTime[1],10)*600+parseInt(mTime[2],10)*10+parseInt(mTime[3],10);
+  const alt=parseInt(mAlt[1],10), falls=parseInt(mFalls[1],10);
+  let mp=100,mask='';const dtxt=mDeb[1].trim();
+  const names=dtxt==='없음'?[]:dtxt.split(/\s*[·,]\s*/).filter(Boolean);
+  const set={};for(const n of names){const i=DEB.findIndex(d=>d.sn===n);if(i<0)errs.push('알 수 없는 디버프: '+n);else set[i]=1;}
+  DEB.forEach((d,i)=>{if(set[i])mp+=d.b;mask+=set[i]?'1':'0';});
+  const shownMult=parseFloat(mDeb[2]);
+  if(Math.abs(shownMult-mp/100)>0.001)errs.push('디버프 배율이 맞지 않습니다 (표시 ×'+shownMult.toFixed(2)+' / 계산 ×'+(mp/100).toFixed(2)+')');
+  if(kind==='C'&&alt!==100)errs.push('등정 성공 기록의 최고 고도는 100%여야 합니다');
+  if(kind&&kind!=='C'&&alt>99)errs.push('미완 기록의 최고 고도는 99% 이하여야 합니다');
+  if(kind==='T'){if(!set[7])errs.push('시간 초과는 모래시계 디버프에서만 나옵니다');if(tenths!==6000)errs.push('시간 초과 기록의 시간은 10:00.0이어야 합니다');}
+  if(set[7]&&kind==='C'&&tenths>6000)errs.push('모래시계 디버프는 10분 안에 올라야 합니다');
+  let exp=null;if(kind){exp=calcScore(kind,tenths,alt,mp);if(exp!==score)errs.push('점수 계산이 맞지 않습니다 (기록 '+score.toLocaleString('en-US')+' / 계산 '+exp.toLocaleString('en-US')+')');}
+  const canon=[name,kind,score,tenths,alt,falls,mask,mDate[1]].join('|');
+  const codeOk=kind&&sisCode(canon)===mCode[1].toUpperCase();
+  if(!codeOk)errs.push('검증코드가 기록 내용과 일치하지 않습니다 (기록이 수정되었을 수 있어요)');
+  const ok=errs.length===0;
+  $('verdict').className='verdict '+(ok?'ok':'bad');
+  $('verdict').textContent=ok?'✅ 정상 기록입니다':'❌ 검증 실패';
+  const rows=[['👤 이름',name],['🏔️ 결과',rs],['⭐ 점수',score.toLocaleString('en-US')+(exp!==null&&exp===score?' ✔':'')],['⏱️ 시간',mTime[1]+':'+mTime[2]+'.'+mTime[3]],['📈 최고 고도',alt+'%'],['🔻 굴러떨어진 횟수',falls+'회'],['☠️ 디버프',(names.join(' · ')||'없음')+' (×'+(mp/100).toFixed(2)+')'],['📅 날짜',mDate[1]],['🔐 검증코드',mCode[1].toUpperCase()+(codeOk?' ✔':' ✘')]];
+  $('tbl').innerHTML=rows.map(r=>'<tr><td>'+r[0]+'</td><td>'+esc(r[1])+'</td></tr>').join('');
+  $('chk').innerHTML=ok?'점수 계산 ✔ · 디버프 배율 ✔ · 검증코드 ✔<br>신들이 인정한 등정 기록입니다.':errs.map(e=>'• '+esc(e)).join('<br>');
+}
+$('vBtn').addEventListener('click',verify);
+$('pBtn').addEventListener('click',async()=>{try{const t=await navigator.clipboard.readText();if(t){$('ta').value=t;verify();}}catch(e){$('pBtn').textContent='⚠️ 직접 붙여넣어 주세요 (길게 눌러 붙여넣기)';}});
+let lt=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lt<350&&!(e.target.closest&&e.target.closest('textarea,a,button'))){e.preventDefault();}lt=n;},{passive:false});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+})();
+</script>
+</body>
+</html>
