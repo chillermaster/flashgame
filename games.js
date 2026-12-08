@@ -83,4 +83,5 @@ window.GAMES = [
   { title:"혈압 마라톤 1000", sub:"모서리마다 유닛이 랜덤으로 바뀌는 1000바퀴 레이스 · 10~12인", tags:["액션","대전","레이스","12인"], post:63, play:"bp-marathon.html", verify:"bp-marathon-verify.html", new:true },
   { title:"로웬 업RPG : 첨탑으로 가는 길", sub:"마을에서 강해지고 열 개의 땅과 지하 던전을 건너 검은 첨탑의 군주를 쓰러뜨리는 업RPG", tags:["롤플레잉","성장","로웬","3D","던전"], post:64, play:"rowen-uprpg.html", verify:"rowen-uprpg-verify.html", new:true },
   { title:"바리공주 : 저승길 아홉 해", sub:"물 삼 년·불 삼 년·나무 삼 년, 약수를 품고 70초 안에 이승으로 달려라 · 디버프 10종", tags:["액션","신화","한국","미니게임"], post:65, play:"bari-gongju.html", verify:"bari-gongju-verify.html", new:true },
+  { title:"공성 연대기 : 쌍방 공성전", sub:"고대 발리스타부터 근대 전차까지, AI와 번갈아 쏘고 짓고 무너뜨리는 4스테이지 물리 공성전 · 디버프 18종", tags:["전략","슈팅","대전","물리"], post:66, play:"siege-chronicle.html", verify:"siege-chronicle-verify.html", new:true },
 ];
