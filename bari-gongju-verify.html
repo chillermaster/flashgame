@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>바리공주 — 저승길 아홉 해 점수검증기</title>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:#120f1e;color:#2a1d14;font-family:'Gowun Batang','Nanum Myeongjo','Noto Serif KR','AppleMyungjo',serif;touch-action:manipulation}
+body{min-height:100vh;padding:16px;background:radial-gradient(ellipse at 50% 0%,#3a2a52,#120f1e 70%)}
+.card{max-width:540px;margin:0 auto;background:linear-gradient(180deg,#f4ead3,#e4d3ae);border:2px solid #8b5a2b;border-radius:16px;padding:18px 16px;box-shadow:0 10px 40px #000a}
+h1{font-size:22px;text-align:center;color:#7a1626}
+p.s{text-align:center;font-size:13px;opacity:.8;margin:6px 0 12px;line-height:1.5}
+textarea{width:100%;height:270px;border-radius:10px;border:1.5px solid #8b5a2b;background:#fffaf0;color:#2a1d14;font-size:13px;padding:10px;resize:vertical;font-family:inherit;line-height:1.5}
+.btn{display:block;width:100%;padding:13px;border-radius:12px;border:0;font-size:16px;font-weight:700;margin-top:10px;cursor:pointer;font-family:inherit;text-align:center;text-decoration:none;color:#fff6e6;background:linear-gradient(180deg,#4a3866,#2b2040)}
+.btn.big{background:linear-gradient(180deg,#c8323f,#8f1d2b)}
+#out{margin-top:14px}
+.vd{font-size:21px;font-weight:700;text-align:center;padding:13px;border-radius:12px;margin-bottom:10px}
+.ok{background:#16c47a22;border:1.5px solid #16a066;color:#0d6b42}
+.ng{background:#ff335522;border:1.5px solid #c8323f;color:#8f1d2b}
+.wn{background:#ffb02e22;border:1.5px solid #c88a1a;color:#7a5208}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:6px 2px;border-bottom:1px dashed #8b5a2b55;font-size:14px}
+.kv b{color:#7a1626;text-align:right}
+.ck{font-size:13px;padding:3px 2px;line-height:1.5}
+.ck.x{color:#b8283c}
+.ck.o{color:#1d7a4a}
+h3{font-size:14px;margin:14px 0 6px;color:#7a1626}
+</style>
+</head>
+<body>
+<div class="card">
+ <h1>🔍 바리공주 — 저승길 아홉 해<br>점수검증기</h1>
+ <p class="s">게임 결과 화면에서 복사한 기록을 그대로 붙여넣고<br>검증 버튼을 눌러 주세요.</p>
+ <textarea id="t" placeholder="🌸 바리공주 — 저승길 아홉 해 기록&#10;👤 이름: ...&#10;🏆 점수: ...&#10;...&#10;🔐 검증코드: BR-XXXX-XXXX-XXXX"></textarea>
+ <button class="btn big" id="go" type="button">✅ 검증하기</button>
+ <div id="out"></div>
+ <a class="btn" href="https://chillermaster.github.io/flashgame/bari-gongju.html" target="_blank" rel="noopener">🌸 게임 하러 가기</a>
+</div>
+<script>
+'use strict';
+const WMAX=[30,40,40],NL=45,ND=6;
+const DEB=[['W1','저승 돌풍',15],['W2','금 간 물동이',15],['F1','젖은 장작더미',15],['F2','좁은 불길',15],['C1','가지 무성한 고목',15],['C2','무딘 도끼',15],['R1','짧은 해',25],['R2','원혼의 밤',20],['R3','시든 숨살이꽃',15],['R4','그믐밤',20]];
+function brHash(str){const s=str+'#BARIGONGJU-chillermaster-flashgame-2026';let h1=0x811c9dc5,h2=0x9e3779b9,h3=0x85ebca6b;
+ for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,0x01000193);h2=Math.imul(h2^(c+i),0x5bd1e995);h2^=h2>>>15;h3=Math.imul(h3+c,0xc2b2ae35)^(h3>>>13);}
+ h1^=h2>>>7;h2^=h3>>>11;h3^=h1>>>5;const hx=n=>(n>>>0).toString(16).toUpperCase().padStart(8,'0');return'BR-'+hx(h1).slice(0,4)+'-'+hx(h2).slice(0,4)+'-'+hx(h3).slice(0,4);}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const N=s=>parseInt(String(s).replace(/,/g,''),10),nf=n=>n.toLocaleString('en-US'),sum=a=>a.reduce((x,y)=>x+y,0);
+function parse(txt){
+ const L=txt.replace(/\r/g,'').split('\n').map(s=>s.trim()).filter(Boolean);
+ const ni=L.findIndex(l=>/이름\s*:/.test(l));if(ni<0)return null;
+ const r={name:L[ni].replace(/^.*?이름\s*:\s*/,'').trim()};const all=L.slice(ni+1).join('\n');
+ let m;
+ m=all.match(/점수\s*:\s*([\d,]+)/);r.score=m?N(m[1]):null;
+ m=all.match(/결과\s*:\s*(귀환 성공|시간 초과|생명수 소진)/);r.result=m?m[1]:null;
+ m=all.match(/물 긷기\s*:\s*1년\s*(\d+)되\s*·\s*2년\s*(\d+)되\s*·\s*3년\s*(\d+)되\s*\(총\s*(\d+)되\)/);r.w=m?[+m[1],+m[2],+m[3]]:null;r.wt=m?+m[4]:null;
+ m=all.match(/불 때기\s*:\s*1년\s*(\d+)%\s*·\s*2년\s*(\d+)%\s*·\s*3년\s*(\d+)%\s*\(합\s*(\d+)%\)/);r.f=m?[+m[1],+m[2],+m[3]]:null;r.ft=m?+m[4]:null;
+ m=all.match(/나무하기\s*:\s*1년\s*(\d+)단\s*·\s*2년\s*(\d+)단\s*·\s*3년\s*(\d+)단\s*\(총\s*(\d+)단\s*·\s*가지에 맞음\s*(\d+)회\)/);r.c=m?[+m[1],+m[2],+m[3]]:null;r.ct=m?+m[4]:null;r.wh=m?+m[5]:null;
+ m=all.match(/정성\s*:\s*(상|중|하)\s*·\s*숨살이꽃\s*(\d+)송이/);r.grade=m?m[1]:null;r.fl=m?+m[2]:null;
+ m=all.match(/귀환\s*:\s*거리\s*(\d+)%\s*·\s*남은 시간\s*(\d+\.\d)초\s*·\s*약수\s*(\d+)%\s*·\s*연등\s*(\d+)개/);r.prog=m?+m[1]:null;r.rem=m?m[2]:null;r.wp=m?+m[3]:null;r.lant=m?+m[4]:null;
+ m=all.match(/남은 숨살이꽃\s*(\d+)송이\s*·\s*부딪힘\s*(\d+)회\s*·\s*재도전\s*(\d+)회/);r.fll=m?+m[1]:null;r.hits=m?+m[2]:null;r.retry=m?+m[3]:null;
+ m=all.match(/디버프\s*:\s*(.+?)\s*\(x(\d+\.\d{2})\)/);r.legacy=!m;r.debTxt=m?m[1].trim():'';r.mult=m?m[2]:'1.00';
+ r.debN=(!m||r.debTxt==='없음')?[]:r.debTxt.split('·').map(x=>x.trim()).filter(Boolean);
+ m=all.match(/내역\s*:\s*\(?\s*노동\s*([\d,]+)\s*\+\s*귀환\s*([\d,]+)\s*[−-]\s*재도전\s*([\d,]+)\s*\)?\s*(?:×\s*(\d+\.\d{2})\s*)?=\s*([\d,]+)/);r.bL=m?N(m[1]):null;r.bR=m?N(m[2]):null;r.bP=m?N(m[3]):null;r.bM=m?(m[4]||'1.00'):null;r.bS=m?N(m[5]):null;
+ m=all.match(/플레이 시간\s*:\s*(\d+:\d{2}\.\d)/);r.play=m?m[1]:null;
+ m=all.match(/(\d{4}-\d{2}-\d{2} \d{2}:\d{2})/);r.date=m?m[1]:null;
+ m=txt.match(/(BR-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4})/i);r.code=m?m[1].toUpperCase():null;
+ return r;}
+function canon(r){const a=[r.name,r.score,r.result,...r.w,...r.f,...r.c,r.wh,r.grade,r.fl,r.prog,r.rem,r.wp,r.lant,r.fll,r.hits,r.retry];return(r.legacy?['BR1',...a,r.play,r.date]:['BR2',...a,r.ids.join(',')||'-',r.mult,r.play,r.date]).join('|');}
+function verify(){
+ const out=document.getElementById('out'),r=parse(document.getElementById('t').value);
+ if(!r){out.innerHTML='<div class="vd ng">❌ 기록을 읽을 수 없어요</div><p class="s">게임에서 복사한 기록 전체를 붙여넣어 주세요.</p>';return;}
+ const need=['score','result','w','f','c','wh','grade','fl','prog','rem','wp','lant','fll','hits','retry','bL','bR','bP','bS','play','date','code'];
+ const miss=need.filter(k=>r[k]===null||r[k]===undefined);
+ if(miss.length){out.innerHTML='<div class="vd ng">❌ 기록 일부가 빠져 있어요</div><p class="s">누락: '+esc(miss.join(', '))+'<br>기록 전체를 그대로 붙여넣어 주세요.</p>';return;}
+ const ck=[],add=(ok,msg)=>ck.push({ok,msg});
+ r.ids=r.debN.map(n=>{const d=DEB.find(x=>x[1]===n);return d?d[0]:'?';});const has=id=>r.ids.includes(id);
+ const codeOK=brHash(canon(r))===r.code;
+ add(codeOK,codeOK?'검증코드 일치 — 기록이 수정되지 않았어요':'검증코드 불일치 — 기록 내용이 바뀌었거나 손상됐어요');
+ if(!r.legacy){const mh=100+r.ids.reduce((a,id)=>{const d=DEB.find(x=>x[0]===id);return a+(d?d[2]:0);},0);
+  add(!r.ids.includes('?')&&new Set(r.ids).size===r.ids.length,'디버프 '+(r.debN.length?r.debN.join(' · '):'없음'));
+  add((mh/100).toFixed(2)===r.mult&&r.bM===r.mult,'점수 배율 x'+(mh/100).toFixed(2)+' = 1 + 디버프 합');}
+ const CMAX=has('C2')?90:180,TL=has('R1')?60:70;
+ const W=sum(r.w),F=sum(r.f),C=sum(r.c);
+ add(r.w.every((v,i)=>v<=WMAX[i])&&W===r.wt,'물 긷기 '+r.w.join('·')+'되 (해마다 최대 30·40·40) / 총 '+W+'되');
+ add(r.f.every(v=>v<=100)&&F===r.ft,'불 때기 '+r.f.join('·')+'% (해마다 최대 100) / 합 '+F+'%');
+ add(r.c.every(v=>v<=CMAX)&&C===r.ct,'나무하기 '+r.c.join('·')+'단 (해마다 최대 '+CMAX+') / 총 '+C+'단');
+ const L=W*9+F*3+C*4;add(L===r.bL,'노동 점수 '+W+'×9 + '+F+'×3 + '+C+'×4 = '+nf(L));
+ const g=L>=1900?['상',3]:L>=1100?['중',2]:['하',1],gf=Math.max(0,g[1]-(has('R3')?1:0));add(r.grade===g[0]&&r.fl===gf,'정성 '+g[0]+' (상 1,900↑ · 중 1,100↑) → 숨살이꽃 '+gf+'송이'+(has('R3')?' (시든 숨살이꽃 −1)':''));
+ const win=r.result==='귀환 성공',remT=Math.round(parseFloat(r.rem)*10);
+ let stOK;if(win)stOK=r.prog===100&&r.wp>0;else if(r.result==='시간 초과')stOK=r.prog<100&&remT===0;else stOK=r.prog<100&&r.wp===0&&remT===0;
+ add(stOK,'결과 「'+r.result+'」 — 거리 '+r.prog+'% · 남은 시간 '+r.rem+'초 · 약수 '+r.wp+'% 상태 일치');
+ const rmax=(TL-52)*10;add(remT<=rmax,'남은 시간 '+r.rem+'초 (제한 '+TL+'초 → 최대 '+(rmax/10).toFixed(1)+'초)');
+ add(r.lant<=NL,'연등 '+r.lant+'개 (최대 '+NL+'개)');
+ const used=r.fl-r.fll,unprot=r.hits-used;
+ add(r.fll<=r.fl&&unprot>=0,'숨살이꽃 '+r.fl+'송이 중 '+used+'송이 사용 · 부딪힘 '+r.hits+'회');
+ const wmin=Math.max(0,100-20*unprot),wmax=Math.min(100,100-20*unprot+ND*10);
+ add(r.wp%10===0&&r.wp>=wmin&&r.wp<=wmax&&(win?true:r.result==='생명수 소진'?unprot>=5:true),'약수 '+r.wp+'% (꽃 없이 부딪힘 '+unprot+'회 → '+wmin+'~'+wmax+'%)');
+ const R=r.prog*10+r.lant*20+(win?1500+remT*3+r.wp*10+r.fll*100:0);
+ add(R===r.bR,'귀환 점수 '+r.prog+'%×10 + 연등 '+r.lant+'×20'+(win?' + 1,500 + '+remT+'×3 + 약수 '+r.wp+'×10 + 꽃 '+r.fll+'×100':'')+' = '+nf(R));
+ const P=r.retry*200;add(P===r.bP,'재도전 '+r.retry+'회 × 200 = '+nf(P));
+ const base=Math.max(0,L+R-P),S=Math.round(base*Math.round(parseFloat(r.mult)*100)/100);add(S===r.score&&S===r.bS,'최종 점수 ('+nf(L)+' + '+nf(R)+' − '+nf(P)+') × '+r.mult+' = '+nf(S));
+ const pm=r.play.match(/(\d+):(\d{2})\.(\d)/),playT=(+pm[1])*600+(+pm[2])*10+(+pm[3]);
+ const minT=1680+(win?TL*10-remT:r.result==='시간 초과'?TL*10:0)-3;
+ add(playT>=minT,'플레이 시간 '+r.play+' ≥ 노동 2:48.0'+(win?' + 달린 시간':r.result==='시간 초과'?' + '+TL+'초':''));
+ const allOK=ck.every(c=>c.ok);
+ out.innerHTML='<div class="vd '+(allOK?'ok':codeOK?'wn':'ng')+'">'+(allOK?'✅ 정상 기록입니다':codeOK?'⚠️ 의심스러운 기록':'❌ 위조·변조된 기록')+'</div>'+
+  '<div class="kv"><span>👤 이름</span><b>'+esc(r.name)+'</b></div>'+
+  '<div class="kv"><span>🏆 점수</span><b>'+nf(r.score)+'</b></div>'+
+  '<div class="kv"><span>🏁 결과</span><b>'+esc(r.result)+'</b></div>'+
+  '<div class="kv"><span>😈 디버프</span><b>'+esc(r.legacy?'(이전 버전 기록)':(r.debN.length?r.debN.join(' · '):'없음')+' (x'+r.mult+')')+'</b></div>'+
+  '<div class="kv"><span>🙏 정성</span><b>'+esc(r.grade)+' · 숨살이꽃 '+r.fl+'송이</b></div>'+
+  '<div class="kv"><span>🏃 귀환</span><b>'+r.prog+'% · 남은 '+esc(r.rem)+'초 · 약수 '+r.wp+'%</b></div>'+
+  '<div class="kv"><span>⏱️ 플레이 시간</span><b>'+esc(r.play)+'</b></div>'+
+  '<div class="kv"><span>📅 기록 시각</span><b>'+esc(r.date)+'</b></div>'+
+  '<h3>🧾 검사 항목</h3>'+ck.map(c=>'<div class="ck '+(c.ok?'o':'x')+'">'+(c.ok?'✔':'✖')+' '+esc(c.msg)+'</div>').join('');}
+document.getElementById('go').onclick=verify;
+</script>
+</body>
+</html>
