@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>판도라의 상자 · 점수검증기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--blk:#17110d;--clay:#d27a43;--cream:#f2e3c6;--red:#7e2a17}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#2a1a12 radial-gradient(ellipse at 50% 0%,#7a3118,#17110d 75%) fixed;font-family:'Gowun Batang','Nanum Myeongjo','Noto Serif KR',serif;color:var(--blk);touch-action:manipulation;word-break:keep-all;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:580px;margin:0 auto;padding:18px 10px 30px}
+.panel{background:radial-gradient(ellipse at 50% 20%,#eaa86e,#d27a43 72%);box-shadow:0 10px 40px rgba(0,0,0,.55)}
+.band{height:20px;background-color:var(--clay);border-top:3px solid var(--blk);border-bottom:3px solid var(--blk);background-repeat:repeat-x;background-size:20px 14px;
+background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='14'%3E%3Cpath d='M0 12.5H14.5V1.5H3.5V9H10.5V5H7.5M14.5 12.5H20' fill='none' stroke='%2317110d' stroke-width='2'/%3E%3C/svg%3E")}
+.in{padding:14px 18px 16px}
+.kick{text-align:center;font-size:13px;letter-spacing:3px;font-weight:700}
+h1{text-align:center;font-size:28px;margin:4px 0 4px;letter-spacing:2px}
+.sub{text-align:center;font-size:14px;line-height:1.55;margin-bottom:10px}
+textarea{width:100%;height:270px;font-family:inherit;font-size:14px;line-height:1.55;background:var(--cream);color:var(--blk);border:2px solid var(--blk);padding:8px 10px;border-radius:3px;resize:vertical}
+.btn{display:block;width:100%;padding:13px;font:inherit;font-weight:700;font-size:18px;background:var(--blk);color:var(--cream);border:none;border-radius:3px;cursor:pointer;margin-top:8px;text-align:center;text-decoration:none}
+.btn.g{background:rgba(242,227,198,.35);color:var(--blk);border:2px solid var(--blk);font-size:15px;padding:10px}
+#out{margin-top:12px;display:none}
+.verdict{padding:12px;text-align:center;font-size:20px;font-weight:700;border:3px solid var(--blk)}
+.verdict.ok{background:var(--blk);color:var(--cream)}
+.verdict.bad{background:var(--red);color:var(--cream)}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px;background:rgba(242,227,198,.55)}
+td{border:1px solid rgba(23,17,13,.35);padding:6px 8px;vertical-align:top}
+td:first-child{width:34%;font-weight:700}
+.chk{font-size:13.5px;line-height:1.7;margin-top:10px;background:rgba(23,17,13,.08);padding:8px 10px;border-left:3px solid var(--blk)}
+.foot{font-size:12px;text-align:center;margin-top:12px;line-height:1.7}
+a{color:var(--blk)}
+</style>
+</head>
+<body>
+<div class="wrap"><div class="panel"><div class="band"></div><div class="in">
+ <div class="kick">세계 신화 미니게임 · 그리스</div>
+ <h1>🔎 판도라의 상자<br>점수검증기</h1>
+ <div class="sub">게임이 끝난 뒤 복사한 기록을 그대로 붙여넣으세요.<br>판정 수, 세상의 빛(%), 엔딩, 점수, 검증코드를 함께 확인합니다.</div>
+ <textarea id="ta" placeholder="🏺 판도라의 상자 — 운명의 기록&#10;👤 이름: ...&#10;...&#10;🔐 검증코드: PAND-...."></textarea>
+ <button class="btn" id="vBtn">✅ 검증하기</button>
+ <button class="btn g" id="pBtn">📋 클립보드에서 붙여넣기</button>
+ <div id="out">
+  <div class="verdict" id="verdict"></div>
+  <table id="tbl"></table>
+  <div class="chk" id="chk"></div>
+ </div>
+ <div class="foot">세상의 빛(%) = 빛 ÷ (빛 + 그림자)<br>빛 = 10 + 좋은 것 붙잡음×4 + 나쁜 것 정화×3 (+ 희망 20)<br>그림자 = 10 + 좋은 것 놓침×2 + 나쁜 것 놓침×4 + 불화의 사과×4 + 헛누름×2 (+ 희망 놓침 20)<br>
+ 점수 = (PERFECT×300 + GREAT×180 + GOOD×80 + 최대콤보×10 + 빛(‰)×5 − 불화의 사과×150 − 헛누름×50) × 곡 배율 × 디버프 배율<br>
+ 엔딩 — 90%↑ 황금의 들판 · 75%↑ 올리브 그늘 · 55%↑ 흔들리는 저울 · 35%↑ 잿빛 하늘 · 그 아래 철의 시대<br>
+ <a href="https://chillermaster.github.io/flashgame/myth-pandora.html" target="_blank" rel="noopener">🏺 게임 하러 가기</a></div>
+</div><div class="band"></div></div></div>
+<script>
+(function(){
+const SONGS={'올리브 숲의 아침':{id:'olive',lv:1,m:100},'항아리의 속삭임':{id:'jar',lv:2,m:110},'희망의 자장가':{id:'lullaby',lv:2,m:115},'포세이돈의 파도':{id:'waves',lv:3,m:125},'프로메테우스의 불':{id:'fire',lv:3,m:130},'올림포스의 분노':{id:'wrath',lv:4,m:145}};
+const COUNTS={"olive":[[148,65,82],[242,140,101]],"jar":[[181,85,95],[268,147,120]],"lullaby":[[143,55,87],[217,120,96]],"waves":[[245,129,115],[330,185,144]],"fire":[[312,177,134],[363,181,181]],"wrath":[[357,187,169],[412,211,200]]};
+const DEB=[{sn:'안개',b:30},{sn:'질주',b:25},{sn:'네메시스',b:30},{sn:'불화의 사과',b:25},{sn:'침묵',b:20},{sn:'일식',b:20},{sn:'호기심',b:30},{sn:'소용돌이',b:20}];
+const TIERS=[{min:900,n:'황금의 들판'},{min:750,n:'올리브 그늘'},{min:550,n:'흔들리는 저울'},{min:350,n:'잿빛 하늘'},{min:0,n:'철의 시대'}];
+function tierOf(g){for(let i=0;i<TIERS.length;i++)if(g>=TIERS[i].min)return i;return 4;}
+function h32(str,seed){let h=seed>>>0;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),2654435761);h=(h<<13)|(h>>>19);}h=Math.imul(h^(h>>>16),2246822507);h=Math.imul(h^(h>>>13),3266489909);return (h^(h>>>16))>>>0;}
+function pandCode(canon){const s='PAND|'+canon+'|hesiod-erga-94|chillermaster';const t=[h32(s,0x9e3779b1),h32(s,0x85ebca6b),h32(s+'#',0xc2b2ae35)].map(v=>v.toString(36).toUpperCase().padStart(7,'0')).join('');return 'PAND-'+t.slice(0,4)+'-'+t.slice(4,8)+'-'+t.slice(8,12)+'-'+t.slice(12,16);}
+const $=id=>document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function g(txt,re){return txt.match(re);}
+function verify(){
+ const txt=$('ta').value.replace(/\r/g,'');const errs=[];
+ const mName=g(txt,/이름\s*[:：]\s*([^\n]*)/),mSong=g(txt,/곡\s*[:：]\s*(.+?)\s*\(Lv\.(\d)\s*[×xX]([\d.]+)\)/),mEnd=g(txt,/엔딩\s*[:：]\s*(\d)\s*·\s*([^\n]+)/),mG=g(txt,/세상의 빛\s*[:：]\s*([\d.]+)\s*%/),
+  mScore=g(txt,/점수\s*[:：]\s*([\d,]+)/),mJ=g(txt,/PERFECT\s*(\d+)\s*·\s*GREAT\s*(\d+)\s*·\s*GOOD\s*(\d+)\s*·\s*MISS\s*(\d+)/),mC=g(txt,/최대 콤보\s*[:：]\s*(\d+)\s*\/\s*전체\s*(\d+)/),
+  mGood=g(txt,/좋은 것\s*[:：]\s*붙잡음\s*(\d+)\s*·\s*놓침\s*(\d+)/),mBad=g(txt,/나쁜 것\s*[:：]\s*정화\s*(\d+)\s*·\s*놓침\s*(\d+)/),mTrap=g(txt,/불화의 사과\s*[:：]\s*(\d+)/),mEm=g(txt,/헛누름\s*[:：]\s*(\d+)/),mHope=g(txt,/희망\s*[:：]\s*(붙잡음|놓침)/),
+  mDeb=g(txt,/디버프\s*[:：]\s*([^\n(]*?)\s*\(\s*[×xX]\s*([\d.]+)\s*\)/),mDate=g(txt,/날짜\s*[:：]\s*(\d{4}-\d{2}-\d{2} \d{2}:\d{2})/),mCode=g(txt,/검증코드\s*[:：]\s*(PAND(?:-[A-Za-z0-9]{4}){4})/);
+ const need=[[mName,'이름'],[mSong,'곡'],[mEnd,'엔딩'],[mG,'세상의 빛'],[mScore,'점수'],[mJ,'판정'],[mC,'최대 콤보'],[mGood,'좋은 것'],[mBad,'나쁜 것'],[mTrap,'불화의 사과'],[mEm,'헛누름'],[mHope,'희망'],[mDeb,'디버프'],[mDate,'날짜'],[mCode,'검증코드']];
+ const miss=need.filter(x=>!x[0]).map(x=>x[1]);$('out').style.display='block';
+ if(miss.length){$('verdict').className='verdict bad';$('verdict').textContent='❌ 기록을 읽을 수 없어요';$('tbl').innerHTML='';$('chk').innerHTML='빠진 항목: '+esc(miss.join(', '))+'<br>게임에서 복사한 기록 전체를 그대로 붙여넣어 주세요.';return;}
+ const name=mName[1].trim(),songName=mSong[1].trim(),S=SONGS[songName];
+ if(!S)errs.push('알 수 없는 곡: '+songName);else{if(+mSong[2]!==S.lv||Math.abs(parseFloat(mSong[3])-S.m/100)>0.001)errs.push('곡 레벨·배율이 맞지 않습니다');}
+ let mp=100,mask='';const dtx=mDeb[1].trim(),dn=dtx==='없음'?[]:dtx.split(/\s*[·,]\s*/).filter(Boolean),set={};
+ dn.forEach(n=>{const i=DEB.findIndex(d=>d.sn===n);if(i<0)errs.push('알 수 없는 디버프: '+n);else set[i]=1;});DEB.forEach((d,i)=>{if(set[i])mp+=d.b;mask+=set[i]?'1':'0';});
+ if(Math.abs(parseFloat(mDeb[2])-mp/100)>0.001)errs.push('디버프 배율이 맞지 않습니다 (표시 ×'+parseFloat(mDeb[2]).toFixed(2)+' / 계산 ×'+(mp/100).toFixed(2)+')');
+ const P=+mJ[1],Gr=+mJ[2],D=+mJ[3],M=+mJ[4],maxC=+mC[1],total=+mC[2],gh=+mGood[1],gm=+mGood[2],bh=+mBad[1],bm=+mBad[2],th=+mTrap[1],em=+mEm[1],hope=mHope[1]==='붙잡음'?1:0;
+ if(S){const c=COUNTS[S.id][set[6]?1:0];if(total!==c[0])errs.push('전체 노트 수가 곡과 맞지 않습니다 (기록 '+total+' / 곡 '+c[0]+')');if(gh+gm!==c[1])errs.push('좋은 것의 수가 곡과 맞지 않습니다');if(bh+bm!==c[2])errs.push('나쁜 것의 수가 곡과 맞지 않습니다');}
+ if(P+Gr+D+M!==total)errs.push('판정 합계가 전체 노트 수와 다릅니다');
+ if(P+Gr+D!==gh+bh+hope)errs.push('붙잡은 수가 판정 합계와 다릅니다');
+ if(gm+bm+(1-hope)!==M)errs.push('놓친 수가 MISS와 다릅니다');
+ if(maxC>P+Gr+D)errs.push('최대 콤보가 붙잡은 수보다 큽니다');
+ if(th>0&&!set[3])errs.push('불화의 사과는 해당 디버프에서만 나옵니다');
+ const L2=10+4*gh+3*bh+(hope?20:0),S2=10+2*gm+4*bm+4*th+2*em+(hope?0:20),g10=Math.round(1000*L2/(L2+S2));
+ if(Math.abs(parseFloat(mG[1])*10-g10)>0.01)errs.push('세상의 빛(%)이 맞지 않습니다 (기록 '+mG[1]+'% / 계산 '+(g10/10).toFixed(1)+'%)');
+ const tier=tierOf(g10);if(+mEnd[1]!==tier+1||mEnd[2].trim()!==TIERS[tier].n)errs.push('엔딩이 세상의 빛과 맞지 않습니다 (계산: '+(tier+1)+' · '+TIERS[tier].n+')');
+ const score=parseInt(mScore[1].replace(/,/g,''),10);let exp=null;
+ if(S){const base=300*P+180*Gr+80*D+10*maxC+5*g10-150*th-50*em;exp=Math.round(Math.max(0,base)*S.m*mp/10000);if(exp!==score)errs.push('점수 계산이 맞지 않습니다 (기록 '+score.toLocaleString('en-US')+' / 계산 '+exp.toLocaleString('en-US')+')');}
+ const canon=[name,S?S.id:'?',score,P,Gr,D,M,maxC,total,gh,gm,bh,bm,th,em,hope,g10,tier,mask,mDate[1]].join('|');
+ const codeOk=!!S&&pandCode(canon)===mCode[1].toUpperCase();if(!codeOk)errs.push('검증코드가 기록 내용과 일치하지 않습니다 (기록이 수정되었을 수 있어요)');
+ const ok=errs.length===0;$('verdict').className='verdict '+(ok?'ok':'bad');$('verdict').textContent=ok?'✅ 정상 기록입니다':'❌ 검증 실패';
+ const rows=[['👤 이름',name],['🎵 곡',songName],['🌍 엔딩',mEnd[1]+' · '+mEnd[2].trim()],['⚖️ 세상의 빛',mG[1]+'%'],['⭐ 점수',score.toLocaleString('en-US')+(exp===score?' ✔':'')],['🎯 판정','PERFECT '+P+' · GREAT '+Gr+' · GOOD '+D+' · MISS '+M],['🔗 최대 콤보',maxC+' / 전체 '+total],
+  ['✨ 좋은 것','붙잡음 '+gh+' · 놓침 '+gm],['🌀 나쁜 것','정화 '+bh+' · 놓침 '+bm],['🍎 불화의 사과',th],['👋 헛누름',em+'회'],['🕯️ 희망',mHope[1]],['☠️ 디버프',(dn.join(' · ')||'없음')+' (×'+(mp/100).toFixed(2)+')'],['📅 날짜',mDate[1]],['🔐 검증코드',mCode[1].toUpperCase()+(codeOk?' ✔':' ✘')]];
+ $('tbl').innerHTML=rows.map(r=>'<tr><td>'+r[0]+'</td><td>'+esc(r[1])+'</td></tr>').join('');
+ $('chk').innerHTML=ok?'노트 수 ✔ · 판정 합계 ✔ · 세상의 빛 ✔ · 엔딩 ✔ · 점수 ✔ · 검증코드 ✔<br>신들이 인정한 운명의 기록입니다.':errs.map(e=>'• '+esc(e)).join('<br>');
+}
+$('vBtn').addEventListener('click',verify);
+$('pBtn').addEventListener('click',async()=>{try{const t=await navigator.clipboard.readText();if(t){$('ta').value=t;verify();}}catch(e){$('pBtn').textContent='⚠️ 직접 붙여넣어 주세요 (길게 눌러 붙여넣기)';}});
+let lt=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lt<350&&!(e.target.closest&&e.target.closest('textarea,a,button'))){e.preventDefault();}lt=n;},{passive:false});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+})();
+</script>
+</body>
+</html>
