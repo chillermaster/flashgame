@@ -86,4 +86,5 @@ window.GAMES = [
   { title:"공성 연대기 : 쌍방 공성전", sub:"고대 발리스타부터 근대 전차까지, AI와 번갈아 쏘고 짓고 무너뜨리는 4스테이지 물리 공성전 · 디버프 18종", tags:["전략","슈팅","대전","물리"], post:66, play:"siege-chronicle.html", verify:"siege-chronicle-verify.html", new:true },
   { title:"시지프스의 바위 : 끝없는 등정", sub:"바위를 산꼭대기까지 밀어 올려라. 떨어지면 웃으며 다시 · 물리 등정 · 디버프 8종", tags:["액션","신화","그리스","미니게임","물리"], post:67, play:"myth-sisyphus.html", verify:"myth-sisyphus-verify.html", new:true },
   { title:"판도라의 상자 : 쏟아지는 운명", sub:"상자에서 쏟아지는 좋은 것·나쁜 것을 박자에 맞춰 붙잡아 세상의 운명을 바꿔라 · 6곡 · 엔딩 5종 · 디버프 8종", tags:["액션","리듬","신화","그리스","미니게임"], post:68, play:"myth-pandora.html", verify:"myth-pandora-verify.html", new:true },
+  { title:"토르의 망치 : 로키를 잡아라", sub:"굴마다 튀어나오는 로키를 묠니르로 내려쳐라! 신을 치면 신마다 다른 벌 · 난이도 4단계 · 디버프 9종", tags:["액션","신화","북유럽","미니게임"], post:69, play:"myth-mjolnir.html", verify:"myth-mjolnir-verify.html", new:true },
 ];
