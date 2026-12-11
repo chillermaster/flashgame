@@ -54,8 +54,9 @@ const CLS=[{id:'knight',guild:'은빛 서약 기사단',tiers:['견습 기사','
  {id:'priest',guild:'새벽 성당',tiers:['순례 사제','새벽 수녀','성가대장','성역의 주교','빛의 대주교']}];
 function cyrb53(str,seed){let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(let i=0;i<str.length;i++){const ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677);}
  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return 4294967296*(2097151&h2)+(h1>>>0);}
-function calcScore(r){let b=r.bosses*10000+r.tier*5000+r.kills*5-r.deaths*1500;if(r.cleared)b+=50000+Math.max(0,18000-r.sec)*5;return Math.max(0,Math.round(b*DIFFS[r.diff].score));}
-function makeCode(r){const s=[VER,r.name,r.cls,r.tier,r.diff,r.cleared?1:0,r.bosses,r.sec,r.kills,r.deaths,r.score].join('|');
+const HC_MUL=1.5;
+function calcScore(r){let b=r.bosses*10000+r.tier*5000+r.kills*5-r.deaths*1500;if(r.cleared)b+=50000+Math.max(0,18000-r.sec)*5;return Math.max(0,Math.round(b*DIFFS[r.diff].score*(r.hc?HC_MUL:1)));}
+function makeCode(r){const s=[VER,r.name,r.cls,r.tier,r.diff,r.cleared?1:0,r.bosses,r.sec,r.kills,r.deaths,r.score].join('|')+(r.hc?'|HC':'');
  const a=cyrb53(s+SALT,7).toString(36).toUpperCase().padStart(11,'0'),b=cyrb53(SALT+s,131).toString(36).toUpperCase().padStart(11,'0');return 'RU-'+a.slice(-5)+'-'+a.slice(-10,-5)+'-'+b.slice(-5);}
 function fmtTime(sec){const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return (h?h+'시간 ':'')+m+'분 '+s+'초';}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -65,7 +66,8 @@ function parse(t){const g=(re)=>{const m=t.match(re);return m?m:null;};const r={
  const ci=CLS.findIndex(c=>c.guild===m[1].trim());if(ci<0)throw'알 수 없는 결사: '+m[1];r.cls=CLS[ci].id;r.tier=+m[3]-1;r.tierName=m[2].trim();r.ci=ci;
  if(r.tier<0||r.tier>4||CLS[ci].tiers[r.tier]!==r.tierName)throw'결사 등급 이름이 맞지 않아요';
  m=g(/난이도:[ \t]*(.+)/);if(!m)throw'난이도를 찾을 수 없어요';r.diff=DIFFS.findIndex(d=>d.name===m[1].trim());if(r.diff<0)throw'알 수 없는 난이도';
- m=g(/결과:[ \t]*(.+)/);if(!m)throw'결과 줄을 찾을 수 없어요';r.cleared=/엔딩 달성/.test(m[1]);
+ r.hc=/모드:[ \t]*하드코어/.test(t);
+ m=g(/결과:[ \t]*(.+)/);if(!m)throw'결과 줄을 찾을 수 없어요';r.cleared=/엔딩 달성/.test(m[1]);r.dead=/전사/.test(m[1]);
  m=g(/보스 처치:[ \t]*(\d+)[ \t]*\/[ \t]*10/);if(!m)throw'보스 처치 수를 찾을 수 없어요';r.bosses=+m[1];
  m=g(/\((\d+)초\)/);if(!m)throw'플레이 시간(초)을 찾을 수 없어요';r.sec=+m[1];
  m=g(/처치:[ \t]*([\d,]+)[ \t]*·[ \t]*☠️?[ \t]*쓰러짐:[ \t]*([\d,]+)/);if(!m)throw'처치·쓰러짐 줄을 찾을 수 없어요';r.kills=+m[1].replace(/,/g,'');r.deaths=+m[2].replace(/,/g,'');
@@ -76,13 +78,14 @@ function verify(){const t=document.getElementById('tx').value;const out=document
  if(!t.trim()){out.innerHTML='';return;}
  let r;try{r=parse(t);}catch(e){out.innerHTML=`<div class="res bad"><h2>❌ 읽을 수 없는 기록</h2>${esc(e)}<br><small>게임의 [📋 기록 복사] 버튼으로 복사한 내용을 그대로 붙여넣어 주세요.</small></div>`;return;}
  const sc=calcScore(r),code=makeCode(Object.assign({},r,{score:r.score}));const scOk=sc===r.score,codeOk=code===r.code,verOk=r.ver===VER;
- const logical=r.bosses<=10&&(!r.cleared||r.bosses===10)&&r.sec>=0;
+ const logical=r.bosses<=10&&(!r.cleared||r.bosses===10)&&r.sec>=0&&(!r.dead||(r.hc&&r.deaths===1));
  const ok=scOk&&codeOk&&verOk&&logical;const C=CLS[r.ci];
  out.innerHTML=`<div class="res ${ok?'ok':'bad'}"><h2>${ok?'✅ 진짜 기록입니다!':'❌ 조작되었거나 잘못된 기록'}</h2><table>
  <tr><td>👤 원정대장</td><td>${esc(r.name)}</td></tr>
  <tr><td>🛡️ 결사·등급</td><td>${esc(C.guild)} · ${esc(r.tierName)} (${r.tier+1}단계)</td></tr>
  <tr><td>🎚️ 난이도</td><td>${DIFFS[r.diff].name} (×${DIFFS[r.diff].score})</td></tr>
- <tr><td>🏁 결과</td><td>${r.cleared?'🌅 엔딩 달성':'🚶 원정 중'}</td></tr>
+ ${r.hc?`<tr><td>💀 모드</td><td>하드코어 (×${HC_MUL})</td></tr>`:''}
+ <tr><td>🏁 결과</td><td>${r.cleared?'🌅 엔딩 달성':r.dead?'💀 하드코어 전사':'🚶 원정 중'}</td></tr>
  <tr><td>👑 보스 처치</td><td>${r.bosses}/10</td></tr>
  <tr><td>⏱️ 시간</td><td>${fmtTime(r.sec)}</td></tr>
  <tr><td>⚔️ 처치 · ☠️ 쓰러짐</td><td>${r.kills.toLocaleString('ko-KR')} · ${r.deaths}</td></tr>
