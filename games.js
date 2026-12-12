@@ -87,6 +87,6 @@ window.GAMES = [
   { title:"시지프스의 바위 : 끝없는 등정", sub:"바위를 산꼭대기까지 밀어 올려라. 떨어지면 웃으며 다시 · 물리 등정 · 디버프 8종", tags:["액션","신화","그리스","미니게임","물리"], post:67, play:"myth-sisyphus.html", verify:"myth-sisyphus-verify.html", new:true },
   { title:"판도라의 상자 : 쏟아지는 운명", sub:"상자에서 쏟아지는 좋은 것·나쁜 것을 박자에 맞춰 붙잡아 세상의 운명을 바꿔라 · 6곡 · 엔딩 5종 · 디버프 8종", tags:["액션","리듬","신화","그리스","미니게임"], post:68, play:"myth-pandora.html", verify:"myth-pandora-verify.html", new:true },
   { title:"토르의 망치 : 로키를 잡아라", sub:"굴마다 튀어나오는 로키를 묠니르로 내려쳐라! 신을 치면 신마다 다른 벌 · 난이도 4단계 · 디버프 9종", tags:["액션","신화","북유럽","미니게임"], post:69, play:"myth-mjolnir.html", verify:"myth-mjolnir-verify.html", new:true },
-  { title:"황야의 모노레일 : 마지막 철로", sub:"〈더 지니어스〉 데스매치 「모노레일」을 서부 3D로! AI와 번갈아 철로를 깔고, 끊긴 길엔 「불가능!」을 외쳐라 · 난이도 4단계 · 디버프 6종", tags:["퍼즐","보드게임","전략","두뇌","지니어스","서부"], post:0, play:"frontier-monorail.html", verify:"frontier-monorail-verify.html", new:true },
+  { title:"황야의 모노레일 : 마지막 철로", sub:"〈더 지니어스〉 데스매치 「모노레일」을 서부 3D로! AI와 번갈아 철로를 깔고, 끊긴 길엔 「불가능!」을 외쳐라 · 난이도 4단계 · 디버프 6종", tags:["퍼즐","보드게임","전략","두뇌","지니어스","서부"], post:71, play:"frontier-monorail.html", verify:"frontier-monorail-verify.html", new:true },
   { title:"코드 퀘스트 : 비트의 원정", sub:"명령 블럭을 쌓아 로봇 비트를 깃발까지! 순서·반복·조건으로 익히는 코딩 퍼즐 · 랜덤 맵 · 난이도 4단계", tags:["퍼즐","교육","코딩","3D"], post:70, play:"code-quest.html", verify:"code-quest-verify.html", new:true },
 ];
