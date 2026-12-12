@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>황야의 모노레일 · 점수검증기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gowun+Dodum&family=Rye&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#3b2416;--paper:#f4e4c1;--red:#b4432b;--teal:#23a093;--dark:#22150d}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#c98a52 radial-gradient(ellipse at 50% 0%,#f0b878,#8a4a26 80%) fixed;font-family:'Gowun Dodum','Noto Sans KR',sans-serif;color:var(--ink);touch-action:manipulation;word-break:keep-all;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:580px;margin:0 auto;padding:18px 10px 30px}
+.panel{background:var(--paper);border:3px solid var(--ink);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.45);padding:16px 18px 18px;background-image:radial-gradient(ellipse at 20% 10%,#fff6 0,transparent 50%)}
+.kick{text-align:center;font-family:'Rye',serif;font-size:14px;letter-spacing:5px;color:var(--red)}
+h1{text-align:center;font-family:'Black Han Sans';font-weight:400;font-size:30px;margin:4px 0;letter-spacing:1px}
+.sub{text-align:center;font-size:14px;line-height:1.55;margin-bottom:10px}
+textarea{width:100%;height:270px;font-family:inherit;font-size:14px;line-height:1.55;background:#fffaf0;color:var(--ink);border:2px solid var(--ink);padding:8px 10px;border-radius:8px;resize:vertical}
+.btn{display:block;width:100%;padding:13px;font-family:'Black Han Sans';font-size:19px;background:var(--dark);color:#fbe9c8;border:none;border-radius:10px;cursor:pointer;margin-top:8px;text-align:center;text-decoration:none}
+.btn.g{background:#fff6e2;color:var(--ink);border:2px solid var(--ink);font-size:15px;padding:10px}
+#out{margin-top:12px;display:none}
+.verdict{padding:12px;text-align:center;font-size:20px;font-family:'Black Han Sans';border:3px solid var(--ink);border-radius:10px}
+.verdict.ok{background:var(--teal);color:#fff}.verdict.bad{background:var(--red);color:#fff}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px;background:#fff6e2}
+td{border:1px solid rgba(59,36,22,.3);padding:6px 8px;vertical-align:top}
+td:first-child{width:32%;font-weight:700}
+.chk{font-size:13.5px;line-height:1.7;margin-top:10px;background:rgba(59,36,22,.07);padding:8px 10px;border-left:3px solid var(--ink)}
+.foot{font-size:12px;text-align:center;margin-top:12px;line-height:1.7}
+a{color:var(--red)}
+</style>
+</head>
+<body>
+<div class="wrap"><div class="panel">
+ <div class="kick">★ WANTED ★</div>
+ <h1>🔎 황야의 모노레일<br>점수검증기</h1>
+ <div class="sub">게임이 끝난 뒤 복사한 기록을 그대로 붙여넣으세요.<br>판별 결과, 현상금 계산, 디버프 배율, 검증코드를 함께 확인합니다.</div>
+ <textarea id="ta" placeholder="🚂 황야의 모노레일 — 현상금 결투 기록&#10;👤 이름: ...&#10;...&#10;🔐 검증코드: RAIL-...."></textarea>
+ <button class="btn" id="vBtn">✅ 검증하기</button>
+ <button class="btn g" id="pBtn">📋 클립보드에서 붙여넣기</button>
+ <div id="out"><div class="verdict" id="verdict"></div><table id="tbl"></table><div class="chk" id="chk"></div></div>
+ <div class="foot">승리 1판 = 상대 기본 현상금 × 승리 유형 × (선공 승리 ×1.2)<br>승리 유형 — 완성·상대 자멸 ×1.0 · 증명 성공 ×1.3 · 불가능 적중 ×1.5 · 패배는 $0<br>
+ 최종 현상금 = 결투 합계 × 디버프 배율 (5전 전승 ×1.2)<br>상대 기본 현상금 — Lv.1 $100 · Lv.2 $200 · Lv.3 $350 · Lv.4 $500<br>
+ <a href="https://chillermaster.github.io/flashgame/frontier-monorail.html" target="_blank" rel="noopener">🚂 게임 하러 가기</a></div>
+</div></div>
+<script>
+(function(){
+const LV=[{t:'풋내기 카우보이',n:'꼬마 휘트니',b:100},{t:'보안관 대리',n:'호레이스',b:200},{t:'현상금 사냥꾼',n:'카사도르',b:350},{t:'전설의 무법자',n:'모건',b:500}];
+const DEB=[{sn:'모래시계',b:30},{sn:'순서 박탈',b:20},{sn:'나침반 분실',b:20},{sn:'떨리는 손',b:15},{sn:'달 없는 밤',b:20},{sn:'모래 폭풍',b:15}];
+const RS={C:{t:'완성',w:1,m:1},I:{t:'불가능 적중',w:1,m:1.5},P:{t:'증명 성공',w:1,m:1.3},X:{t:'상대 자멸',w:1,m:1},c:{t:'상대 완성',w:0},i:{t:'상대의 불가능 적중',w:0},f:{t:'불가능 오판',w:0},x:{t:'철로 소진',w:0},t:{t:'시간 초과',w:0},g:{t:'증명 포기',w:0}};
+const BYNAME={};for(const k in RS)BYNAME[RS[k].t]=k;
+function h32(str,seed){let h=seed>>>0;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),2654435761);h=(h<<13)|(h>>>19);}h=Math.imul(h^(h>>>16),2246822507);h=Math.imul(h^(h>>>13),3266489909);return (h^(h>>>16))>>>0;}
+function railCode(canon){const s='RAIL|'+canon+'|last-spike-1869|chillermaster';const t=[h32(s,0x9e3779b1),h32(s,0x85ebca6b),h32(s+'#',0xc2b2ae35)].map(v=>v.toString(36).toUpperCase().padStart(7,'0')).join('');return 'RAIL-'+t.slice(0,4)+'-'+t.slice(4,8)+'-'+t.slice(8,12)+'-'+t.slice(12,16);}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num=s=>parseInt(String(s).replace(/,/g,''),10);
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+function verify(){
+ const txt=$('ta').value.replace(/\r/g,''),errs=[];
+ const mName=txt.match(/이름\s*[:：]\s*([^\n]*)/),mFoe=txt.match(/상대\s*[:：]\s*Lv\.(\d)\s+(.+?)\s*\(기본\s*\$([\d,]+)\)/),mDeb=txt.match(/디버프\s*[:：]\s*([^\n(]*?)\s*\(\s*[×xX]\s*([\d.]+)\s*\)/),
+  mWL=txt.match(/전적\s*[:：]\s*(\d)승\s*(\d)패/),mSum=txt.match(/결투 합계\s*[:：]\s*\$([\d,]+)/),mTime=txt.match(/총 시간\s*[:：]\s*(\d+)분\s*(\d+)초/),mScore=txt.match(/최종 현상금\s*[:：]\s*\$([\d,]+)/),
+  mDate=txt.match(/날짜\s*[:：]\s*(\d{4}-\d{2}-\d{2} \d{2}:\d{2})/),mCode=txt.match(/검증코드\s*[:：]\s*(RAIL(?:-[A-Za-z0-9]{4}){4})/);
+ const duels=[...txt.matchAll(/(\d)판\s*[:：]\s*(선공|후공)\s*·\s*(승리|패배)\s*·\s*(.+?)\s*·\s*(\d+)수\s*·\s*철로\s*(\d+)장\s*·\s*\+\$([\d,]+)/g)];
+ const need=[[mName,'이름'],[mFoe,'상대'],[mDeb,'디버프'],[mWL,'전적'],[mSum,'결투 합계'],[mTime,'총 시간'],[mScore,'최종 현상금'],[mDate,'날짜'],[mCode,'검증코드']];
+ const miss=need.filter(x=>!x[0]).map(x=>x[1]);if(duels.length!==5)miss.push('결투 5판 기록');
+ $('out').style.display='block';
+ if(miss.length){$('verdict').className='verdict bad';$('verdict').textContent='❌ 기록을 읽을 수 없어요';$('tbl').innerHTML='';$('chk').innerHTML='빠진 항목: '+esc(miss.join(', '))+'<br>게임에서 복사한 기록 전체를 그대로 붙여넣어 주세요.';return;}
+ const name=mName[1].trim(),lv=+mFoe[1]-1,L=LV[lv];
+ if(!L)errs.push('알 수 없는 상대 레벨');else{if(num(mFoe[3])!==L.b)errs.push('상대 기본 현상금이 맞지 않습니다');if(mFoe[2].indexOf(L.n)<0||mFoe[2].indexOf(L.t)<0)errs.push('상대 이름이 레벨과 맞지 않습니다');}
+ let mp=100,mask='';const dtx=mDeb[1].trim(),dn=dtx==='없음'?[]:dtx.split(/\s*[·,]\s*/).filter(Boolean),set={};
+ dn.forEach(n=>{const i=DEB.findIndex(d=>d.sn===n);if(i<0)errs.push('알 수 없는 디버프: '+n);else set[i]=1;});DEB.forEach((d,i)=>{if(set[i])mp+=d.b;mask+=set[i]?'1':'0';});
+ if(Math.abs(parseFloat(mDeb[2])-mp/100)>0.001)errs.push('디버프 배율이 맞지 않습니다 (표시 ×'+parseFloat(mDeb[2]).toFixed(2)+' / 계산 ×'+(mp/100).toFixed(2)+')');
+ let wins=0,sum=0,enc=[];
+ duels.forEach((d,i)=>{const idx=+d[1],o=d[2]==='선공'?'F':'S',won=d[3]==='승리',code=BYNAME[d[4].trim()],mv=+d[5],rails=+d[6],pts=num(d[7]);
+  if(idx!==i+1)errs.push((i+1)+'판 번호가 맞지 않습니다');
+  if(!code){errs.push(idx+'판: 알 수 없는 결과 「'+d[4].trim()+'」');return;}
+  if(!!RS[code].w!==won)errs.push(idx+'판: 승패와 결과 유형이 맞지 않습니다');
+  if(rails>16)errs.push(idx+'판: 철로 장수가 16장을 넘습니다');if(mv>16)errs.push(idx+'판: 수 횟수가 범위를 벗어났습니다');
+  if(rails<mv)errs.push(idx+'판: 수 횟수가 철로 장수보다 많습니다');
+  const exp=RS[code].w&&L?Math.round(L.b*RS[code].m*(o==='F'?1.2:1)):0;if(exp!==pts)errs.push(idx+'판 현상금 계산이 맞지 않습니다 (기록 $'+fmt(pts)+' / 계산 $'+fmt(exp)+')');
+  if(RS[code].w)wins++;sum+=pts;enc.push(o+code+mv+'.'+rails+'.'+pts);});
+ if(+mWL[1]!==wins||+mWL[2]!==5-wins)errs.push('전적이 판별 결과와 맞지 않습니다');
+ if(num(mSum[1])!==sum)errs.push('결투 합계가 맞지 않습니다 (기록 $'+fmt(num(mSum[1]))+' / 계산 $'+fmt(sum)+')');
+ const bonus=wins===5?1.2:1,score=num(mScore[1]),expS=Math.round(sum*mp/100*bonus);
+ if(score!==expS)errs.push('최종 현상금 계산이 맞지 않습니다 (기록 $'+fmt(score)+' / 계산 $'+fmt(expS)+')');
+ const secs=+mTime[1]*60+(+mTime[2]);if(secs<20)errs.push('총 시간이 비정상적으로 짧습니다');
+ const canon=[name,lv+1,mask,enc.join(','),wins,sum,score,secs,mDate[1]].join('|');
+ const codeOk=railCode(canon)===mCode[1].toUpperCase();if(!codeOk)errs.push('검증코드가 기록 내용과 일치하지 않습니다 (기록이 수정되었을 수 있어요)');
+ const ok=errs.length===0;$('verdict').className='verdict '+(ok?'ok':'bad');$('verdict').textContent=ok?'✅ 정상 기록입니다':'❌ 검증 실패';
+ const rows=[['👤 이름',name],['🤠 상대',L?('Lv.'+(lv+1)+' '+L.t+' '+L.n):'?'],['☠️ 디버프',(dn.join(' · ')||'없음')+' (×'+(mp/100).toFixed(2)+')'],['🏆 전적',wins+'승 '+(5-wins)+'패']];
+ duels.forEach(d=>rows.push(['🎯 '+d[1]+'판',d[2]+' · '+d[3]+' · '+d[4].trim()+' · '+d[5]+'수 · 철로 '+d[6]+'장 · +$'+d[7]]));
+ rows.push(['💵 결투 합계','$'+fmt(sum)],['⏱️ 총 시간',mTime[1]+'분 '+mTime[2]+'초'],['💰 최종 현상금','$'+fmt(score)+(expS===score?' ✔':'')+(bonus>1?' (5전 전승 ×1.2)':'')],['📅 날짜',mDate[1]],['🔐 검증코드',mCode[1].toUpperCase()+(codeOk?' ✔':' ✘')]);
+ $('tbl').innerHTML=rows.map(r=>'<tr><td>'+r[0]+'</td><td>'+esc(r[1])+'</td></tr>').join('');
+ $('chk').innerHTML=ok?'판별 현상금 ✔ · 전적 ✔ · 디버프 배율 ✔ · 최종 현상금 ✔ · 검증코드 ✔<br>보안관 사무소가 인정한 현상금 기록입니다. 🤠':errs.map(e=>'• '+esc(e)).join('<br>');
+}
+$('vBtn').addEventListener('click',verify);
+$('pBtn').addEventListener('click',async()=>{try{const t=await navigator.clipboard.readText();if(t){$('ta').value=t;verify();}}catch(e){$('pBtn').textContent='⚠️ 직접 붙여넣어 주세요 (길게 눌러 붙여넣기)';}});
+let lt=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lt<350&&!(e.target.closest&&e.target.closest('textarea,a,button'))){e.preventDefault();}lt=n;},{passive:false});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+})();
+</script>
+</body>
+</html>

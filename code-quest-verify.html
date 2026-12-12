@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>코드 퀘스트 · 점수검증기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#121833;--pn:#1b2350;--pn2:#26306a;--ink:#eef2ff;--mut:#97a3d8;--bad:#ff5d6c;--good:#3ddc97;--gold:#ffd166}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:var(--bg) radial-gradient(ellipse at 50% 0%,#2c3a86,#121833 70%) fixed;color:var(--ink);font-family:'Jua','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;touch-action:manipulation;word-break:keep-all}
+.wrap{max-width:580px;margin:0 auto;padding:16px 10px 30px}
+.panel{background:var(--pn);border:2px solid var(--pn2);border-radius:16px;padding:16px;box-shadow:0 10px 40px rgba(0,0,0,.55)}
+h1{text-align:center;font-size:28px;font-weight:400;margin:2px 0 4px;color:var(--gold)}
+.sub{text-align:center;font-size:14px;line-height:1.55;color:var(--mut);margin-bottom:10px}
+textarea{width:100%;height:260px;font-family:inherit;font-size:14px;line-height:1.55;background:#0d1230;color:var(--ink);border:2px solid var(--pn2);padding:8px 10px;border-radius:10px;resize:vertical}
+.btn{display:block;width:100%;padding:12px;font:inherit;font-size:18px;background:linear-gradient(#ffd166,#f4a93b);color:#3b2600;border:none;border-radius:12px;cursor:pointer;margin-top:8px;text-align:center;text-decoration:none}
+.btn.g{background:var(--pn2);color:var(--ink);font-size:15px}
+#out{margin-top:12px;display:none}
+.verdict{padding:12px;text-align:center;font-size:21px;border-radius:12px}
+.verdict.ok{background:linear-gradient(#45e3a0,#18a56d);color:#06301c}
+.verdict.bad{background:linear-gradient(#ff7b88,#e0445a);color:#fff}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px;background:#141b44;border-radius:10px;overflow:hidden}
+td{border-bottom:1px solid var(--pn2);padding:6px 8px;vertical-align:top}
+td:first-child{width:34%;color:var(--gold)}
+.chk{font-size:13.5px;line-height:1.7;margin-top:10px;background:#141b44;padding:8px 10px;border-left:3px solid var(--gold);border-radius:6px}
+.foot{font-size:12px;text-align:center;margin-top:12px;line-height:1.75;color:var(--mut)}
+a{color:var(--gold)}
+</style>
+</head>
+<body>
+<div class="wrap"><div class="panel">
+ <h1>🔎 코드 퀘스트<br>점수검증기</h1>
+ <div class="sub">게임이 끝난 뒤 복사한 기록을 그대로 붙여넣으세요.<br>스테이지별 블럭·실패·시간으로 점수를 다시 계산하고 검증코드를 확인해요.</div>
+ <textarea id="ta" placeholder="🤖 코드 퀘스트 — 비트의 원정 기록&#10;👤 이름: ...&#10;...&#10;🔐 검증코드: CDQ-...."></textarea>
+ <button class="btn" id="vBtn">✅ 검증하기</button>
+ <button class="btn g" id="pBtn">📋 클립보드에서 붙여넣기</button>
+ <div id="out">
+  <div class="verdict" id="verdict"></div>
+  <table id="tbl"></table>
+  <div class="chk" id="chk"></div>
+ </div>
+ <div class="foot">
+  스테이지 점수 = 500 + (기준 동작 − 블럭)×30 + 한 번에 성공 300 + (제한 시간 − 초)×2<br>− 함정×150 − 끊김×120 − 소진×100 (최저 50, 포기한 스테이지 0)<br>
+  최종 점수 = 스테이지 점수 합 × 난이도 배율 (쉬움 1.0 · 보통 1.3 · 어려움 1.7 · 달인 2.2)<br>
+  제한 시간: 쉬움 90 · 보통 120 · 어려움 160 · 달인 210초<br>
+  <a href="https://chillermaster.github.io/flashgame/code-quest.html" target="_blank" rel="noopener">🤖 게임 하러 가기</a>
+ </div>
+</div></div>
+<script>
+(function(){
+const DIFF={'쉬움':{id:'easy',m:100,T0:90},'보통':{id:'normal',m:130,T0:120},'어려움':{id:'hard',m:170,T0:160},'달인':{id:'master',m:220,T0:210}};
+const STAGES=5,PEN={trap:150,cut:120,empty:100};
+function h32(str,seed){let h=seed>>>0;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),2654435761);h=(h<<13)|(h>>>19);}h=Math.imul(h^(h>>>16),2246822507);h=Math.imul(h^(h>>>13),3266489909);return (h^(h>>>16))>>>0;}
+function cdqCode(canon){const s='CDQ|'+canon+'|lovelace-note-g-1843|chillermaster';const t=[h32(s,0x9e3779b1),h32(s,0x85ebca6b),h32(s+'#',0xc2b2ae35)].map(v=>v.toString(36).toUpperCase().padStart(7,'0')).join('');return 'CDQ-'+t.slice(0,4)+'-'+t.slice(4,8)+'-'+t.slice(8,12)+'-'+t.slice(12,16);}
+function stageScore(r,T0){if(!r.ok)return 0;const v=500+Math.max(0,r.A-r.B)*30+((r.trap+r.cut+r.empty)===0?300:0)+Math.max(0,T0-r.sec)*2-r.trap*PEN.trap-r.cut*PEN.cut-r.empty*PEN.empty;return Math.max(50,v);}
+const $=id=>document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function verify(){
+ const txt=$('ta').value.replace(/\r/g,''),errs=[];
+ const mName=txt.match(/이름\s*[:：]\s*([^\n]*)/),mDiff=txt.match(/난이도\s*[:：]\s*(쉬움|보통|어려움|달인)\s*\(\s*[×xX]\s*([\d.]+)\s*\)/),
+  mRes=txt.match(/결과\s*[:：]\s*(완주|포기)\s*(\d+)\s*\/\s*(\d+)/),mScore=txt.match(/점수\s*[:：]\s*([\d,]+)/),mTime=txt.match(/총 시간\s*[:：]\s*(\d+):(\d{2})/),
+  mFirst=txt.match(/한 번에 성공\s*[:：]\s*(\d+)/),mDate=txt.match(/날짜\s*[:：]\s*(\d{4}-\d{2}-\d{2} \d{2}:\d{2})/),mCode=txt.match(/검증코드\s*[:：]\s*(CDQ(?:-[A-Za-z0-9]{4}){4})/);
+ const re=/S(\d+)\s*(도착|포기)[^·\n]*·\s*블럭\s*(\d+|-)\s*\/\s*(\d+)\s*·\s*함정\s*(\d+)\s*·\s*끊김\s*(\d+)\s*·\s*소진\s*(\d+)\s*·\s*(\d+)\s*초\s*·\s*#([0-9A-Fa-f]{8})/g;
+ const st=[];let m;while((m=re.exec(txt))){st.push({no:+m[1],ok:m[2]==='도착'?1:0,B:m[3]==='-'?0:+m[3],Braw:m[3],A:+m[4],trap:+m[5],cut:+m[6],empty:+m[7],sec:+m[8],seed:m[9].toUpperCase()});}
+ const need=[[mName,'이름'],[mDiff,'난이도'],[mRes,'결과'],[mScore,'점수'],[mTime,'총 시간'],[mFirst,'한 번에 성공'],[mDate,'날짜'],[mCode,'검증코드']];
+ const miss=need.filter(x=>!x[0]).map(x=>x[1]);if(!st.length)miss.push('스테이지 기록');
+ $('out').style.display='block';
+ if(miss.length){$('verdict').className='verdict bad';$('verdict').textContent='❌ 기록을 읽을 수 없어요';$('tbl').innerHTML='';$('chk').innerHTML='빠진 항목: '+esc(miss.join(', '))+'<br>게임에서 복사한 기록 전체를 그대로 붙여넣어 주세요.';return;}
+ const name=mName[1].trim(),dn=mDiff[1],Dd=DIFF[dn],gave=mRes[1]==='포기',cleared=+mRes[2];
+ if(Math.abs(parseFloat(mDiff[2])-Dd.m/100)>0.001)errs.push('난이도 배율이 맞지 않습니다');
+ if(+mRes[3]!==STAGES)errs.push('전체 스테이지 수가 맞지 않습니다');
+ st.forEach((s,i)=>{if(s.no!==i+1)errs.push('스테이지 번호 순서가 맞지 않습니다 (S'+s.no+')');
+  if(s.ok&&s.Braw==='-')errs.push('S'+s.no+': 도착 스테이지인데 블럭 수가 없습니다');
+  if(s.ok&&s.B<1)errs.push('S'+s.no+': 블럭 수가 올바르지 않습니다');
+  if(s.A<2)errs.push('S'+s.no+': 기준 동작 수가 올바르지 않습니다');});
+ const okN=st.filter(s=>s.ok).length;
+ if(okN!==cleared)errs.push('도착 수가 스테이지 기록과 다릅니다 (기록 '+cleared+' / 계산 '+okN+')');
+ if(!gave){if(st.length!==STAGES||okN!==STAGES)errs.push('완주 기록인데 5스테이지가 모두 도착이 아닙니다');}
+ else{if(!st.length||st[st.length-1].ok)errs.push('포기 기록인데 마지막 스테이지가 포기가 아닙니다');if(st.slice(0,-1).some(s=>!s.ok))errs.push('중간 스테이지에 포기가 있습니다');}
+ const totalSec=st.reduce((a,s)=>a+s.sec,0);
+ if((+mTime[1])*60+(+mTime[2])!==totalSec)errs.push('총 시간이 스테이지 시간 합과 다릅니다');
+ const first=st.filter(s=>s.ok&&s.trap+s.cut+s.empty===0).length;
+ if(+mFirst[1]!==first)errs.push('한 번에 성공 횟수가 맞지 않습니다 (계산 '+first+')');
+ const raw=st.reduce((a,s)=>a+stageScore(s,Dd.T0),0),exp=Math.round(raw*Dd.m/100),score=parseInt(mScore[1].replace(/,/g,''),10);
+ if(exp!==score)errs.push('점수 계산이 맞지 않습니다 (기록 '+score.toLocaleString('en-US')+' / 계산 '+exp.toLocaleString('en-US')+')');
+ const stc=st.map(s=>[s.seed,s.A,s.ok?s.B:0,s.trap,s.cut,s.empty,s.sec,s.ok].join(',')).join(';');
+ const canon=[name,Dd.id,score,cleared,gave?1:0,totalSec,stc,mDate[1]].join('|');
+ const codeOk=cdqCode(canon)===mCode[1].toUpperCase();
+ if(!codeOk)errs.push('검증코드가 기록 내용과 일치하지 않습니다 (기록이 수정되었을 수 있어요)');
+ const ok=errs.length===0;
+ $('verdict').className='verdict '+(ok?'ok':'bad');$('verdict').textContent=ok?'✅ 정상 기록입니다':'❌ 검증 실패';
+ const rows=[['👤 이름',name],['🎚️ 난이도',dn+' (×'+(Dd.m/100).toFixed(2)+')'],['🏁 결과',(gave?'포기':'완주')+' '+cleared+'/'+STAGES],['⭐ 점수',score.toLocaleString('en-US')+(exp===score?' ✔':'')],['⏱️ 총 시간',mTime[1]+':'+mTime[2]],['🧠 한 번에 성공',first+'회']];
+ st.forEach(s=>rows.push(['🧩 S'+s.no+(s.ok?' 도착':' 포기'),'블럭 '+(s.ok?s.B:'-')+'/'+s.A+' · 함정 '+s.trap+' · 끊김 '+s.cut+' · 소진 '+s.empty+' · '+s.sec+'초 → '+stageScore(s,Dd.T0)+'점']));
+ rows.push(['📅 날짜',mDate[1]],['🔐 검증코드',mCode[1].toUpperCase()+(codeOk?' ✔':' ✘')]);
+ $('tbl').innerHTML=rows.map(r=>'<tr><td>'+r[0]+'</td><td>'+esc(r[1])+'</td></tr>').join('');
+ $('chk').innerHTML=ok?'스테이지 기록 ✔ · 시간 합계 ✔ · 점수 재계산 ✔ · 검증코드 ✔<br>비트가 인정한 정식 원정 기록입니다 🤖':errs.map(e=>'• '+esc(e)).join('<br>');
+}
+$('vBtn').addEventListener('click',verify);
+$('pBtn').addEventListener('click',async()=>{try{const t=await navigator.clipboard.readText();if(t){$('ta').value=t;verify();}}catch(e){$('pBtn').textContent='⚠️ 직접 붙여넣어 주세요 (길게 눌러 붙여넣기)';}});
+let lt=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lt<350&&!(e.target.closest&&e.target.closest('textarea,a,button'))){e.preventDefault();}lt=n;},{passive:false});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+})();
+</script>
+</body>
+</html>
