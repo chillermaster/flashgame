@@ -90,4 +90,6 @@ window.GAMES = [
   { title:"황야의 모노레일 : 마지막 철로", sub:"〈더 지니어스〉 데스매치 「모노레일」을 서부 3D로! AI와 번갈아 철로를 깔고, 끊긴 길엔 「불가능!」을 외쳐라 · 난이도 4단계 · 디버프 6종", tags:["퍼즐","보드게임","전략","두뇌","지니어스","서부"], post:71, play:"frontier-monorail.html", verify:"frontier-monorail-verify.html", new:true },
   { title:"코드 퀘스트 : 비트의 원정", sub:"명령 블럭을 쌓아 로봇 비트를 깃발까지! 순서·반복·조건으로 익히는 코딩 퍼즐 · 랜덤 맵 · 난이도 4단계", tags:["퍼즐","교육","코딩","3D"], post:70, play:"code-quest.html", verify:"code-quest-verify.html", new:true },
   { title:"맹약의 세 박자 : 로웬 박자 결투", sub:"종이 울리면 1·2·3 박에 맞춰 공격·방어·스매시! 상대의 수를 읽는 가위바위보 박자 결투 · 6결사 · 난이도 3단계", tags:["액션","카드","리듬","대전","로웬","3D"], post:72, play:"rowen-three-beats.html", verify:"rowen-three-beats-verify.html", new:true },
+  { title:"맹약의 진격 : 로웬 알까기 전쟁", sub:"장기 배치 16기를 튕겨 균열 고원 밖으로! 쐐기 돌격 스쿼드 · 등급과 상성 · 오르막·내리막 물리 · 국가별 원정 VS AI", tags:["전략","보드게임","알까기","물리","로웬","3D"], post:73, play:"rowen-flick-war.html", verify:"rowen-flick-war-verify.html", new:true },
+  { title:"오거(五炬) : 봉화 오목", sub:"봉수대 다섯을 한 줄로 세워 목멱산에 접전을 알려라! 조선 봉수 5거 3D 오목 · 낮과 밤 · 안개와 치고 · 렌주룰 · 다섯 봉수로 난이도 5단계", tags:["보드게임","전략","두뇌","오목","역사","조선","3D"], post:74, play:"ogeo-gomoku.html", verify:"ogeo-gomoku-verify.html", new:true },
 ];

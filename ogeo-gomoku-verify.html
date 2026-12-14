@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>오거(五炬) 봉화 오목 · 점수검증기</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:radial-gradient(ellipse at top,#4a2a1a,#15100c 70%);color:#f3ead8;font-family:'Pretendard','Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif;min-height:100%;touch-action:manipulation}
+.wrap{max-width:600px;margin:0 auto;padding:20px 14px 40px}
+h1{font-size:23px;color:#ffcf7a;text-align:center;text-shadow:0 3px 0 #000}
+.sub{text-align:center;font-size:12.5px;opacity:.82;margin:6px 0 14px;line-height:1.6}
+textarea{width:100%;height:230px;border-radius:12px;border:1px solid rgba(255,207,122,.5);background:rgba(0,0,0,.45);color:#f3ead8;font-size:13px;line-height:1.55;padding:12px;resize:vertical;font-family:inherit}
+.btns{display:flex;gap:8px;margin-top:10px}
+button{flex:1;padding:13px;border-radius:12px;border:0;font-size:16px;font-weight:900;cursor:pointer;font-family:inherit}
+#go{background:linear-gradient(180deg,#ffb24a,#e0701c);color:#2a1205;box-shadow:0 4px 0 #7a3208}
+#clr{flex:.4;background:rgba(255,255,255,.08);color:#f3ead8;border:1px solid rgba(255,255,255,.2)}
+#out{margin-top:16px}
+.verdict{border-radius:14px;padding:14px;text-align:center;font-size:20px;font-weight:900}
+.ok{background:rgba(60,200,120,.18);border:2px solid #4fd88a;color:#8dffb5}
+.bad{background:rgba(230,70,60,.18);border:2px solid #ff5a4a;color:#ff9a8a}
+.warn{background:rgba(240,180,40,.15);border:2px solid #f0b030;color:#ffd27a}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px;background:rgba(0,0,0,.3);border-radius:12px;overflow:hidden}
+td{padding:7px 10px;border-bottom:1px solid rgba(255,255,255,.07);word-break:break-all}
+td:first-child{opacity:.75;width:34%}
+.chk{margin-top:12px;font-size:13px;line-height:1.8;background:rgba(0,0,0,.3);border-radius:12px;padding:10px 12px}
+.bd{margin-top:12px;background:rgba(0,0,0,.3);border-radius:12px;padding:10px;text-align:center}
+.bd canvas{width:100%;max-width:360px;height:auto;border-radius:10px}
+.bd p{font-size:12px;opacity:.8;margin-top:6px}
+.foot{text-align:center;font-size:12px;margin-top:18px;opacity:.85}
+.foot a{color:#8ec5ff}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <h1>🔍 오거(五炬) 봉화 오목 · 점수검증기</h1>
+ <div class="sub">게임이 끝난 뒤 복사한 <b>대국 기록</b>을 그대로 붙여넣고 검증하세요.<br>검증코드를 확인하고, 기보를 처음부터 다시 두어 승패·수·점수가 맞는지 따져 봅니다.</div>
+ <textarea id="inp" placeholder="🔥 오거(五炬) 봉화 오목 · 대국 기록&#10;👤 이름: ...&#10;...&#10;🔐 검증코드: XXXX-XXXX-XXXX-XXXX"></textarea>
+ <div class="btns"><button id="go">✅ 검증하기</button><button id="clr">지우기</button></div>
+ <div id="out"></div>
+ <div class="foot">🎮 <a href="https://chillermaster.github.io/flashgame/ogeo-gomoku.html" target="_blank" rel="noopener">오거(五炬) 봉화 오목 하러 가기</a></div>
+</div>
+<script>
+function AICore(){
+'use strict';
+const N=15,NN=225;
+const DIRS=[[0,1],[1,0],[1,1],[1,-1]];
+const inb=(r,c)=>r>=0&&r<N&&c>=0&&c<N;
+// ---- 기본 판정 ----
+function runInfo(b,r,c,dr,dc,p){
+  // (r,c)에 p가 있다고 보고 연속 길이와 양 끝
+  let n=1,r1=r+dr,c1=c+dc;
+  while(inb(r1,c1)&&b[r1*N+c1]===p){n++;r1+=dr;c1+=dc;}
+  let r0=r-dr,c0=c-dc;
+  while(inb(r0,c0)&&b[r0*N+c0]===p){n++;r0-=dr;c0-=dc;}
+  return {n,r0,c0,r1,c1};
+}
+function runLen(b,r,c,dr,dc,p){return runInfo(b,r,c,dr,dc,p).n;}
+// exact: 정확히 5만 인정(렌주 흑)
+function makesFive(b,i,p,exact){
+  const r=(i/N)|0,c=i%N;
+  for(const [dr,dc] of DIRS){const n=runLen(b,r,c,dr,dc,p);if(exact?n===5:n>=5)return true;}
+  return false;
+}
+function fiveLine(b,i,p){
+  const r=(i/N)|0,c=i%N;
+  for(const [dr,dc] of DIRS){
+    const q=runInfo(b,r,c,dr,dc,p);
+    if(q.n>=5){const out=[];let rr=q.r0+dr,cc=q.c0+dc;for(let k=0;k<q.n;k++){out.push(rr*N+cc);rr+=dr;cc+=dc;}return out;}
+  }
+  return null;
+}
+// ---- 렌주 금수 (흑=1 전용) ----
+function completionsDir(b,r,c,dr,dc,p){
+  // (r,c)에 p 놓인 상태. 이 방향에서 한 수로 '정확히 5'가 되는 빈칸들
+  const res=[];
+  for(let k=-4;k<=4;k++){
+    if(!k)continue;const rr=r+dr*k,cc=c+dc*k;
+    if(!inb(rr,cc)||b[rr*N+cc]!==0)continue;
+    b[rr*N+cc]=p;const n=runLen(b,r,c,dr,dc,p);b[rr*N+cc]=0;
+    if(n===5)res.push(rr*N+cc);
+  }
+  return res;
+}
+function isStraightFour(b,r,c,dr,dc,p){
+  const q=runInfo(b,r,c,dr,dc,p);
+  if(q.n!==4)return false;
+  if(!inb(q.r0,q.c0)||!inb(q.r1,q.c1))return false;
+  const a=q.r0*N+q.c0,e=q.r1*N+q.c1;
+  if(b[a]!==0||b[e]!==0)return false;
+  b[a]=p;const n1=runLen(b,r,c,dr,dc,p);b[a]=0;
+  b[e]=p;const n2=runLen(b,r,c,dr,dc,p);b[e]=0;
+  return n1===5&&n2===5;
+}
+function openThreeDir(b,r,c,dr,dc,p){
+  for(let k=-4;k<=4;k++){
+    if(!k)continue;const rr=r+dr*k,cc=c+dc*k;
+    if(!inb(rr,cc)||b[rr*N+cc]!==0)continue;
+    b[rr*N+cc]=p;const ok=isStraightFour(b,r,c,dr,dc,p);b[rr*N+cc]=0;
+    if(ok)return true;
+  }
+  return false;
+}
+// 반환: '' 가능 / '33' / '44' / '6'
+function forbidden(b,i){
+  if(b[i]!==0)return 'x';
+  const r=(i/N)|0,c=i%N;b[i]=1;
+  let five=false,over=false;
+  for(const [dr,dc] of DIRS){const n=runLen(b,r,c,dr,dc,1);if(n===5)five=true;else if(n>5)over=true;}
+  if(five){b[i]=0;return '';}
+  if(over){b[i]=0;return '6';}
+  let fours=0,threes=0;
+  for(const [dr,dc] of DIRS){
+    const cm=completionsDir(b,r,c,dr,dc,1);
+    if(cm.length){fours+=(cm.length>=2&&!isStraightFour(b,r,c,dr,dc,1))?2:1;}
+    else if(openThreeDir(b,r,c,dr,dc,1))threes++;
+  }
+  b[i]=0;
+  if(fours>=2)return '44';
+  if(threes>=2)return '33';
+  return '';
+}
+// ---- 휴리스틱 ----
+const T=[0,1,12,120,1500,1000000];
+function cellScore(b,i,p){
+  // i에 p를 둘 때의 가치
+  const r=(i/N)|0,c=i%N;const o=3-p;
+  let sum=0,fours=0,o3=0,five=false;
+  for(const [dr,dc] of DIRS){
+    let ds=0,k3=0,k4=false;
+    for(let s=-4;s<=0;s++){
+      let k=0,bad=false;
+      for(let t=0;t<5;t++){
+        const off=s+t;const rr=r+dr*off,cc=c+dc*off;
+        if(!inb(rr,cc)){bad=true;break;}
+        const v=off===0?p:b[rr*N+cc];
+        if(v===o){bad=true;break;}
+        if(v===p)k++;
+      }
+      if(bad)continue;
+      ds+=T[k];if(k===5)five=true;if(k===4)k4=true;if(k===3)k3++;
+    }
+    sum+=ds;if(k4)fours++;else if(k3>=2)o3++;
+  }
+  if(five)return 5000000;
+  if(fours>=2||(fours&&o3))sum+=60000;
+  else if(o3>=2)sum+=25000;
+  return sum;
+}
+function candidates(b){
+  const out=[];let any=false;
+  const mark=new Uint8Array(NN);
+  for(let i=0;i<NN;i++){
+    if(b[i]===0)continue;any=true;
+    const r=(i/N)|0,c=i%N;
+    for(let dr=-2;dr<=2;dr++)for(let dc=-2;dc<=2;dc++){
+      const rr=r+dr,cc=c+dc;if(!inb(rr,cc))continue;const j=rr*N+cc;
+      if(b[j]===0&&!mark[j]){mark[j]=1;out.push(j);}
+    }
+  }
+  if(!any)out.push(7*N+7);
+  return out;
+}
+function winningCells(b,p,exact){
+  const out=[];const cs=candidates(b);
+  for(const i of cs){b[i]=p;const f=makesFive(b,i,p,exact);b[i]=0;if(f)out.push(i);}
+  return out;
+}
+// 전체 판 평가 (side 관점)
+function evaluate(b,side){
+  let s1=0,s2=0;
+  for(const [dr,dc] of DIRS){
+    for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+      const re=r+dr*4,ce=c+dc*4;if(!inb(re,ce))continue;
+      let k1=0,k2=0;
+      for(let t=0;t<5;t++){const v=b[(r+dr*t)*N+c+dc*t];if(v===1)k1++;else if(v===2)k2++;}
+      if(k1&&!k2)s1+=T[k1];else if(k2&&!k1)s2+=T[k2];
+    }
+  }
+  return side===2?(s2*1.0-s1*1.15):(s1*1.0-s2*1.15);
+}
+const WIN=1e9;
+let nodes=0,deadline=0,timeUp=false;
+function ordered(b,side,renju,K,defW){
+  const o=3-side;const ex=renju&&side===1;
+  let cs=candidates(b);
+  // 즉시 승
+  for(const i of cs){if(ex&&forbidden(b,i))continue;b[i]=side;const f=makesFive(b,i,side,ex);b[i]=0;if(f)return {win:i};}
+  // 상대 즉시 승 막기
+  const threats=[];
+  for(const i of cs){b[i]=o;const f=makesFive(b,i,o,renju&&o===1);b[i]=0;if(f)threats.push(i);}
+  if(threats.length)cs=threats;
+  const sc=[];
+  for(const i of cs){
+    if(ex&&forbidden(b,i))continue;
+    const a=cellScore(b,i,side),d=cellScore(b,i,o);
+    sc.push([i,a+d*defW]);
+  }
+  sc.sort((x,y)=>y[1]-x[1]);
+  return {list:sc.slice(0,K),forced:threats.length>0,threats};
+}
+function negamax(b,depth,alpha,beta,side,renju,K,ply){
+  nodes++;
+  if((nodes&255)===0&&Date.now()>deadline)timeUp=true;
+  const od=ordered(b,side,renju,K,0.9);
+  if(od.win!==undefined)return WIN-ply;
+  if(!od.list.length)return side===1&&renju?-WIN+ply:0;
+  if(depth===0||timeUp)return evaluate(b,side);
+  let best=-Infinity;
+  for(const [i] of od.list){
+    b[i]=side;
+    const v=-negamax(b,depth-1,-beta,-alpha,3-side,renju,K,ply+1);
+    b[i]=0;
+    if(v>best)best=v;
+    if(best>alpha)alpha=best;
+    if(alpha>=beta)break;
+    if(timeUp)break;
+  }
+  return best;
+}
+// VCF: 연속 4로 이기는 수순
+function vcf(b,p,depth,budget,renju){
+  const o=3-p;const ex=renju&&p===1;
+  let count=0;
+  function rec(d){
+    if(++count>budget||d<=0)return -1;
+    const cs=candidates(b);
+    for(const i of cs){
+      if(b[i])continue;
+      if(ex&&forbidden(b,i))continue;
+      b[i]=p;
+      if(makesFive(b,i,p,ex)){b[i]=0;return i;}
+      // 4인가?
+      const comp=[];
+      for(const j of candidates(b)){b[j]=p;if(makesFive(b,j,p,ex))comp.push(j);b[j]=0;}
+      if(!comp.length){b[i]=0;continue;}
+      if(comp.length>=2){
+        // 막을 곳이 둘 이상 — 상대가 즉시 5를 만들 수 없으면 승
+        let oppWin=false;for(const j of candidates(b)){b[j]=o;if(makesFive(b,j,o,renju&&o===1))oppWin=true;b[j]=0;if(oppWin)break;}
+        b[i]=0;if(!oppWin)return i;continue;
+      }
+      const blk=comp[0];
+      b[blk]=o;
+      let bad=makesFive(b,blk,o,renju&&o===1);
+      if(!bad){
+        // 상대가 막으면서 4를 만들면 포기(보수적)
+        for(const j of candidates(b)){b[j]=o;const f=makesFive(b,j,o,renju&&o===1);b[j]=0;if(f){bad=true;break;}}
+      }
+      let res=-1;
+      if(!bad)res=rec(d-1);
+      b[blk]=0;b[i]=0;
+      if(res>=0)return i;
+      if(count>budget)return -1;
+    }
+    return -1;
+  }
+  return rec(depth);
+}
+const LV={
+  1:{mode:'greedy',defW:.55,top:6,spread:.55,miss4:.3},
+  2:{mode:'greedy',defW:.85,top:3,spread:.25,miss4:0},
+  3:{mode:'search',depth:2,K:8,vcf:0,ms:900},
+  4:{mode:'search',depth:3,K:10,vcf:900,ms:1600},
+  5:{mode:'search',depth:4,K:10,vcf:2500,ms:2600}
+};
+function choose(board,level,renju){
+  const b=Int8Array.from(board);const cfg=LV[level]||LV[3];
+  const side=2,o=1;
+  let empty=0;for(let i=0;i<NN;i++)if(!b[i])empty++;
+  if(!empty)return -1;
+  if(empty===NN)return 7*N+7;
+  // 즉시 승
+  const myWin=winningCells(b,side,false);
+  if(myWin.length)return myWin[0];
+  // 반드시 막기
+  const opWin=winningCells(b,o,renju);
+  if(opWin.length){
+    if(cfg.miss4&&Math.random()<cfg.miss4){/* 놓침 */}
+    else return opWin[0];
+  }
+  if(cfg.mode==='greedy'){
+    const cs=candidates(b);const sc=[];
+    for(const i of cs){sc.push([i,cellScore(b,i,side)+cellScore(b,i,o)*cfg.defW]);}
+    sc.sort((x,y)=>y[1]-x[1]);
+    const best=sc[0][1];
+    const pool=sc.slice(0,cfg.top).filter(x=>x[1]>=best*(1-cfg.spread));
+    return pool[(Math.random()*pool.length)|0][0];
+  }
+  if(cfg.vcf){const v=vcf(b,side,10,cfg.vcf,renju);if(v>=0)return v;}
+  nodes=0;timeUp=false;
+  const t0=Date.now();
+  const od=ordered(b,side,renju,cfg.K,0.9);
+  if(od.win!==undefined)return od.win;
+  let bestMove=od.list[0][0];
+  // 반복 심화
+  for(let d=1;d<=cfg.depth;d++){
+    deadline=t0+cfg.ms;timeUp=false;
+    let alpha=-Infinity,bm=-1,bv=-Infinity;
+    for(const [i] of od.list){
+      b[i]=side;
+      const v=-negamax(b,d-1,-Infinity,-alpha,o,renju,cfg.K,1);
+      b[i]=0;
+      if(timeUp)break;
+      if(v>bv){bv=v;bm=i;}
+      if(v>alpha)alpha=v;
+    }
+    if(timeUp&&d>1)break;
+    if(bm>=0)bestMove=bm;
+    if(bv>=WIN-50)break;
+  }
+  return bestMove;
+}
+// 경보용: p가 다음 수로 5를 만들 수 있는 칸
+function threatCells(board,p,renju){return winningCells(Int8Array.from(board),p,renju&&p===1);}
+function openThreeCount(board,p){
+  // p의 열린 3 개수(대략): 놓으면 열린4가 되는 빈칸 수
+  const b=Int8Array.from(board);let n=0;
+  for(const i of candidates(b)){
+    const r=(i/N)|0,c=i%N;b[i]=p;
+    for(const [dr,dc] of DIRS){if(isStraightFour(b,r,c,dr,dc,p)){n++;break;}}
+    b[i]=0;
+  }
+  return n;
+}
+return {N,choose,forbidden,makesFive,fiveLine,threatCells,openThreeCount,cellScore,candidates};
+}
+
+</script>
+<script>
+(function(){
+'use strict';
+const A=AICore();const N=15;
+const SALT='JOSEON|MOKMYEOK|OGEO-GOMOKU|v1';
+const LV=[null,{geo:'1거',route:'제1로 · 경흥 서수라',renju:false},{geo:'2거',route:'제2로 · 동래 다대포',renju:false},{geo:'3거',route:'제3로 · 강계 만포진',renju:false},{geo:'4거',route:'제4로 · 의주',renju:true},{geo:'5거',route:'제5로 · 순천 방답진',renju:true}];
+const BASE=[0,1000,2000,3500,5500,8000];
+function calcScore(L,res,my,time,chigo){
+  if(res==='승리')return BASE[L]+Math.max(0,50-my)*20*L+Math.max(0,600-time)*L+((L>=3&&!chigo)?200*L:0);
+  if(res==='무승부')return Math.floor(BASE[L]/2);
+  return L*100+Math.min(my,60)*5*L;
+}
+function h32(str,seed){let h=(seed^0x811c9dc5)>>>0;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,0x01000193);h^=h>>>13;}h=Math.imul(h^(h>>>16),0x85ebca6b);h=Math.imul(h^(h>>>13),0xc2b2ae35);h^=h>>>16;return h>>>0;}
+function makeCode(canon){const s=SALT+'|'+canon;const hx=[h32(s,7),h32(s,1337),h32(s+'#',99)].map(v=>v.toString(16).padStart(8,'0')).join('').toUpperCase();return hx.slice(0,4)+'-'+hx.slice(4,8)+'-'+hx.slice(8,12)+'-'+hx.slice(12,16);}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function replay(kf,L){
+  // 반환: {ok, err, board, last, line, moves}
+  const r={ok:true,err:'',board:new Int8Array(225),moves:[],line:null,winner:0};
+  if(kf.length%2){r.ok=false;r.err='기보 글자 수가 홀수예요';return r;}
+  const renju=LV[L].renju;
+  for(let k=0;k<kf.length;k+=2){
+    const c=kf.charCodeAt(k)-97,rw=kf.charCodeAt(k+1)-97;
+    if(c<0||c>14||rw<0||rw>14){r.ok=false;r.err='기보에 판 밖 좌표가 있어요';return r;}
+    const i=rw*N+c;const side=(k/2)%2===0?1:2;
+    if(r.board[i]){r.ok=false;r.err=`${k/2+1}번째 수가 이미 찬 자리예요`;return r;}
+    if(r.winner){r.ok=false;r.err='승부가 난 뒤에도 수가 이어져요';return r;}
+    if(side===1&&renju){const f=A.forbidden(r.board,i);if(f){r.ok=false;r.err=`${k/2+1}번째 수가 렌주 금수(${f==='6'?'장목':f.split('').join('-')})예요`;return r;}}
+    r.board[i]=side;r.moves.push(i);
+    if(A.makesFive(r.board,i,side,side===1&&renju)){r.winner=side;r.line=A.fiveLine(r.board,i,side);}
+  }
+  return r;
+}
+function drawBoard(rp){
+  const cv=document.createElement('canvas');const S=360,m=18,g=(S-2*m)/14;cv.width=cv.height=S;const x=cv.getContext('2d');
+  x.fillStyle='#e2cfa6';x.fillRect(0,0,S,S);x.strokeStyle='#6a5234';x.lineWidth=1;
+  for(let k=0;k<N;k++){x.beginPath();x.moveTo(m,m+k*g);x.lineTo(S-m,m+k*g);x.stroke();x.beginPath();x.moveTo(m+k*g,m);x.lineTo(m+k*g,S-m);x.stroke();}
+  x.fillStyle='#6a5234';for(const [r,c] of [[3,3],[3,11],[11,3],[11,11],[7,7]]){x.beginPath();x.arc(m+c*g,m+r*g,2.6,0,7);x.fill();}
+  const win=new Set(rp.line||[]);const last=rp.moves[rp.moves.length-1];
+  for(let i=0;i<225;i++){const v=rp.board[i];if(!v)continue;const cx=m+(i%N)*g,cy=m+((i/N)|0)*g;
+    x.beginPath();x.arc(cx,cy,g*.42,0,7);x.fillStyle=v===1?'#fbf6ea':'#2c313c';x.fill();x.lineWidth=1.2;x.strokeStyle=v===1?'#9a8462':'#000';x.stroke();
+    if(v===1){x.beginPath();x.arc(cx,cy,g*.16,0,7);x.fillStyle='#ff8a2a';x.fill();}else{x.fillStyle='#c0302c';x.fillRect(cx-g*.05,cy-g*.28,g*.3,g*.18);}
+    if(win.has(i)){x.beginPath();x.arc(cx,cy,g*.5,0,7);x.lineWidth=2.6;x.strokeStyle='#ffb000';x.stroke();}
+    if(i===last){x.beginPath();x.arc(cx,cy,g*.08,0,7);x.fillStyle='#ff2a2a';x.fill();}}
+  return cv;
+}
+function verify(){
+  const t=document.getElementById('inp').value.replace(/\r/g,'');
+  const out=document.getElementById('out');
+  const R={name:/이름:[ \t]*([^\n]+)/,lv:/난이도:[ \t]*(\d)거/,res:/결과:[ \t]*(승리|패배|무승부)/,score:/점수:[ \t]*([\d,]+)/,mv:/수:[ \t]*내[ \t]*(\d+)수[ \t]*\/[ \t]*총[ \t]*(\d+)수/,time:/시간:[ \t]*(\d+)[ \t]*초/,chigo:/치고:[ \t]*(사용|미사용)/,kf:/기보:[ \t]*([a-o]*)/,date:/일시:[ \t]*([^\n]+)/,code:/검증코드:[ \t]*([A-Fa-f0-9-]+)/};
+  const f={},miss=[];
+  for(const k in R){const m=t.match(R[k]);if(!m){miss.push(k);continue;}f[k]=m;}
+  if(miss.length){out.innerHTML='<div class="verdict bad">❌ 기록 형식이 올바르지 않아요</div><div class="chk">빠진 항목이 있어요. 게임에서 복사한 기록 전체를 그대로 붙여넣어 주세요.</div>';return;}
+  const name=f.name[1].trim(),L=+f.lv[1],res=f.res[1],score=+f.score[1].replace(/,/g,''),my=+f.mv[1],total=+f.mv[2],time=+f.time[1],chigo=f.chigo[1]==='사용',kf=f.kf[1].trim(),date=f.date[1].trim(),code=f.code[1].toUpperCase();
+  const canon=['OG1',name,L,res,score,my,total,time,chigo?1:0,kf,date].join('|');
+  const codeOk=makeCode(canon)===code;
+  const checks=[];
+  const lvOk=L>=1&&L<=5;
+  checks.push([lvOk,'난이도가 게임에 있는 값(1거~5거)']);
+  let rp=null;
+  if(lvOk){
+    rp=replay(kf,L);
+    checks.push([rp.ok,'기보 재생: 판 안 좌표 · 빈자리 · '+(LV[L].renju?'렌주 금수 없음':'순서')+(rp.ok?'':' — '+rp.err)]);
+    const kn=kf.length/2;checks.push([kn===total&&my===Math.ceil(kn/2),`수 일치 (기보 ${kn}수 → 내 수 ${Math.ceil(kn/2)}수)`]);
+    let resOk=false;
+    if(rp.ok){
+      if(res==='승리')resOk=rp.winner===1&&total%2===1;
+      else if(res==='패배')resOk=rp.winner===2&&total%2===0;
+      else resOk=rp.winner===0&&total===225;
+    }
+    checks.push([resOk,`결과 재현 (기보대로 두면 ${rp.winner===1?'봉수대 다섯 완성 → 승리':rp.winner===2?'적 깃발 다섯 → 패배':total===225?'판이 가득 참 → 무승부':'승부가 나지 않음'})`]);
+    const exp=calcScore(L,res,my,time,chigo);
+    checks.push([exp===score,`점수 재계산 (계산값 ${exp.toLocaleString('en-US')}점)`]);
+    checks.push([!chigo||L>=3,'치고 사용은 안개가 있는 3거 이상에서만']);
+    const minT=Math.floor(my*.15);
+    checks.push([time>=minT,`생각 시간 검사 (최소 ${minT}초 이상)`]);
+  }
+  const allOk=codeOk&&checks.every(c=>c[0]);
+  const v=allOk?'<div class="verdict ok">✅ 정상 기록입니다</div>':(!codeOk?'<div class="verdict bad">❌ 검증코드 불일치 · 변조 의심</div>':'<div class="verdict warn">⚠️ 코드는 맞지만 기록이 비정상</div>');
+  out.innerHTML=v+`<table>
+  <tr><td>👤 이름</td><td>${esc(name)}</td></tr>
+  <tr><td>🎚️ 난이도</td><td>${lvOk?esc(LV[L].geo+' · '+LV[L].route):'?'}</td></tr>
+  <tr><td>🏁 결과</td><td>${esc(res)}</td></tr>
+  <tr><td>💯 점수</td><td><b>${score.toLocaleString('en-US')}</b></td></tr>
+  <tr><td>♟️ 수</td><td>내 ${my}수 / 총 ${total}수</td></tr>
+  <tr><td>⏱️ 생각 시간</td><td>${time}초 (${Math.floor(time/60)}분 ${time%60}초)</td></tr>
+  <tr><td>🏃 치고</td><td>${chigo?'사용':'미사용'}</td></tr>
+  <tr><td>📅 일시</td><td>${esc(date)}</td></tr>
+  </table>
+  <div class="chk">${codeOk?'✅':'❌'} 검증코드 일치<br>${checks.map(c=>(c[0]?'✅ ':'❌ ')+esc(c[1])).join('<br>')}</div>`;
+  if(rp&&rp.moves.length){const box=document.createElement('div');box.className='bd';box.appendChild(drawBoard(rp));const p=document.createElement('p');p.textContent='🔥 흰 돌 = 봉수대(오장) · 🚩 검은 돌 = 적 깃발 · 금빛 테두리 = 다섯 줄 · 빨간 점 = 마지막 수';box.appendChild(p);out.appendChild(box);}
+}
+document.getElementById('go').onclick=verify;
+document.getElementById('clr').onclick=()=>{document.getElementById('inp').value='';document.getElementById('out').innerHTML='';};
+document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
+})();
+</script>
+</body>
+</html>
