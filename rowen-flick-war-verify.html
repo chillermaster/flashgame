@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>🔐 맹약의 진격 — 점수검증기</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at top,#2a2140,#12131f 70%);color:#f3ead7;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;touch-action:manipulation}
+.wrap{max-width:560px;margin:0 auto;padding:18px 12px 30px}
+.panel{background:linear-gradient(rgba(24,22,38,.96),rgba(14,14,24,.97));border:1px solid #c9a75a;border-radius:18px;padding:16px;box-shadow:0 10px 40px rgba(0,0,0,.55)}
+h1{margin:0;text-align:center;font-size:25px;color:#ffe08a;text-shadow:0 3px 0 #3a2208}
+.sub{text-align:center;color:#d8c49a;font-weight:700;margin:4px 0 12px;font-size:13px}
+.lore{font-size:12.5px;line-height:1.65;background:rgba(255,255,255,.04);border-left:3px solid #c9a75a;padding:8px 10px;border-radius:6px}
+textarea{width:100%;min-height:230px;margin-top:12px;background:#0c0d16;color:#fff;border:1px solid #c9a75a;border-radius:12px;padding:10px;font-size:13px;line-height:1.55;font-family:inherit;resize:vertical}
+.btns{display:flex;gap:8px;margin-top:10px}
+button{flex:1;border:1px solid #c9a75a;border-radius:12px;padding:12px;font-weight:800;font-size:15px;cursor:pointer;font-family:inherit;background:linear-gradient(#3a2f1c,#22190e);color:#ffe9b0}
+button.gold{background:linear-gradient(#f2c14e,#c08a22);color:#2a1a06;border-color:#ffe08a}
+#out{margin-top:14px}
+.res{border-radius:14px;padding:14px;text-align:center;font-weight:900;font-size:20px}
+.ok{background:rgba(80,170,90,.18);border:1.5px solid #6fd07a;color:#9cf5a6}
+.bad{background:rgba(200,60,50,.18);border:1.5px solid #e0524a;color:#ff9a8a}
+.warn{background:rgba(220,170,60,.15);border:1.5px solid #f2c14e;color:#ffe08a}
+.card{margin-top:10px;background:rgba(255,255,255,.04);border:1px solid rgba(201,167,90,.45);border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.9}
+.card b{color:#ffe08a}
+.small{font-size:12px;color:#c9bfa8;margin-top:8px;line-height:1.6}
+a{color:#ffd77a}
+</style>
+</head>
+<body>
+<div class="wrap"><div class="panel">
+ <h1>🔐 맹약의 진격 점수검증기</h1>
+ <div class="sub">⚔️ 로웬 알까기 전쟁 · 기록 진위 확인</div>
+ <div class="lore">📋 게임 종료 화면에서 <b>기록 복사</b>로 복사한 내용을 아래에 그대로 붙여넣고 <b>🔍 검증하기</b>를 누르세요. 이름·점수·격추·시간 같은 기록이 한 글자라도 바뀌면 검증코드가 맞지 않습니다.</div>
+ <textarea id="inp" placeholder="⚔️ 맹약의 진격 — 로웬 알까기 전쟁&#10;👤 이름: ...&#10;🚩 국가: ...&#10;...&#10;🔐 검증코드: RF-XXXX-XXXX-XXXX-XXXX"></textarea>
+ <div class="btns"><button class="gold" id="bChk">🔍 검증하기</button><button id="bClr">🧹 지우기</button></div>
+ <div id="out"></div>
+ <div class="small">🎮 게임 하러 가기: <a href="https://chillermaster.github.io/flashgame/rowen-flick-war.html" target="_blank" rel="noopener">맹약의 진격 — 로웬 알까기 전쟁</a></div>
+</div></div>
+<script>
+(function(){
+'use strict';
+const SALT='ROWEN|FLICK|맹약의진격|2026';
+const NATS=['로웬하임 왕국','흑철왕국','마인족 유목지','늪뿌리 부족'];
+const DIFS={'견습':1.0,'서약':1.5,'첨탑':2.0};
+function normStr(s){return String(s==null?'':s).replace(/\s+/g,' ').trim();}
+function cyrb53(str,seed){let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(let i=0;i<str.length;i++){const ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677);}
+ h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return 4294967296*(2097151&h2)+(h1>>>0);}
+function makeCode(fields){const s=fields.map(normStr).join('|')+'|'+SALT;const a=cyrb53(s,7).toString(36).toUpperCase().padStart(11,'0'),b=cyrb53(s+'#',131).toString(36).toUpperCase().padStart(11,'0');const r=(a.slice(-8)+b.slice(-8));return'RF-'+r.slice(0,4)+'-'+r.slice(4,8)+'-'+r.slice(8,12)+'-'+r.slice(12,16);}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function grab(t,re){const m=t.match(re);return m?normStr(m[1]):null;}
+function check(){
+ const t=document.getElementById('inp').value.replace(/\r/g,'');
+ const f={
+  name:grab(t,/이름\s*:\s*([^\n]+)/),nat:grab(t,/국가\s*:\s*([^\n]+)/),diff:grab(t,/난이도\s*:\s*([^\n]+)/),
+  wins:grab(t,/원정\s*:\s*(\d+)\s*\/\s*4/),result:grab(t,/원정\s*:\s*\d+\s*\/\s*4\s*승\s*\(([^)\n]*)\)/),
+  score:grab(t,/점수\s*:\s*([\d,]+)/),kills:grab(t,/격추\s*:\s*(\d+)/),losses:grab(t,/손실\s*:\s*(\d+)/),
+  chain:grab(t,/최대 연쇄\s*:\s*(\d+)/),turns:grab(t,/총 턴\s*:\s*(\d+)/),time:grab(t,/시간\s*:\s*(\d+:\d{2})/),
+  date:grab(t,/(\d{4}-\d{2}-\d{2} \d{2}:\d{2})/),code:grab(t,/검증코드\s*:\s*(RF-[A-Z0-9-]+)/i)
+ };
+ const out=document.getElementById('out');
+ const miss=Object.entries({이름:f.name,국가:f.nat,난이도:f.diff,원정:f.wins,점수:f.score,격추:f.kills,손실:f.losses,'최대 연쇄':f.chain,'총 턴':f.turns,시간:f.time,날짜:f.date,검증코드:f.code}).filter(([k,v])=>!v).map(([k])=>k);
+ if(miss.length){out.innerHTML=`<div class="res warn">⚠️ 기록을 읽을 수 없습니다</div><div class="card">빠진 항목: <b>${esc(miss.join(', '))}</b><br>게임에서 복사한 기록 전체를 그대로 붙여넣어 주세요.</div>`;return;}
+ const score=f.score.replace(/[^\d]/g,'');
+ const expect=makeCode([f.name,f.nat,f.diff,f.wins,score,f.kills,f.losses,f.chain,f.turns,f.time,f.date]);
+ const ok=expect===f.code.toUpperCase();
+ const warns=[];
+ if(!NATS.includes(f.nat))warns.push('알 수 없는 국가');
+ if(!(f.diff in DIFS))warns.push('알 수 없는 난이도');
+ if(+f.wins>4)warns.push('승수가 4를 넘음');
+ const clear=f.result==='원정 완주';
+ out.innerHTML=`<div class="res ${ok&&!warns.length?'ok':'bad'}">${ok&&!warns.length?'✅ 진짜 기록입니다!':'❌ 조작되었거나 손상된 기록입니다'}</div>
+ <div class="card">👤 지휘관 <b>${esc(f.name)}</b><br>🚩 ${esc(f.nat)} · 🎚️ ${esc(f.diff)}${f.diff in DIFS?` (×${DIFS[f.diff].toFixed(1)})`:''}<br>🏆 원정 <b>${esc(f.wins)}/4</b> 승 ${clear?'🗼 원정 완주':f.result?'('+esc(f.result)+')':''}<br>🎯 점수 <b>${Number(score).toLocaleString('ko-KR')}</b><br>💀 격추 ${esc(f.kills)} · 🩸 손실 ${esc(f.losses)}<br>💥 최대 연쇄 ${esc(f.chain)} · 🔁 총 턴 ${esc(f.turns)}<br>⏱️ 시간 ${esc(f.time)} · 📅 ${esc(f.date)}<br>🔐 ${esc(f.code.toUpperCase())}</div>
+ ${warns.length?`<div class="small">⚠️ ${esc(warns.join(' · '))}</div>`:''}`;
+}
+document.getElementById('bChk').onclick=check;
+document.getElementById('bClr').onclick=()=>{document.getElementById('inp').value='';document.getElementById('out').innerHTML='';};
+document.addEventListener('dblclick',e=>e.preventDefault());
+document.addEventListener('gesturestart',e=>e.preventDefault());
+})();
+</script>
+</body>
+</html>

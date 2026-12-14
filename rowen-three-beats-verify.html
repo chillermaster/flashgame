@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>맹약의 세 박자 · 점수검증기</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:radial-gradient(ellipse at top,#2a2050,#0d0b16 70%);color:#f5ecd6;font-family:'Pretendard','Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif;min-height:100%;touch-action:manipulation}
+.wrap{max-width:600px;margin:0 auto;padding:20px 14px 40px}
+h1{font-size:24px;color:#f3d38a;text-align:center;text-shadow:0 3px 0 #000}
+.sub{text-align:center;font-size:12.5px;opacity:.8;margin:6px 0 14px;line-height:1.6}
+textarea{width:100%;height:230px;border-radius:12px;border:1px solid rgba(243,211,138,.5);background:rgba(0,0,0,.45);color:#f5ecd6;font-size:13px;line-height:1.55;padding:12px;resize:vertical;font-family:inherit}
+.btns{display:flex;gap:8px;margin-top:10px}
+button{flex:1;padding:13px;border-radius:12px;border:0;font-size:16px;font-weight:900;cursor:pointer;font-family:inherit}
+#go{background:linear-gradient(180deg,#f3d38a,#c99a3c);color:#2a1a05;box-shadow:0 4px 0 #6b4c14}
+#clr{flex:.4;background:rgba(255,255,255,.08);color:#f5ecd6;border:1px solid rgba(255,255,255,.2)}
+#out{margin-top:16px}
+.verdict{border-radius:14px;padding:14px;text-align:center;font-size:20px;font-weight:900}
+.ok{background:rgba(60,200,120,.18);border:2px solid #4fd88a;color:#8dffb5}
+.bad{background:rgba(230,70,60,.18);border:2px solid #ff5a4a;color:#ff9a8a}
+.warn{background:rgba(240,180,40,.15);border:2px solid #f0b030;color:#ffd27a}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px;background:rgba(0,0,0,.3);border-radius:12px;overflow:hidden}
+td{padding:7px 10px;border-bottom:1px solid rgba(255,255,255,.07)}
+td:first-child{opacity:.75;width:36%}
+.chk{margin-top:12px;font-size:13px;line-height:1.8;background:rgba(0,0,0,.3);border-radius:12px;padding:10px 12px}
+.foot{text-align:center;font-size:12px;margin-top:18px;opacity:.8}
+.foot a{color:#8ec5ff}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <h1>🔍 맹약의 세 박자 · 점수검증기</h1>
+ <div class="sub">게임이 끝난 뒤 복사한 <b>결투 기록</b>을 그대로 붙여넣고 검증하세요.<br>검증코드와 기록 속 숫자들이 서로 맞는지 확인합니다.</div>
+ <textarea id="inp" placeholder="🔔 맹약의 세 박자 · 결투 기록&#10;👤 이름: ...&#10;...&#10;🔐 검증코드: XXXX-XXXX-XXXX-XXXX"></textarea>
+ <div class="btns"><button id="go">✅ 검증하기</button><button id="clr">지우기</button></div>
+ <div id="out"></div>
+ <div class="foot">🎮 <a href="https://chillermaster.github.io/flashgame/rowen-three-beats.html" target="_blank" rel="noopener">맹약의 세 박자 하러 가기</a></div>
+</div>
+<script>
+(function(){
+'use strict';
+const SALT='ROWEN|ANSELMO-BELL|THREE-BEATS|v1';
+const DIFF={'순례':.8,'서약':1,'첨탑':1.4};
+const CLS=['서약 기사','잿빛 단검수','녹엽 궁수','화염 마법사','늪뿌리 주술사','새벽 수녀'];
+function h32(str,seed){let h=(seed^0x811c9dc5)>>>0;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,0x01000193);h^=h>>>13;}h=Math.imul(h^(h>>>16),0x85ebca6b);h=Math.imul(h^(h>>>13),0xc2b2ae35);h^=h>>>16;return h>>>0;}
+function makeCode(canon){const s=SALT+'|'+canon;const hx=[h32(s,7),h32(s,1337),h32(s+'#',99)].map(v=>v.toString(16).padStart(8,'0')).join('').toUpperCase();return hx.slice(0,4)+'-'+hx.slice(4,8)+'-'+hx.slice(8,12)+'-'+hx.slice(12,16);}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function grab(t,re){const m=t.match(re);return m?m:null;}
+function verify(){
+ const t=document.getElementById('inp').value.replace(/\r/g,'');
+ const out=document.getElementById('out');
+ const f={};
+ const R={
+  name:/이름:[ \t]*([^\n]+)/,cls:/결사:[ \t]*([^\n]+)/,diff:/난이도:[ \t]*([^\s\n]+)/,tempo:/템포:[ \t]*([\d.]+)/,
+  prog:/진행:[ \t]*(\d+)[ \t]*\/[ \t]*6/,score:/점수:[ \t]*([\d,]+)/,clash:/합:[ \t]*승[ \t]*(\d+)\D+?무[ \t]*(\d+)\D+?패[ \t]*(\d+)/,
+  perf:/정박:[ \t]*(\d+)/,combo:/최대 연승:[ \t]*(\d+)/,sweep:/퍼펙트 턴:[ \t]*(\d+)/,time:/시간:[ \t]*(\d+)[ \t]*초/,date:/일시:[ \t]*([^\n]+)/,code:/검증코드:[ \t]*([A-Fa-f0-9-]+)/
+ };
+ const miss=[];
+ for(const k in R){const m=grab(t,R[k]);if(!m){miss.push(k);continue;}f[k]=m;}
+ if(miss.length){out.innerHTML=`<div class="verdict bad">❌ 기록 형식이 올바르지 않아요</div><div class="chk">빠진 항목이 있어요. 게임에서 복사한 기록 전체를 그대로 붙여넣어 주세요.</div>`;return;}
+ const name=f.name[1].trim(),cls=f.cls[1].trim(),diff=f.diff[1].trim(),tempo=f.tempo[1],cleared=+f.prog[1],score=+f.score[1].replace(/,/g,''),
+  wins=+f.clash[1],ties=+f.clash[2],losses=+f.clash[3],perf=+f.perf[1],combo=+f.combo[1],sweeps=+f.sweep[1],time=+f.time[1],date=f.date[1].trim(),code=f.code[1].toUpperCase();
+ const canon=['TB1',name,cls,diff,tempo,cleared,score,wins,ties,losses,perf,combo,sweeps,time,date].join('|');
+ const codeOk=makeCode(canon)===code;
+ const checks=[];
+ const B=parseFloat(tempo);const known=DIFF[diff]!=null&&CLS.includes(cls)&&B>=.45-1e-9&&B<=.8+1e-9&&cleared>=0&&cleared<=6;
+ checks.push([known,'결사·난이도·템포·진행 값이 게임에 존재하는 값']);
+ let M=1;if(DIFF[diff]!=null)M=Math.round(DIFF[diff]*Math.round(.6/B*100)/100*100)/100;
+ let base=wins*250+perf*10+ties*20+sweeps*300;for(let k=1;k<=cleared;k++)base+=1000*k+500;
+ const cap=Math.ceil(base*M+(wins+perf+ties+sweeps+cleared)*.5+1);
+ checks.push([score<=cap,`점수 상한 검사 (기록 기준 최대 ${cap.toLocaleString('en-US')}점)`]);
+ checks.push([combo<=wins&&sweeps*3<=wins,'최대 연승·퍼펙트 턴이 승리 수 이내']);
+ const clashes=wins+ties+losses;
+ checks.push([perf<=clashes+3,'정박 수가 낸 카드 수 이내']);
+ const minT=Math.floor(Math.floor(clashes/3)*8*B*.9);
+ checks.push([time>=minT,`플레이 시간 검사 (최소 ${minT}초 이상)`]);
+ const allOk=codeOk&&checks.every(c=>c[0]);
+ const v=allOk?'<div class="verdict ok">✅ 정상 기록입니다</div>':(!codeOk?'<div class="verdict bad">❌ 검증코드 불일치 · 변조 의심</div>':'<div class="verdict warn">⚠️ 코드는 맞지만 수치가 비정상</div>');
+ out.innerHTML=v+`<table>
+ <tr><td>👤 이름</td><td>${esc(name)}</td></tr>
+ <tr><td>🛡️ 결사</td><td>${esc(cls)}</td></tr>
+ <tr><td>🎚️ 난이도</td><td>${esc(diff)}</td></tr>
+ <tr><td>🥁 템포</td><td>${esc(tempo)}초 · 배율 ×${M.toFixed(2)}</td></tr>
+ <tr><td>🏆 진행</td><td>${cleared}/6 결투 승리${cleared===6?' (완주)':''}</td></tr>
+ <tr><td>💯 점수</td><td><b>${score.toLocaleString('en-US')}</b></td></tr>
+ <tr><td>⚔️ 합</td><td>승 ${wins} · 무 ${ties} · 패 ${losses}</td></tr>
+ <tr><td>🎯 정박</td><td>${perf}</td></tr>
+ <tr><td>🔥 최대 연승</td><td>${combo}</td></tr>
+ <tr><td>🌟 퍼펙트 턴</td><td>${sweeps}</td></tr>
+ <tr><td>⏱️ 시간</td><td>${time}초 (${Math.floor(time/60)}분 ${time%60}초)</td></tr>
+ <tr><td>📅 일시</td><td>${esc(date)}</td></tr>
+ </table>
+ <div class="chk">${codeOk?'✅':'❌'} 검증코드 일치<br>${checks.map(c=>(c[0]?'✅ ':'❌ ')+c[1]).join('<br>')}</div>`;
+}
+document.getElementById('go').onclick=verify;
+document.getElementById('clr').onclick=()=>{document.getElementById('inp').value='';document.getElementById('out').innerHTML='';};
+document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
+})();
+</script>
+</body>
+</html>
