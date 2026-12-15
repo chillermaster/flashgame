@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no">
+<title>별파편 원정대 — 점수검증기</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{min-height:100%;background:radial-gradient(circle at 50% 0%,#2e3a63,#141a2c 70%);color:#fff;font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;touch-action:manipulation}
+.wrap{max-width:640px;margin:0 auto;padding:18px 14px 40px}
+h1{text-align:center;font-size:clamp(24px,7vw,32px);background:linear-gradient(#fff6c8,#ffc24d);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 2px #0008)}
+.sub{text-align:center;opacity:.85;font-size:13px;margin:4px 0 14px}
+.card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:14px;margin-bottom:12px}
+textarea{width:100%;min-height:230px;border-radius:12px;border:1px solid #fff4;background:#0007;color:#fff;padding:10px;font-size:13.5px;line-height:1.5;font-family:inherit;resize:vertical}
+.row{display:flex;gap:8px;margin-top:10px}
+button{flex:1;font-family:inherit;font-size:16px;font-weight:900;padding:12px;border-radius:12px;border:0;cursor:pointer;touch-action:manipulation}
+#go{color:#2b1a00;background:linear-gradient(#ffe27a,#ffb53d);box-shadow:0 4px 0 #b9771a}
+#clr{background:rgba(255,255,255,.12);color:#fff;flex:.4}
+#res{display:none}
+.verdict{font-size:22px;font-weight:900;text-align:center;padding:12px;border-radius:12px;margin-bottom:10px}
+.ok{background:rgba(60,200,110,.22);color:#9dffb8}.bad{background:rgba(255,80,80,.2);color:#ffb0b0}.warn{background:rgba(255,200,80,.18);color:#ffe29a}
+table{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0}
+th,td{padding:6px 5px;border-bottom:1px solid #ffffff1c;text-align:center}
+th{color:#ffd98a;font-weight:800}
+.kv td:first-child{text-align:left;opacity:.8;width:38%}.kv td:last-child{text-align:left;font-weight:700}
+ul{list-style:none;margin-top:6px}
+li{padding:5px 2px;font-size:13.5px;border-bottom:1px dashed #ffffff18}
+h3{font-size:14px;color:#ffd98a;margin:12px 0 4px}
+.help{font-size:12.5px;opacity:.85;line-height:1.6}
+a{color:#8fd3ff}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <h1>🔐 별파편 원정대 점수검증기</h1>
+ <div class="sub">🗺️ 로웬 윷놀이 · 블로그 댓글에 붙은 기록이 진짜인지 확인해요</div>
+ <div class="card">
+  <textarea id="inp" placeholder="게임 종료 화면에서 [📋 기록 복사]로 복사한 내용을 그대로 붙여넣으세요.&#10;&#10;🗺️ 별파편 원정대 기록&#10;👤 이름: ...&#10;...&#10;🔐 검증코드: YUT-XXXX-XXXX"></textarea>
+  <div class="row"><button id="go">✅ 검증하기</button><button id="clr">지우기</button></div>
+ </div>
+ <div class="card" id="res"></div>
+ <div class="card help">
+  <b>🧭 검증 방법</b><br>
+  ① 게임이 끝나면 나오는 기록을 붙여넣고 <b>검증하기</b>를 누르세요.<br>
+  ② 🔐 검증코드가 기록 내용과 일치하는지, 🧮 점수가 진행 기록으로 다시 계산한 값과 같은지, 🚩 깃발 흐름과 ➕ 합계가 맞는지 확인합니다.<br>
+  ③ 글자 하나라도 고치면 검증코드가 달라져 ❌로 표시됩니다.<br><br>
+  <b>🏆 점수 계산</b><br>
+  · 1위 통과: 1000×스테이지 + (600 − 12×턴) · 2위 통과: 600×스테이지 + (300 − 6×턴)<br>
+  · 잡은 말 150점 · 골인한 대원 80점 (실패한 판 포함)<br>
+  · 5스테이지 완주 보너스 2000 + 남은 깃발×500<br>
+  · 난이도 배율 🌱견습 ×1.0 · ⚔️서약 ×1.4 · 🌑첨탑 ×1.8<br><br>
+  🎮 게임 하러 가기: <a href="https://chillermaster.github.io/flashgame/star-shard-yut.html" target="_blank" rel="noopener">별파편 원정대</a>
+ </div>
+</div>
+<script>
+(function(){
+'use strict';
+const SALT='STARSHARD|YUT|ROWEN|2026';
+const DIFF={'견습':1.0,'서약':1.4,'첨탑':1.8};
+const FACTIONS=['은빛 서약 기사단','잿빛 망토 길드','녹엽 순찰대','별탑 학회','늪뿌리 부족','새벽 성당'];
+const STAGE_NAMES=['하르딘 들녘','회색이빨 고개','사구와 늪 사이','폭풍과 서리','첨탑의 문턱'];
+function hashStr(s,seed){let h=seed>>>0;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0;h^=h>>>15;}h=Math.imul(h^(h>>>13),0x5bd1e995)>>>0;h^=h>>>16;return h>>>0;}
+function makeCode(s){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';const enc=h=>{let o='';for(let i=0;i<4;i++){o+=A[h&31];h>>>=5;}return o;};return 'YUT-'+enc(hashStr(s+SALT,0x811c9dc5))+'-'+enc(hashStr(SALT+s,0x2f6b1d3a));}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+const $=s=>document.querySelector(s);
+function grab(t,re){const m=t.match(re);return m?m[1].trim():null;}
+function verify(){
+ const raw=$('#inp').value.replace(/\r/g,'');const out=$('#res');out.style.display='block';
+ const f={name:grab(raw,/이름:[ \t]*(.+)/),faction:grab(raw,/결사:[ \t]*(.+)/),diff:grab(raw,/난이도:[ \t]*(\S+)/),result:grab(raw,/결과:[ \t]*(.+)/),log:grab(raw,/진행:[ \t]*(.+)/),
+  cap:grab(raw,/잡은 말:[ \t]*(\d+)/),goals:grab(raw,/✨ ?골인:[ \t]*(\d+)/)||grab(raw,/\n[^\n]*골인:[ \t]*(\d+)/),turns:grab(raw,/총 턴:[ \t]*(\d+)/),flags:grab(raw,/남은 깃발:[ \t]*(\d+)/),
+  score:grab(raw,/점수:[ \t]*([\d,]+)/),date:grab(raw,/일시:[ \t]*(.+)/),code:grab(raw,/검증코드:[ \t]*(YUT-[A-Z0-9]{4}-[A-Z0-9]{4})/)};
+ const tm=raw.match(/시간:[ \t]*(\d+):(\d{2})/);
+ const missing=Object.entries(f).filter(([k,v])=>v==null).map(([k])=>k);
+ if(missing.length||!tm){out.innerHTML=`<div class="verdict bad">❌ 기록 형식을 읽을 수 없어요</div><p class="help">빠진 항목: ${esc(missing.concat(tm?[]:['time']).join(', '))}<br>게임에서 복사한 기록 전체를 그대로 붙여넣어 주세요.</p>`;return;}
+ const sec=(+tm[1])*60+(+tm[2]);const score=+f.score.replace(/,/g,'');const logStr=f.log.replace(/\s+/g,' ').trim();
+ const checks=[];
+ // 1. 해시
+ const expect=makeCode([f.name,f.faction,f.diff,f.result,logStr,+f.cap,+f.goals,+f.turns,sec,score,+f.flags,f.date].join('|'));
+ const hashOk=expect===f.code;checks.push([hashOk,'🔐 검증코드 일치']);
+ // 2. 진행 파싱
+ const ents=[];let parseOk=true;
+ if(logStr!=='-'){for(const tok of logStr.split(' ')){const m=tok.match(/^S([1-5]):(1|2|L)\/(\d+)T\/(\d+)C\/(\d+)G$/);if(!m){parseOk=false;break;}ents.push({s:+m[1],r:m[2],t:+m[3],c:+m[4],g:+m[5]});}}
+ checks.push([parseOk,'📜 진행 기록 형식']);
+ let seqOk=parseOk,fl=3;
+ if(parseOk){let prev=null;for(const e of ents){if(!prev){if(e.s!==1)seqOk=false;}else{const exp=prev.r==='L'?prev.s:prev.s+1;if(e.s!==exp)seqOk=false;}
+  if(e.r==='2'&&e.s<4)seqOk=false;if(e.g>4||e.t<1)seqOk=false;
+  if(e.r==='L')fl--;else if(e.s<5)fl=Math.min(5,fl+1);if(fl<0)seqOk=false;prev=e;}}
+ checks.push([seqOk,'🧭 스테이지 순서 · 순위 규칙']);
+ const flagOk=parseOk&&fl===+f.flags;checks.push([flagOk,`🚩 깃발 흐름 (계산 ${parseOk?fl:'?'} / 기록 ${f.flags})`]);
+ const sum=k=>ents.reduce((a,e)=>a+e[k],0);
+ const sumOk=parseOk&&sum('c')===+f.cap&&sum('g')===+f.goals&&sum('t')===+f.turns;checks.push([sumOk,'➕ 잡은 말 · 골인 · 총 턴 합계']);
+ const mult=DIFF[f.diff];let raw2=0;const rows=[];
+ if(parseOk){for(const e of ents){let pts=0;if(e.r==='1')pts+=1000*e.s+Math.max(0,600-12*e.t);else if(e.r==='2')pts+=600*e.s+Math.max(0,300-6*e.t);pts+=150*e.c+80*e.g;raw2+=pts;rows.push({...e,pts});}}
+ const cleared=ents.some(e=>e.s===5&&e.r!=='L');if(cleared)raw2+=2000+500*(+f.flags);
+ const calc=mult?Math.round(raw2*mult):NaN;const scoreOk=calc===score;checks.push([scoreOk,`🧮 점수 재계산 (계산 ${isNaN(calc)?'?':calc.toLocaleString()} / 기록 ${score.toLocaleString()})`]);
+ let stOk=true;const last=ents[ents.length-1];
+ if(f.result.includes('완주'))stOk=cleared&&last&&last.s===5&&last.r!=='L';else if(f.result.includes('실패'))stOk=+f.flags===0&&last&&last.r==='L';
+ checks.push([stOk,'🏁 결과 문구와 진행 일치']);
+ const facOk=FACTIONS.includes(f.faction)&&!!mult;checks.push([facOk,'🛡️ 결사 · 난이도 확인']);
+ const all=checks.every(c=>c[0]);
+ const v=all?'<div class="verdict ok">✅ 진짜 기록입니다!</div>':(hashOk?'<div class="verdict warn">⚠️ 코드는 맞지만 내용 검사에 실패했어요</div>':'<div class="verdict bad">❌ 위조 또는 수정된 기록이에요</div>');
+ const mm=Math.floor(sec/60),ss=String(sec%60).padStart(2,'0');
+ out.innerHTML=v+`<table class="kv"><tr><td>👤 이름</td><td>${esc(f.name)}</td></tr><tr><td>🛡️ 결사</td><td>${esc(f.faction)}</td></tr><tr><td>⚙️ 난이도</td><td>${esc(f.diff)} (×${mult||'?'})</td></tr><tr><td>🏁 결과</td><td>${esc(f.result)}</td></tr><tr><td>🏆 점수</td><td>${score.toLocaleString()}점</td></tr><tr><td>⏱️ 시간</td><td>${mm}:${ss}</td></tr><tr><td>📅 일시</td><td>${esc(f.date)}</td></tr></table>`+
+ (rows.length?`<h3>📜 스테이지별 기록</h3><table><tr><th>스테이지</th><th>결과</th><th>턴</th><th>⚔️</th><th>✨</th><th>점수(배율 전)</th></tr>${rows.map(e=>`<tr><td>S${e.s} ${STAGE_NAMES[e.s-1]||''}</td><td>${e.r==='L'?'💔 실패':'🏆 '+e.r+'위'}</td><td>${e.t}</td><td>${e.c}</td><td>${e.g}</td><td>${e.pts.toLocaleString()}</td></tr>`).join('')}${cleared?`<tr><td colspan="5">🌟 완주 보너스 (2000 + 깃발 ${f.flags}×500)</td><td>${(2000+500*(+f.flags)).toLocaleString()}</td></tr>`:''}</table>`:'')+
+ `<h3>🔎 검사 항목</h3><ul>${checks.map(c=>`<li>${c[0]?'✅':'❌'} ${c[1]}</li>`).join('')}</ul>`;
+ out.scrollIntoView({behavior:'smooth',block:'start'});
+}
+$('#go').addEventListener('click',verify);
+$('#clr').addEventListener('click',()=>{$('#inp').value='';$('#res').style.display='none';});
+document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
+document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
+let lt=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lt<=320&&!e.target.closest('button,textarea,a'))e.preventDefault();lt=n;},{passive:false});
+})();
+</script>
+</body>
+</html>
