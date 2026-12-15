@@ -73,7 +73,7 @@ button{font-family:inherit;cursor:pointer;touch-action:manipulation}
 #tfCv{display:block;width:100%;height:100%}
 #throwFx.phys #tfRes{position:absolute;left:0;right:0;bottom:4px;margin:0;pointer-events:none}
 #throwFx.phys #tfNote{position:absolute;left:0;right:0;top:8px;font-weight:800;font-size:13px;text-shadow:0 1px 3px #000;pointer-events:none}
-#throwFx.phys #tfWho{font-size:15px}
+#throwFx.phys #tfWho{font-size:15px;display:inline-block;background:rgba(10,12,22,.82);padding:3px 14px;border-radius:999px;margin-bottom:7px;text-shadow:none}
 #toast{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);z-index:9;pointer-events:none;display:flex;flex-direction:column;gap:6px;align-items:center}
 .tst{font-weight:900;font-size:clamp(17px,5vw,24px);padding:8px 16px;border-radius:14px;background:rgba(10,12,22,.72);text-shadow:0 2px 2px #000;animation:tin 1.9s forwards;white-space:nowrap}
 @keyframes tin{0%{opacity:0;transform:translateY(12px) scale(.9)}12%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
@@ -138,7 +138,7 @@ a{color:#8fd3ff}
 <script>
 (function(){
 'use strict';
-const VERSION='1.2';
+const VERSION='1.3';
 const VERIFY_URL='https://chillermaster.github.io/flashgame/star-shard-yut-verify.html';
 const SALT='STARSHARD|YUT|ROWEN|2026';
 const AUTO=!!window.__YUT_AUTO;
@@ -305,19 +305,23 @@ function init3D(){
 }
 const cam={theta:0.5,phi:0.9,theta0:0.5,phi0:0.9,r:40,tr:40,base:40,target:new V3(1.5,1.0,1.5)};
 const SIDE_Q='(min-width:820px) and (min-aspect-ratio:6/5)';
+let CAM_BIAS=0.5,CAM_RECENTER=0.3,CAM_THETA=Math.PI/4;
 function keyPts(){const pts=[];if(STH.length===29){for(const i of [0,2,4,5,7,9,10,12,14,15,17,19])pts.push(new V3(ST[i][0],STH[i]+0.8,ST[i][1]));pts.push(new V3(0,STH[22]+2.6,0));pts.push(new V3(ALTAR[0],3,ALTAR[1]),new V3(ALTAR[0]+2.6,0.3,ALTAR[1]),new V3(ALTAR[0],0.3,ALTAR[1]+2.6));for(let i=0;i<4;i++){const [x,z]=campPos(i);pts.push(new V3(x+2.1,1.4,z),new V3(x-1.5,0.6,z));}}
  else[[-11,0,-11],[11,0,-11],[-11,0,11],[16,0,16],[17,0,-4],[0,9,0]].forEach(a=>pts.push(new V3(a[0],a[1],a[2])));return pts;}
 function placeCam(r,th,ph){const sp=Math.sin(ph),t=cam.target;camera.position.set(t.x+r*sp*Math.sin(th),t.y+r*Math.cos(ph),t.z+r*sp*Math.cos(th));camera.lookAt(t);camera.updateMatrixWorld();}
 function fitCam(){
- const w=innerWidth,h=innerHeight;const portrait=w<h*0.95;cam.theta0=portrait?Math.PI/4:0.5;cam.phi0=portrait?0.74:0.9;
+ const w=innerWidth,h=innerHeight;const portrait=w<h*0.95;cam.theta0=portrait?Math.PI/4:CAM_THETA;cam.phi0=portrait?0.74:0.9;
+ // 카메라 중심: 판 가운데에서 출발점(참먹이) 쪽으로 당김
+ const sx=ST[0][0],sz=ST[0][1];cam.target.set(sx*CAM_BIAS,0.6,sz*CAM_BIAS);
  const topH=(($('#players').getBoundingClientRect().bottom)||60)+6;const side=matchMedia(SIDE_Q).matches;
  const rightIn=side?$('#bottom').offsetWidth:0;const bottomIn=side?0:Math.max(portrait?205:170,$('#panel').offsetHeight+16);
- const ax0=6,ax1=w-rightIn-6,ay0=topH,ay1=h-bottomIn-4;let offX=rightIn/2,offY=(bottomIn-topH)/2;
+ const ax0=6,ax1=w-rightIn-6,ay0=topH,ay1=h-bottomIn-4;let offX=w/2-(ax0+ax1)/2,offY=h/2-(ay0+ay1)/2;
  const pts=keyPts(),v=new V3();
  const meas=r=>{camera.setViewOffset(w,h,offX,offY,w,h);camera.updateProjectionMatrix();placeCam(r,cam.theta0,cam.phi0);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of pts){v.copy(p).project(camera);const px=(v.x+1)/2*w,py=(1-v.y)/2*h;if(px<x0)x0=px;if(px>x1)x1=px;if(py<y0)y0=py;if(py>y1)y1=py;}return {x0,x1,y0,y1};};
  let r=40;
- for(let pass=0;pass<2;pass++){let lo=14,hi=170;for(let it=0;it<22;it++){const mid=(lo+hi)/2;const b=meas(mid);if((b.x1-b.x0)<=(ax1-ax0)&&(b.y1-b.y0)<=(ay1-ay0))hi=mid;else lo=mid;}r=hi;const b=meas(r);offX+=(b.x0+b.x1)/2-(ax0+ax1)/2;offY+=(b.y0+b.y1)/2-(ay0+ay1)/2;}
- r*=1.06;camera.setViewOffset(w,h,offX,offY,w,h);camera.updateProjectionMatrix();cam.base=r;cam.tr=r;cam.r=r;
+ for(let pass=0;pass<2;pass++){let lo=14,hi=200;for(let it=0;it<24;it++){const mid=(lo+hi)/2;const b=meas(mid);if(b.x0>=ax0&&b.x1<=ax1&&b.y0>=ay0&&b.y1<=ay1)hi=mid;else lo=mid;}r=hi;
+  if(pass===0){const b=meas(r);offX+=((b.x0+b.x1)/2-(ax0+ax1)/2)*CAM_RECENTER;offY+=((b.y0+b.y1)/2-(ay0+ay1)/2)*CAM_RECENTER;}}
+ r*=1.04;camera.setViewOffset(w,h,offX,offY,w,h);camera.updateProjectionMatrix();cam.base=r;cam.tr=r;cam.r=r;
 }
 function onResize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();fitCam();}
 function resetCam(){cam.theta=cam.theta0;cam.phi=cam.phi0;cam.tr=cam.base;}
@@ -1085,7 +1089,7 @@ function boot(){
  G={name:'',fi:0,diff:'normal',stage:0,flags:3,log:[],startT:Date.now(),status:'title'};setupStage();buildStage();fitCam();G=null;S=null;cam.theta=0.6;
  (function idle(){if(!G){cam.theta+=0.0015;requestAnimationFrame(idle);}})();
  $('#loading').remove();
- if(window.__YUT_DEBUG){window.__YUT={get G(){return G;},get S(){return S;},newGame,calcScore,makeCode,forwardPath,DIST,buildRecord,stName,quitGame,jump:n=>{G.stage=n;startStage();},YUT,simulateThrow,applyFrame,sizeTV,get TV(){return TV;},ui:()=>{refreshUI();showHints();}};}
+ if(window.__YUT_DEBUG){window.__YUT={get G(){return G;},get S(){return S;},newGame,calcScore,makeCode,forwardPath,DIST,buildRecord,stName,quitGame,jump:n=>{G.stage=n;startStage();},YUT,simulateThrow,applyFrame,sizeTV,get TV(){return TV;},ui:()=>{refreshUI();showHints();},cam:(b,rc,th)=>{CAM_BIAS=b;CAM_RECENTER=rc;if(th!=null)CAM_THETA=th;fitCam();resetCam();placeCam(cam.base,cam.theta0,cam.phi0);const v=new V3(ST[0][0],STH[0],ST[0][1]).project(camera);const c=new V3(0,STH[22],0).project(camera);return {r:+cam.base.toFixed(1),start:[Math.round((v.x+1)/2*innerWidth),Math.round((1-v.y)/2*innerHeight)],peak:[Math.round((c.x+1)/2*innerWidth),Math.round((1-c.y)/2*innerHeight)]};}};}
  if(AUTO){newGame('테스트',+(window.__YUT_FI||3),window.__YUT_DIFF||'normal');}else showTitle();
 }
 boot();
