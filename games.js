@@ -96,4 +96,5 @@ window.GAMES = [
   { title:"오거(五炬) : 봉화 오목", sub:"봉수대 다섯을 한 줄로 세워 목멱산에 접전을 알려라! 조선 봉수 5거 3D 오목 · 낮과 밤 · 안개와 치고 · 렌주룰 · 다섯 봉수로 난이도 5단계", tags:["보드게임","전략","두뇌","오목","역사","조선","3D"], post:74, play:"ogeo-gomoku.html", verify:"ogeo-gomoku-verify.html", new:true },
   { title:"달항아리 만들기 : 한국사 유물 합치기", sub:"총통으로 쏘아 같은 유물을 합쳐라! 주먹도끼에서 달항아리까지 10단계 · 명중·벽 명중 배율 · 발굴 열풍 · 탄약 80발", tags:["퍼즐","슈팅","합치기","물리","역사"], post:75, play:"dal-hangari.html", verify:"dal-hangari-verify.html", new:true },
   { title:"별파편 원정대 : 로웬 윷놀이", sub:"물리엔진으로 던지는 윷! 원정대 4명을 맹약의 제단으로 · 면마다 다른 3D 윷판 5곳 · 균열·역참·결계석 · 스킬 카드 6종 · 4인 원정 VS AI", tags:["보드게임","전략","윷놀이","물리","로웬","3D"], post:76, play:"star-shard-yut.html", verify:"star-shard-yut-verify.html", new:true },
+  { title:"겨울 붕어빵 타이쿤", sub:"포장마차에서 붕어빵 카페까지! 반죽·붓기·뒤집기·꺼내기·포장 5공정 2D 도트 타이쿤 · 28일 겨울 시즌 · 음료 라인 · 세이브 슬롯 5개", tags:["일반","타이쿤","경영","도트"], post:77, play:"bungeo-tycoon.html", verify:"bungeo-tycoon-verify.html", new:true },
 ];
