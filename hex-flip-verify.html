@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>헥스 점령전 · 점수검증기</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#121826;color:#eef2f8;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;touch-action:manipulation;padding:16px}
+.wrap{max-width:520px;margin:0 auto}
+h1{font-size:22px;margin:4px 0 4px;text-align:center}
+p.sub{color:#97a3b8;font-size:13px;text-align:center;margin:0 0 12px}
+textarea{width:100%;height:220px;background:#0c111b;color:#dfe6f3;border:1px solid #2c3750;border-radius:10px;padding:10px;font-size:14px;line-height:1.5;font-family:inherit}
+.acts{display:flex;gap:8px;justify-content:center;margin:10px 0}
+button{background:#ffcf4a;color:#231a00;border:0;border-radius:12px;padding:12px 18px;font-weight:800;font-size:15px;cursor:pointer;font-family:inherit}
+button.sub{background:#2c3750;color:#eef2f8}
+#out{margin-top:8px}
+.res{border-radius:12px;padding:14px;text-align:center;font-size:20px;font-weight:900;margin-bottom:10px}
+.ok{background:#123d24;border:1px solid #2fbf6a;color:#7df0a8}
+.bad{background:#3d1216;border:1px solid #d04050;color:#ff9aa5}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:7px 8px;border-bottom:1px solid #253049}
+td:first-child{color:#97a3b8;width:38%}
+.warn{color:#ffb86b;font-size:13px;margin-top:8px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🔐 헥스 점령전 점수검증기</h1>
+  <p class="sub">게임 결과 화면에서 복사한 기록을 그대로 붙여넣으세요.</p>
+  <textarea id="inp" placeholder="🔷 헥스 점령전 기록&#10;👤 이름: ...&#10;...&#10;🔐 검증코드: HX2-..."></textarea>
+  <div class="acts"><button id="go">검증하기</button><button class="sub" id="clr">지우기</button></div>
+  <div id="out"></div>
+</div>
+<script>
+/* 게임(hex-flip.html)의 RULES 점수 값과 반드시 같아야 함 */
+const SALT='hexflip|2026|mx-salt';
+const DIFF_NAMES=['캔디왕국 vs 세균왕국','고고학 학회 vs 유물수호자','해군 vs 해적','기계 문명 vs 엘프 숲의 수호자','아메리카 원주민 vs 서부 이주민',
+  '사무라이 vs 닌자','바이킹 vs 색슨','아즈텍 군단 vs 코르테스 탐험대','로마 군단 vs 게르만 부족','그리스 연합 vs 페르시아',
+  '고구려 vs 수나라','성기사단 vs 언데드 군단','영국 제8군 vs 독일 아프리카 군단','프랑스 대육군 vs 영국·연합군','마케도니아군 vs 카르타고군'];
+const DIFF_PCT=[100,110,120,135,150,165,185,205,225,250,275,300,330,360,400];
+const DEB_ORDER=['fog','nojump','reinforce','timer','seal','second'];
+const DEB_NAMES={fog:'안개',nojump:'발 묶임',reinforce:'적 증원',timer:'초읽기',seal:'봉인',second:'선공 양보'};
+const DEB_PCT={fog:30,nojump:40,reinforce:30,timer:30,seal:40,second:15};
+const MAP_NAMES=['평원','세 구멍','고리 호수','쌍둥이 협곡'];
+const RES_NAMES=['패배','무승부','승리'];
+const MAX_CELLS=61;
+
+function calcScore(res,my,en,turns,diff,mask){
+  const base=my*10+Math.max(0,my-en)*5;
+  const bonus=res===2?500:res===1?150:0;
+  const speed=res===2?Math.max(0,200-turns*4):0;
+  let bp=100; DEB_ORDER.forEach((k,b)=>{ if(mask>>b&1) bp+=DEB_PCT[k]; });
+  return Math.round((base+bonus+speed)*DIFF_PCT[diff]*bp/10000);
+}
+function cyrb53(str,seed=0){ let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;
+  for(let i=0,ch;i<str.length;i++){ ch=str.charCodeAt(i); h1=Math.imul(h1^ch,2654435761); h2=Math.imul(h2^ch,1597334677); }
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);
+  h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+  return 4294967296*(2097151&h2)+(h1>>>0); }
+const mmss=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function verify(){
+  const txt=document.getElementById('inp').value, out=document.getElementById('out');
+  const cm=txt.match(/HX2-([0-9a-z.]+)-([0-9A-Z]+)/i);
+  const nm=txt.match(/이름\s*[:：]\s*(.+)/);
+  if(!cm){ out.innerHTML='<div class="res bad">❌ 검증코드를 찾을 수 없어요</div>'; return; }
+  const name=nm?nm[1].trim():'익명';
+  const f=cm[1].split('.').map(x=>parseInt(x,36));
+  const fail=msg=>{ out.innerHTML='<div class="res bad">❌ 위조 또는 손상된 기록</div><div class="warn">'+msg+'</div>'; };
+  if(f.length!==10 || f.some(isNaN)) return fail('검증코드 형식이 올바르지 않아요.');
+  const [diff,mask,map,res,my,en,turns,sec,skills,score]=f;
+  const hash=cyrb53(['HX2',name,...f].join('|')+SALT).toString(36).toUpperCase().slice(0,10);
+  if(hash!==cm[2].toUpperCase()) return fail('검증코드가 이름 또는 기록 내용과 맞지 않아요. (이름 줄이 수정됐을 수도 있어요)');
+  if(diff>=DIFF_PCT.length || mask>63 || map>3 || res>2 || my+en>MAX_CELLS) return fail('기록 값이 범위를 벗어났어요.');
+  const exp=calcScore(res,my,en,turns,diff,mask);
+  if(exp!==score) return fail('점수 계산이 맞지 않아요.');
+  const okRes = (res===2&&my>en)||(res===0&&my<en)||(res===1&&my===en);
+  if(!okRes) return fail('결과와 유닛 수가 맞지 않아요.');
+  const warns=[];
+  const sm=txt.match(/점수\s*[:：]\s*([\d,]+)/);
+  if(sm && parseInt(sm[1].replace(/,/g,''),10)!==score) warns.push('⚠️ 본문에 적힌 점수('+sm[1]+')가 검증코드의 점수와 달라요. 검증코드의 점수가 진짜예요.');
+  const debs=DEB_ORDER.filter((k,b)=>mask>>b&1); let bp=100; debs.forEach(k=>bp+=DEB_PCT[k]);
+  out.innerHTML='<div class="res ok">✅ 정상 기록</div><table>'+
+    [['👤 이름',esc(name)],['🏁 결과',RES_NAMES[res]],['🎚️ 난이도','Lv.'+(diff+1)+' '+DIFF_NAMES[diff]+' (x'+(DIFF_PCT[diff]/100).toFixed(2)+')'],
+     ['⛓️ 디버프',debs.length?debs.map(k=>DEB_NAMES[k]).join(', ')+' (+'+(bp-100)+'%)':'없음'],['🗺️ 맵',MAP_NAMES[map]],
+     ['🔵 내 유닛 / 🔴 상대',my+' / '+en],['🔁 턴',turns],['⏱️ 시간',mmss(sec)],['✨ 스킬 사용',skills+'회'],['🏆 점수','<b>'+score.toLocaleString()+'</b>']]
+    .map(r=>'<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>').join('')+'</table>'+
+    (warns.length?'<div class="warn">'+warns.join('<br>')+'</div>':'');
+}
+document.getElementById('go').onclick=verify;
+document.getElementById('clr').onclick=()=>{ document.getElementById('inp').value=''; document.getElementById('out').innerHTML=''; };
+let lt=0; document.addEventListener('touchend',e=>{ const n=Date.now(); if(n-lt<350 && !e.target.closest('textarea')) e.preventDefault(); lt=n; },{passive:false});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+</script>
+</body>
+</html>
