@@ -40,6 +40,7 @@ td:first-child{opacity:.75;width:34%}
  <div id="out"></div>
  <div class="foot">🎮 <a href="https://chillermaster.github.io/flashgame/ogeo-gomoku.html" target="_blank" rel="noopener">오거(五炬) 봉화 오목 하러 가기</a></div>
 </div>
+<script src="rowen-net.js"></script>
 <script>
 function AICore(){
 'use strict';
@@ -374,6 +375,17 @@ function drawBoard(rp){
 function verify(){
   const t=document.getElementById('inp').value.replace(/\r/g,'');
   const out=document.getElementById('out');
+  const __vs=MP.verifyVs(t,{codeKey:'VSOGEO',salt:'OGEO-VS|MOKMYEOK|v1',game:'ogeo',sides:['🔥 봉수대 · 선공','🚩 깃발 · 후공'],
+ setRows:s=>[['전장',(LV[s.lv]||{}).geo||'?']],
+ statRows:p=>[['수',`내 ${p.st.my}수 / 총 ${p.st.total}수`],['생각 시간',p.st.time+'초']],
+ check:p=>{const r={bad:[],good:[]},L=p.set.lv|0;if(!LV[L]){r.bad.push('알 수 없는 전장입니다.');return r}
+  const rp=replay(String(p.mv||''),L);if(!rp.ok){r.bad.push(rp.err);return r}
+  const n=rp.moves.length,my=p.me>0?(n+1)>>1:n>>1;if(n!==p.st.total||my!==p.st.my)r.bad.push('기보의 수와 기록된 수가 다릅니다.');
+  const meSide=p.me>0?1:2;
+  if(p.why==='다섯 줄'){const want=p.res==='W'?meSide:3-meSide;if(rp.winner!==want)r.bad.push('기보의 마지막 수가 기록된 승패와 맞지 않습니다.');else r.good.push('마지막 수가 다섯 줄을 완성했습니다.')}
+  else if(p.res==='D'){if(n<225)r.bad.push('판이 다 차지 않았는데 무승부로 기록됐습니다.')}
+  else if(rp.winner)r.bad.push('이미 다섯 줄이 난 판인데 항복으로 기록됐습니다.');
+  if(!r.bad.length)r.good.push('기보 '+n+'수를 처음부터 다시 두어 모두 규칙에 맞음을 확인했습니다.');return r}});if(__vs){out.innerHTML=__vs;return;}
   const R={name:/이름:[ \t]*([^\n]+)/,lv:/난이도:[ \t]*(\d)거/,res:/결과:[ \t]*(승리|패배|무승부)/,score:/점수:[ \t]*([\d,]+)/,mv:/수:[ \t]*내[ \t]*(\d+)수[ \t]*\/[ \t]*총[ \t]*(\d+)수/,time:/시간:[ \t]*(\d+)[ \t]*초/,chigo:/치고:[ \t]*(사용|미사용)/,kf:/기보:[ \t]*([a-o]*)/,date:/일시:[ \t]*([^\n]+)/,code:/검증코드:[ \t]*([A-Fa-f0-9-]+)/};
   const f={},miss=[];
   for(const k in R){const m=t.match(R[k]);if(!m){miss.push(k);continue;}f[k]=m;}

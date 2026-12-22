@@ -182,6 +182,7 @@ dt{color:#c9b0ff;font-weight:800}dd{text-align:right;word-break:keep-all}
    <div class="dbs" id="dbs"></div>
    <div class="multi">최종 배율<b id="multT">×1</b></div>
    <button class="big" id="bStart">⚔️ 봉인을 새기고 결투 시작</button>
+   <button class="big" id="bNet" style="margin-top:8px;background:linear-gradient(#d8e8ff,#a9c8f2);color:#1f2f55">👥 친구와 대전</button>
    <div class="r2"><button class="sec" id="bRules">📖 규칙</button><a class="sec" href="https://chillermaster.github.io/flashgame/rune-cipher-duel-verify.html" target="_blank" rel="noopener">🔎 점수검증기</a></div>
   </div>
  </section>
@@ -215,6 +216,7 @@ dt{color:#c9b0ff;font-weight:800}dd{text-align:right;word-break:keep-all}
 <div id="modal"><div class="mbox" id="mbox"></div></div>
 <button class="big" id="bRes">📜 결과 보기</button>
 <div id="toast"></div>
+<script src="rowen-net.js"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -342,8 +344,8 @@ function renderSecret(){const el=$('secSlots');el.innerHTML=secret.map((d,i)=>`<
 function onSecKey(k){if(typeof k==='number'){if(secret.includes(k))return;const i=secret.indexOf(null);if(i<0)return;secret[i]=k}
  else if(k==='del'){for(let i=3;i>=0;i--)if(secret[i]!==null){secret[i]=null;break}}else if(k==='x')secret=[null,null,null,null];snd('key');renderSecret()}
 $('bRand').onclick=()=>{secret=randSecret(4);snd('key');renderSecret()};
-$('bBack').onclick=()=>{show('sTitle');renderTitle()};
-$('bSeal').onclick=()=>{if(secret.includes(null))return;snd('go');startDuel()};
+$('bBack').onclick=()=>{if(NETS.on){MP.leave();return}show('sTitle');renderTitle()};
+$('bSeal').onclick=()=>{if(secret.includes(null))return;snd('go');if(NETS.on){startNetDuel();return}startDuel()};
 
 /* ---------- 결투 ---------- */
 let G=null;
@@ -480,11 +482,67 @@ $('bRes').onclick=()=>{$('bRes').classList.remove('on');if(G&&G.over)showResult(
 function copyText(t){const ok=()=>toast('📋 기록을 복사했어요! 블로그 댓글에 붙여넣으세요');
  const fb=()=>{const ta=$('rec');ta.removeAttribute('readonly');ta.focus();ta.select();ta.setSelectionRange(0,ta.value.length);let s=false;try{s=document.execCommand('copy')}catch(e){}ta.setAttribute('readonly','');s?ok():toast('복사에 실패했어요. 글상자를 길게 눌러 복사해 주세요')};
  if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(ok,fb);else fb()}
-$('bQuit').onclick=()=>{if(!G||G.over)return;confirmBox('🏳️ 기권할까요?','기권하면 패배로 기록됩니다.',()=>{const g=G;if(!g||g.over)return;g.forfeit=true;
+$('bQuit').onclick=()=>{if(!G||G.over)return;if(G.vs==='net'){confirmBox('🏳️ 기권할까요?','기권하면 패배로 기록됩니다.',()=>{const g=G;if(!g||g.over)return;if(g.inputOn){g.ms+=performance.now()-g.t0;g.inputOn=false;const r=g.resolve;g.resolve=null;if(r)r('quit')}MP.send({t:'resign'});finishNet(g,'L','기권')});return}confirmBox('🏳️ 기권할까요?','기권하면 패배로 기록됩니다.',()=>{const g=G;if(!g||g.over)return;g.forfeit=true;
  if(g.inputOn){g.ms+=performance.now()-g.t0;g.inputOn=false;const r=g.resolve;g.resolve=null;if(r)r('quit')}finish(g,0)})};
 function setMuteIcon(){$('bMute').textContent=muted?'🔇':'🔊'}
 $('bMute').onclick=()=>{muted=!muted;LS.set('rcd_mute',muted);setMuteIcon();snd('key')};setMuteIcon();
 
+/* ---------- 친구 대전 ---------- */
+const NETS={on:false,me:1,opp:'',box:[],wait:{},oppReady:false};
+function netPost(d){const w=NETS.wait[d.t];if(w){delete NETS.wait[d.t];w(d)}else NETS.box.push(d)}
+function waitFor(t){const i=NETS.box.findIndex(d=>d.t===t);if(i>=0)return Promise.resolve(NETS.box.splice(i,1)[0]);return new Promise(r=>NETS.wait[t]=r)}
+function netAbort(){for(const k in NETS.wait){const w=NETS.wait[k];delete NETS.wait[k];w(null)}}
+function startNetDuel(){
+ G={tier:1,mask:0,N:4,name:getName(),foe:[0,0,0,0],mine:secret.slice(),round:1,myLog:[],aiLog:[],ms:0,t0:0,inputOn:false,over:false,best:{s:0,b:0,v:0},memo:new Array(10).fill(0),cur:new Array(4).fill(null),memoMode:false,peekPos:-1,resolve:null,deadline:0,lastTick:0,result:null,vs:'net',me:NETS.me,opp:NETS.opp};
+ $('ava').textContent='👤';$('foeName').textContent=NETS.opp;$('say').textContent='';$('mul').textContent='👥 친구 대전';$('myList').classList.remove('five');$('hg').classList.remove('on');$('bRes').classList.remove('on');closeModal();
+ renderFoeSeal();renderMySeal();renderMyList(false);renderAiList(false);renderCur();renderPad();renderTop();
+ show('sDuel');MP.send({t:'ready'});const g=G;
+ if(NETS.oppReady)netLoop(g);else{setStatus('⏳ '+NETS.opp+' 님이 봉인을 새기는 중…','ai');waitFor('ready').then(d=>{if(d&&G===g&&!g.over)netLoop(g)})}}
+function myInput(g,last){return new Promise(res=>{g.cur=new Array(g.N).fill(null);g.resolve=res;g.inputOn=true;g.t0=performance.now();g.lastTick=0;
+ setStatus(last?'⚠️ 마지막 기회! 같은 라운드에 풀면 무승부':`🗝️ 당신의 차례 — 룬 ${g.N}개를 골라 각인하세요`,last?'warn':'me');renderCur();renderPad()})}
+async function netTurn(g,side,last){
+ if(side===g.me){const v=await myInput(g,last);if(v==='quit'||!v||g.over)return null;
+  MP.send({t:'guess',g:v,r:g.round});setStatus('🔮 '+g.opp+' 님이 판정하는 중…','ai');
+  const fb=await waitFor('fb');if(!fb||g!==G||g.over)return null;const s=fb.s|0,b=fb.b|0;
+  g.myLog.push({r:g.round,g:v,s,b});const val=s*40+b*15;if(val>g.best.v)g.best={s,b,v:val};renderMyList(true);
+  if(s===g.N){snd('win');crackFx('foeSeal','243,201,105');setStatus('✨ 상대 봉인을 풀었다!','me');await sleep(1000);return true}
+  snd(s?'s':b?'b':'out');await sleep(650);return false}
+ setStatus(last?'⚠️ 상대의 마지막 기회! 같은 라운드에 풀면 무승부':`🔮 ${g.opp} 님이 당신의 봉인을 해독하는 중…`,last?'warn':'ai');$('ava').classList.add('think');
+ const m=await waitFor('guess');$('ava').classList.remove('think');if(!m||g!==G||g.over)return null;
+ const gd=(Array.isArray(m.g)?m.g:[]).slice(0,4).map(x=>x|0);const[s,b]=fbD(gd,g.mine);MP.send({t:'fb',s,b});
+ g.aiLog.push({r:g.round,g:gd,s,b});renderAiList(true);
+ if(s===4){snd('lose');crackFx('mySeal','255,107,125');await sleep(1000);return true}
+ snd('ai');await sleep(550);return false}
+async function netLoop(g){const alive=()=>g===G&&!g.over;const other=3-g.me;
+ while(true){renderTop();
+  const a=await netTurn(g,1,false);if(!alive())return;if(a===null)return;
+  if(a){const b=await netTurn(g,2,true);if(!alive()||b===null)return;return finishNet(g,b?'D':(g.me===1?'W':'L'),b?'같은 라운드 동시 해독':g.round+'라운드 해독')}
+  const b=await netTurn(g,2,false);if(!alive()||b===null)return;
+  if(b)return finishNet(g,g.me===2?'W':'L',g.round+'라운드 해독');
+  if(g.round>=MAXR)return finishNet(g,'D','12라운드 교착');
+  g.round++}}
+async function finishNet(g,res,why){if(g.over)return;g.over=true;g.inputOn=false;g.memoMode=false;$('ava').classList.remove('think');netAbort();
+ MP.send({t:'reveal',s:g.mine});renderPad();renderTop();
+ setStatus(res==='W'?'🏆 승리!':res==='L'?'💀 패배':'🤝 '+why,res==='W'?'me':res==='L'?'warn':'ai');if(res==='W')crackFx('foeSeal','243,201,105');
+ let rv=null;if(MP.ready){rv=await Promise.race([waitFor('reveal'),sleep(2500).then(()=>null)])}
+ let check='상대 봉인을 받지 못해 대조하지 못함';
+ if(rv&&Array.isArray(rv.s)&&rv.s.length===4){g.foe=rv.s.map(x=>x|0);const ok=g.myLog.every(r=>{const[s,b]=fbD(r.g,g.foe);return s===r.s&&b===r.b});check=ok?'상대 판정과 봉인이 모두 일치':'⚠️ 상대 판정이 봉인과 맞지 않음';}
+ renderFoeSeal();renderMyList(false);renderAiList(false);
+ const secs=Math.floor(g.ms/1000),round=Math.min(g.round,MAXR),enc=L=>L.map(r=>r.g.join('')+r.s+r.b).join('.');
+ await sleep(900);if(G!==g)return;
+ MP.gameOver({res,why,me:g.me===1?1:-1,opp:g.opp,big:res==='W'?'봉인 해독!':res==='L'?'봉인이 풀림':'무승부',
+  rows:[['라운드',round+' / '+MAXR],['내 봉인',g.mine.join('')],['상대 봉인',g.foe.join('')],['내 최고 판정',g.best.s+'S '+g.best.b+'B'],['내 시도',g.myLog.length+'번'],['판정 대조',check],['생각한 시간',fmtK(secs)]],
+  lines:['🔁 라운드: '+round+' / '+MAXR,'🛡️ 내 봉인: '+g.mine.join('')+' · 🗝️ 상대 봉인: '+g.foe.join(''),'🎯 내 최고 판정: '+g.best.s+'S '+g.best.b+'B · 시도 '+g.myLog.length+'번','✅ 판정 대조: '+check,'⌛ 생각한 시간: '+fmtK(secs)],
+  stats:{round,mine:g.mine.join(''),foe:g.foe.join(''),my:enc(g.myLog),op:enc(g.aiLog),secs},moves:enc(g.myLog)})}
+MP.init({game:'runecipher',title:'룬 봉인 해독전',emoji:'🔐',url:'https://chillermaster.github.io/flashgame/rune-cipher-duel.html',verify:VERIFY_URL,salt:'runecipher-vs/luca/v1#91c2',codeKey:'VSRUNE',
+ name:()=>($('name').value||'').trim(),setName:v=>{$('name').value=v;LS.set('rcd_name',v)},sides:['먼저 추측','나중에 추측'],options:[],
+ notes:['각자 자기 봉인을 몰래 새깁니다. 봉인은 상대 기기로 보내지 않고, 추측이 오면 내 기기가 판정해서 결과만 보냅니다.','끝나면 두 봉인을 공개하고 판정이 맞았는지 대조합니다.','숨은 봉인 때문에 대결 중 연결이 끊기면 AI가 이어받을 수 없어 그 판은 무효로 끝납니다.'],
+ onStart:o=>{NETS.on=true;NETS.me=o.me>0?1:2;NETS.opp=o.oppName;NETS.box=[];NETS.wait={};NETS.oppReady=false;G=null;secret=[null,null,null,null];closeModal();show('sSecret');renderSecret();toast('👥 '+o.oppName+' 님과 대결 — 내 봉인을 새기세요 ('+(o.me>0?'먼저 추측':'나중에 추측')+')')},
+ onMsg:d=>{if(d.t==='ready'&&!(G&&G.vs==='net'&&!G.over)){NETS.oppReady=true;return}if(d.t==='resign'){if(G&&G.vs==='net'&&!G.over){if(G.inputOn){G.inputOn=false;const r=G.resolve;G.resolve=null;if(r)r('quit')}finishNet(G,'W','상대 기권')}return}netPost(d)},
+ onLost:()=>{if(G&&G.vs==='net'&&!G.over){if(G.inputOn){G.inputOn=false;const r=G.resolve;G.resolve=null;if(r)r('quit')}finishNet(G,'D','연결 끊김 · 무효')}else if(NETS.on&&!(G&&G.vs==='net')){MP.toast('상대와 연결이 끊겼어요');}},
+ onExit:()=>{NETS.on=false;netAbort();G=null;closeModal();show('sTitle');renderTitle()}});
+$('bNet').onclick=()=>{LS.set('rcd_name',$('name').value.replace(/[~\r\n\t]/g,'').trim().slice(0,12));MP.open()};
+window.__RC={get G(){return G},onKey,submit,secret:()=>secret,setSecret:s=>{secret=s;renderSecret()}};
 /* 시간·모래시계 */
 setInterval(()=>{const g=G;if(!g||g.over)return;const now=performance.now();$('clock').textContent='⌛ '+fmtT((g.ms+(g.inputOn?now-g.t0:0))/1000);
  if(g.inputOn&&g.deadline){const left=g.deadline-now;$('hgBar').style.width=Math.max(0,left/300)+'%';

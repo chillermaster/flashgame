@@ -44,6 +44,7 @@ li.x{color:#ffb3a8}li.w{color:#ffe08a}li.o{color:#a8f0b0}
   <div class="note">🛡️ 검증코드에는 이름·결과·난이도·결사·디버프·시간·정리한 서가 수·이동 수·주문 수·뒤섞기·되돌리기·퍼즐 번호·점수가 함께 봉인되어 있어요. 한 글자라도 바꾸면 봉인이 깨져요.<br>📐 퍼즐 번호로 처음 책장을 다시 만들어, 이동 수와 시간이 규칙상 가능한지도 따져 봐요.<br>🎮 게임 하러 가기: <a href="https://chillermaster.github.io/flashgame/rowen-library.html" target="_blank" rel="noopener">마법사 도서관 정리</a></div>
   <div id="out"></div>
 </div>
+<script src="rowen-net.js"></script>
 <script>
 'use strict';
 (()=>{
@@ -160,6 +161,16 @@ function check(r,text,dupe){
 
 function run(){
  const txt=$('vin').value;const out=$('out');
+ const __vs=MP.verifyVs(txt,{codeKey:'VSLIB',salt:'ROWEN-LIBRARY-VS|LUCA|2026',game:'library',sides:['방장','참가자'],
+ setRows:s=>[['서가 수',[5,6,7,8,9][s.diff]+'개']],
+ statRows:p=>{const s=p.st,f=t=>{t=t/10;const m=Math.floor(t/60),x=t-m*60;return m+':'+(x<10?'0':'')+x.toFixed(1)};return[['정리한 서가',`나 ${s.my} : ${s.op} 상대`],['시간',f(s.t)],['이동',s.mv+'번'],['보낸 · 받은 주문',s.c+' / '+s.h]]},
+ check:p=>{const r={bad:[],good:[]},s=p.st,nc=[5,6,7,8,9][p.set.diff|0],ok=x=>Number.isInteger(x)&&x>=0&&x<=nc;
+  if(s.nc!==nc||!ok(s.my)||!ok(s.op)||!(s.t>=0&&s.t<=6000)){r.bad.push('서가·시간 값이 올바르지 않습니다.');return r}
+  if(p.why==='책장 완전 정리'&&(p.res!=='W'||s.my!==nc||s.mf<0))r.bad.push('완전 정리 승리인데 정리한 서가 수가 맞지 않습니다.');
+  if(p.why==='상대가 먼저 정리'&&(p.res!=='L'||s.of<0))r.bad.push('상대 정리 기록이 맞지 않습니다.');
+  if(p.why==='시간 종료 판정'){if(s.t<5990)r.bad.push('시간 종료 판정은 10분이 지나야 나옵니다.');else if((s.my>s.op?'W':s.my<s.op?'L':'D')!==p.res)r.bad.push('정리한 서가 수와 판정 결과가 다릅니다.')}
+  if(s.mv<s.my)r.bad.push('정리한 서가에 비해 이동 수가 너무 적습니다.');
+  if(!r.bad.length)r.good.push('정리한 서가·시간·이동 수가 결과와 맞습니다.');return r}});if(__vs){out.innerHTML=__vs;return}
  const re=/RLB1-[A-Za-z0-9_\-]+/g;const ms=[];let m;while((m=re.exec(txt)))ms.push({code:m[0],idx:m.index});
  if(!ms.length){out.innerHTML='<div class="vres bad"><div class="verdict">✘ 검증코드를 찾을 수 없어요</div><ul><li class="x">기록 전체(🔐 검증코드: RLB1-… 줄 포함)를 붙여 넣어 주세요.</li></ul></div>';return}
  const seen=new Set();let html='',nOk=0,nWarn=0,nBad=0;

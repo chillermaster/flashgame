@@ -36,6 +36,7 @@ h3{font-size:14px;margin:14px 0 6px;opacity:.9}
  <div id="out"></div>
  <a class="btn" href="https://chillermaster.github.io/flashgame/siege-chronicle.html" target="_blank" rel="noopener">🏰 게임 하러 가기</a>
 </div>
+<script src="rowen-net.js"></script>
 <script>
 'use strict';
 const ERAS=[{n:'고대',id:'ancient',mul:'1.00'},{n:'중세',id:'medieval',mul:'1.30'},{n:'화약',id:'gunpowder',mul:'1.60'},{n:'근대',id:'modern',mul:'2.00'}];
@@ -74,6 +75,18 @@ function parse(txt){
  return r;
 }
 function verify(){
+ const __vs=MP.verifyVs(document.getElementById('t').value,{codeKey:'VSSIEGE',salt:'SIEGECHRONICLE-VS|LUCA|2026#7ac4',game:'siege',sides:['선공','후공'],
+ setRows:q=>[['시대',(ERAS[q.era]||{n:'?'}).n],['제한 시간',q.lim/60+'분']],
+ statRows:p=>{const s=p.st,m=Math.floor(s.s/60),W={clear:'맑음',rain:'비',fog:'안개',gale:'강풍'};return[['날씨',W[s.w]||'?'],['왕 체력',`나 ${s.hp[0]}% : ${s.hp[1]}% 상대`],['성 보존',`나 ${s.pv[0]}% : ${s.pv[1]}% 상대`],['부순 블록',`나 ${s.a[2]} : ${s.b[2]} 상대`],['명중',`나 ${s.a[1]}/${s.a[0]} · 상대 ${s.b[1]}/${s.b[0]}`],['시간',m+':'+(s.s-m*60).toFixed(1).padStart(4,'0')+' · '+s.tn+'턴']]},
+ check:p=>{const r={bad:[],good:[]},s=p.st,I=x=>Number.isInteger(x)&&x>=0;
+  if(![...(s.hp||[]),...(s.pv||[]),...(s.a||[]),...(s.b||[]),s.tn].every(I)||(s.a||[]).length!==3||(s.b||[]).length!==3||!(s.s>=0)||!(p.set.era===0||p.set.era===1)||!(p.set.lim===300||p.set.lim===480)){r.bad.push('통계 값이 올바르지 않습니다.');return r}
+  if([...s.hp,...s.pv].some(x=>x>100))r.bad.push('체력·보존율이 100%를 넘습니다.');
+  if(s.a[1]>s.a[0]||s.b[1]>s.b[0])r.bad.push('명중 수가 발사 수보다 많습니다.');
+  const half=Math.ceil(s.tn/2);if(s.a[0]>half||s.b[0]>half)r.bad.push('진행 턴에 비해 발사 수가 많습니다.');
+  if(s.s>p.set.lim+0.1)r.bad.push('시간이 제한 시간을 넘습니다.');
+  if(!/항복/.test(p.why)){let w;if(s.k==='time'){const a=s.hp[0]*6+s.pv[0]*4,b=s.hp[1]*6+s.pv[1]*4;w=a>b?'W':a<b?'L':'D';if(s.s<p.set.lim-0.5)r.bad.push('제한 시간 전에 시간 판정이 났습니다.')}
+   else w=s.hp[1]===0&&s.hp[0]>0?'W':s.hp[0]===0&&s.hp[1]>0?'L':s.hp[0]===0&&s.hp[1]===0?p.res:'?';if(w!==p.res)r.bad.push('왕 체력·판정으로 본 승패가 기록과 다릅니다.')}
+  if(!r.bad.length)r.good.push('왕 체력·판정·발사 수와 승패가 서로 맞습니다.');return r}});if(__vs){document.getElementById('out').innerHTML=__vs;return}
  const out=document.getElementById('out'), r=parse(document.getElementById('t').value);
  if(!r){ out.innerHTML='<div class="vd ng">❌ 기록을 읽을 수 없어요</div><p class="s">게임에서 복사한 기록 전체를 붙여넣어 주세요.</p>'; return; }
  const need=['total','prog','ttime','debNames','debMul','bSum','bBonus','bAll','bMul','date','code'];

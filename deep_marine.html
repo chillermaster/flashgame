@@ -134,6 +134,7 @@ kbd{background:#0c2a42;border:1px solid #2a6a92;border-radius:4px;padding:0 4px;
  </div>
  <div id="ov" class="hide"></div>
 </div>
+<script src="rowen-net.js"></script>
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
@@ -719,7 +720,7 @@ function drawSubEnt(s,T){if(!s.alive&&!s.sinking)return;let x=s.x,y=s.y+Math.sin
  if(s.shield>0){g.fillStyle='#8ae8ff';g.fillRect(x-bw/2,by-bh,bw*Math.min(1,s.shield/s.mhp),bh*.4)}
  const nm=s.isPlayer?G.name:s.name;g.font=`${fs|0}px "Gowun Dodum",sans-serif`;g.textAlign='center';g.textBaseline='bottom';g.lineWidth=fs*.24;g.lineJoin='round';
  g.strokeStyle='rgba(0,10,20,.9)';g.strokeText(nm,x,by-bh-5);g.fillStyle=s.isPlayer?'#ffe9a0':s.team===0?'#a8f5ff':'#ffbcb2';g.fillText(nm,x,by-bh-5);
- if(WD.active===s&&(WD.phase==='aim'||WD.phase==='ai')){const ay=by-bh-fs-24+Math.sin(T*5)*5,z=fs*.45;g.fillStyle=s.team===0?'#7ff0ff':'#ff8a7a';g.beginPath();g.moveTo(x,ay+z);g.lineTo(x-z,ay-z*.2);g.lineTo(x+z,ay-z*.2);g.closePath();g.fill()}}
+ if(WD.active===s&&(WD.phase==='aim'||WD.phase==='ai'||WD.phase==='remote')){const ay=by-bh-fs-24+Math.sin(T*5)*5,z=fs*.45;g.fillStyle=s.team===0?'#7ff0ff':'#ff8a7a';g.beginPath();g.moveTo(x,ay+z);g.lineTo(x-z,ay-z*.2);g.lineTo(x+z,ay-z*.2);g.closePath();g.fill()}}
 function drawProj(T){for(const p of WD.proj){if(!p.alive)continue;const w=p.w;g.save();g.translate(p.x,p.y);
  g.globalCompositeOperation='lighter';glow(0,0,w.kind==='depth'?36:24,w.col,.55);g.globalCompositeOperation='source-over';g.rotate(p.ang);
  switch(w.kind){
@@ -835,7 +836,7 @@ function beginStage(si){genWorld(si);const st=STAGES[si],D=DIFFS[G.diff],N=G.mod
  spawnCap();G.aim.dir=1;G.ghost=null;G.lastPw=null;G.lastN=null;selItem=null;S.warp=false;
  camSnap(P.x+CAM.vw*.2,P.y);WD.fish=WD.fish.map(f=>newFish(f.layer,true));
  S.state='intro';showIntro()}
-function startBattle(){S.state='battle';hideOv();rollCurrent();WD.turnPtr=-1;WD.turnNo=0;layout();CAM.follow=true;nextTurn()}
+function startBattle(){S.state='battle';hideOv();if(NET.on)netSeed(77,rollCurrent);else rollCurrent();WD.turnPtr=-1;WD.turnNo=0;layout();CAM.follow=true;nextTurn()}
 function rollCurrent(){const m=WD.m;let x,y;if(m.flow){x=WD.flowDir*rnd(m.flowMin,m.flowMax);y=rnd(-m.cur[1],m.cur[1])}else{x=rnd(-m.cur[0],m.cur[0]);y=rnd(-m.cur[1],m.cur[1])}
  WD.cur={x:Math.round(x),y:Math.round(y)}}
 function spawnCap(){const T=WD.tick*DT;for(let t=0;t<50;t++){const x=rnd(WD.mid[0]+30,WD.mid[1]-30),top=topAt(x)+55,bot=seabedAt(x)-55;if(bot<top)continue;const y=rnd(top,bot);
@@ -849,18 +850,20 @@ function pickupCaps(s){const T=WD.tick*DT;for(const c of WD.caps)if(c.alive&&Mat
 function nextTurn(){if(checkEnd())return;
  let n=0;do{WD.turnPtr=(WD.turnPtr+1)%WD.order.length}while(!WD.order[WD.turnPtr].alive&&++n<=WD.order.length);
  const s=WD.order[WD.turnPtr];WD.active=s;WD.turnNo++;s.turns++;
- if(WD.turnNo>1)rollCurrent();
+ if(NET.on)netSeed(100+WD.turnNo,()=>{if(WD.turnNo>1)rollCurrent()});else if(WD.turnNo>1)rollCurrent();
  for(const d of WD.subs)if(d.decoy&&d.alive&&d.owner===s){d.alive=false;fxBubbles(d.x,d.y,12)}
  WD.subs=WD.subs.filter(d=>!d.decoy||d.alive);
- s.usedItem=false;s.mods={};s.moveLeft=s.T.move;s.sp=Math.min(100,s.sp+s.T.spGain*(s.team?DIFFS[G.diff].esp:1));
+ s.usedItem=false;s.mods={};s.moveLeft=s.T.move;s.sp=Math.min(100,s.sp+s.T.spGain*(s.team&&!NET.on?DIFFS[G.diff].esp:1));
  if(s.T.regen&&s.hp<s.mhp){const h=Math.min(s.T.regen,s.mhp-s.hp);s.hp+=h;floatTx(s.x,s.y-36,'+'+h,'#8dff9a')}
- if(WD.turnNo%(2+WD.N)===0&&WD.caps.filter(c=>c.alive).length<1+WD.N&&Math.random()<.8)spawnCap();
+ if(NET.on)netSeed(5000+WD.turnNo,()=>{if(WD.turnNo%(2+WD.N)===0&&WD.caps.filter(c=>c.alive).length<1+WD.N&&Math.random()<.8)spawnCap()});
+ else if(WD.turnNo%(2+WD.N)===0&&WD.caps.filter(c=>c.alive).length<1+WD.N&&Math.random()<.8)spawnCap();
  WD.sonar=null;WD.sonarT=0;selItem=null;S.warp=false;MV.x=MV.y=0;CAM.follow=true;
  if(s.isPlayer){WD.phase='aim';WD.timer=45;WD.stageTurns++;if(G.aim.weapon==='sp'&&s.sp<100)G.aim.weapon='main';s.face=G.aim.dir;toast('내 차례',800);
   info(s.sp>=100?`⚡ 특수 무기 <b>${s.T.sp.name}</b> 준비 완료!`:'궤적과 파워를 정하고 발사하세요.')}
+ else if(NET.on&&!netCtl(s)){WD.phase='remote';WD.ai=null;info(s.cap?`👥 <b>${esc(s.name)}</b> 님이 조준 중…`:s.team?`<b>${esc(s.name)}</b>이(가) 조준 중…`:`🛡 아군 <b>${esc(s.name)}</b>이(가) 조준 중…`)}
  else{WD.phase='ai';WD.ai={s,stage:'think',t:Math.round((WD.N>=3?.4:.6)/DT),dispN:[0,0,0],n:[0,0,0],dir:s.face};info(s.team?`<b>${esc(s.name)}</b>이(가) 조준 중…`:`🛡 아군 <b>${esc(s.name)}</b>이(가) 조준 중…`)}
  syncPanel(true)}
-function checkEnd(){const p=WD.subs.find(s=>s.isPlayer);
+function checkEnd(){if(NET.on)return netEnd();const p=WD.subs.find(s=>s.isPlayer);
  if(!p.alive){WD.phase='end';setTimeout(()=>{if(S.state==='battle')finish(0)},1800);return true}
  if(!WD.subs.some(s=>s.team===1&&s.alive&&!s.decoy)){WD.phase='end';setTimeout(()=>{if(S.state==='battle')stageClear()},1500);return true}
  return false}
@@ -871,12 +874,12 @@ function fixedStep(){WD.tick++;
  if(WD.phase==='aim'&&s&&s.isPlayer){WD.timer-=DT;
   if((MV.x||MV.y)&&s.moveLeft>0){const l=Math.hypot(MV.x,MV.y),d=Math.min(125*DT,s.moveLeft);if(tryMove(s,MV.x/l*d,MV.y/l*d)){s.moveLeft-=d;WD.sonarT=0;if(Math.random()<.3)fxBubbles(s.x-s.face*56,s.y,1)}}
   pickupCaps(s);
-  if(WD.timer<=0){toast('시간 초과');WD.phase='fly';WD.actPlayer=false;WD.settle=.5;MV.x=MV.y=0;syncPanel(true)}}
+  if(WD.timer<=0){if(NET.on)netT({k:'skip'});toast('시간 초과');WD.phase='fly';WD.actPlayer=false;WD.settle=.5;MV.x=MV.y=0;syncPanel(true)}}
  else if(WD.phase==='ai')aiStep();
  else if(WD.phase==='fly'&&!WD.proj.length&&!WD.booms.length){WD.settle-=DT;if(WD.settle<=0)afterShot()}}
 function afterShot(){if(WD.twin){const t=WD.twin;WD.twin=null;if(t.s.alive){launch(t.s,t.act);return}}
- if(WD.actPlayer&&WD.shotHit)G.stats.hits++;WD.actPlayer=false;nextTurn()}
-function launchAction(s,act){WD.phase='fly';WD.shotHit=false;WD.actPlayer=s.isPlayer;CAM.follow=true;
+ if(WD.actPlayer&&WD.shotHit)G.stats.hits++;WD.actPlayer=false;if(NET.on)netTurnEnd();else nextTurn()}
+function launchAction(s,act){if(NET.on&&netCtl(s))netT({k:'fire',x:s.x,y:s.y,tk:WD.tick,nn:act.n,pw:act.pw,d:act.dir,sp:act.w===s.T.sp?1:0,m:act.mods});WD.phase='fly';WD.shotHit=false;WD.actPlayer=s.isPlayer;CAM.follow=true;
  if(s.isPlayer){G.stats.shots++;G.lastPw=act.pw;G.lastN=act.n.slice();drawGraph()}
  s.face=act.dir;if(act.mods.twin)WD.twin={s,act};launch(s,act);syncPanel(true)}
 function launch(s,act){const o={mult:(act.mods.power?1.5:1)*s.dmgMul,anchor:act.mods.anchor,pierce:act.mods.pierce,split:act.mods.split?3:0,rec:s.isPlayer};
@@ -893,7 +896,7 @@ function onHit(p,r){p.alive=false;const w=p.w;
  explode(r.x,r.y,w.rad,w.dmg*p.mult,p.owner,r.type==='sub'?r.sub:null,w.kind,w.col);
  if(p.split)spawnSplit(p,r.x,r.y,p.split);
  if(w.chain)chainBolt(p,r.x,r.y,w.chain)}
-function spawnSplit(p,x,y,n){const bw={dmg:p.split===5?13:12,rad:40,spd:0,sink:0,drift:.5,grav:300,kind:'ink',col:'#d58cff'};const bx=x-Math.cos(p.ang)*8,by=y-Math.sin(p.ang)*8;
+function spawnSplit(p,x,y,n){if(NET.on&&!NET.sg){NET.sg=1;try{netSeed(9000+WD.turnNo*17+n,()=>spawnSplit(p,x,y,n))}finally{NET.sg=0}return}const bw={dmg:p.split===5?13:12,rad:40,spd:0,sink:0,drift:.5,grav:300,kind:'ink',col:'#d58cff'};const bx=x-Math.cos(p.ang)*8,by=y-Math.sin(p.ang)*8;
  for(let i=0;i<n;i++){const a=-Math.PI+.4+(Math.PI-.8)*i/(n-1);WD.proj.push(mkBall(p.owner,bx,by,a,rnd(170,240),bw,p.mult))}}
 function chainBolt(p,x,y,amt){for(const s of WD.subs){if(!s.alive||s.team===p.owner.team)continue;if(Math.hypot(s.x-x,s.y-y)>260)continue;
  const pts=[x,y];for(let i=1;i<7;i++){const t=i/7;pts.push(lerp(x,s.x,t)+rnd(-18,18),lerp(y,s.y,t)+rnd(-18,18))}pts.push(s.x,s.y);
@@ -916,15 +919,16 @@ function hurt(s,dm,owner){if(s.decoy){s.alive=false;fxBubbles(s.x,s.y,16);floatT
  let a=dm;if(s.shield>0){const ab=Math.min(s.shield,a);s.shield-=ab;a-=ab;floatTx(s.x+30,s.y-60,'🛡-'+ab,'#8ae8ff')}
  const real=Math.min(a,s.hp);s.hp-=real;s.flash=.28;if(a>0)floatTx(s.x,s.y-40,'-'+a,s.team?'#ffd27a':'#ff6b5a',a>=30);
  s.sp=Math.min(100,s.sp+a*.35);if(owner&&owner!==s&&owner.team!==s.team)owner.sp=Math.min(100,owner.sp+real*.5);
+ if(owner&&owner!==s&&owner.team!==s.team)owner.dealt=(owner.dealt||0)+real;
  if(owner&&owner.isPlayer&&s.team===1){G.stats.dmg+=real;WD.shotHit=true}
  if(s.hp<=0){s.hp=0;s.alive=false;s.sinking=true;s.sinkT=0;fxBoom(s.x,s.y,90,'#ff9a5a');WD.shake=Math.max(WD.shake,18);toast(s.isPlayer?'격침당했습니다…':s.team?`${s.name} 격침!`:`아군 ${s.name} 격침…`,1300)}
  return real}
 function useItem(s,k){if(s.usedItem)return false;const i=s.items.indexOf(k);if(i<0)return false;
  switch(k){case'repair':{if(s.hp>=s.mhp)return false;const h=Math.min(35,s.mhp-s.hp);s.hp+=h;floatTx(s.x,s.y-40,'+'+h,'#8dff9a');fxBubbles(s.x,s.y,12);break}
   case'shield':s.shield=40;break;case'boost':s.moveLeft+=s.T.move;break;
-  case'decoy':{const d=mkDecoy(s);if(!d)return false;WD.subs.push(d);fxBubbles(d.x,d.y,16);break}
+  case'decoy':{const d=NET.dec||mkDecoy(s);NET.ld=d;if(!d)return false;WD.subs.push(d);fxBubbles(d.x,d.y,16);break}
   default:s.mods[k]=true}
- s.items.splice(i,1);s.usedItem=true;floatTx(s.x,s.y-62,ITEMS[k].i+' '+ITEMS[k].n,s.team?'#ffbcb2':'#ffe08a');WD.sonarT=0;return true}
+ s.items.splice(i,1);s.usedItem=true;if(NET.on&&netCtl(s))netT({k:'it',i:k,x:k==='decoy'&&NET.ld?NET.ld.x:0,y:k==='decoy'&&NET.ld?NET.ld.y:0});floatTx(s.x,s.y-62,ITEMS[k].i+' '+ITEMS[k].n,s.team?'#ffbcb2':'#ffe08a');WD.sonarT=0;return true}
 function mkDecoy(s){for(let t=0;t<40;t++){const a=Math.random()*TAU,d=rnd(110,190),x=s.x+Math.cos(a)*d,y=s.y+Math.sin(a)*d*.6;const dd=mkSub(s.ti,s.team,x,y,{name:'미끼'});
  dd.decoy=true;dd.hp=dd.mhp=1;dd.owner=s;dd.face=s.face;if(subFree(dd,x,y,false))return dd}return null}
 function stageClear(){const p=me(),st=G.stats,tb=Math.max(0,turnPar(G.mode)-WD.stageTurns)*150,hb=p.hp*8;st.turnB+=tb;st.hpB+=hb;st.cleared++;
@@ -937,12 +941,12 @@ function curScore(){const st=G.stats;return calcScore(st.cleared,st.dmg,st.turnB
 
 /* ================= AI ================= */
 const ALLY_AI={nP:2.4,nN:.03,cand:170,fool:.6,nMove:3};
-function aiProf(s){if(s.team===0)return ALLY_AI;const D=DIFFS[G.diff];return{nP:D.nP,nN:D.nN,cand:D.cand,fool:[.85,.7,.5][G.diff],nMove:G.diff===0?(Math.random()<.5?2:0):G.diff===1?3:5}}
+function aiProf(s){if(s.team===0||NET.on)return ALLY_AI;const D=DIFFS[G.diff];return{nP:D.nP,nN:D.nN,cand:D.cand,fool:[.85,.7,.5][G.diff],nMove:G.diff===0?(Math.random()<.5?2:0):G.diff===1?3:5}}
 const RMAX=()=>reach(100)*.94;
 function aiTargets(s){const far=t=>Math.abs(t.x-s.x)>RMAX();
  const foes=WD.subs.filter(t=>t.alive&&t.team!==s.team&&!t.decoy),dec=WD.subs.filter(t=>t.alive&&t.decoy&&t.team!==s.team&&!far(t));
  if(dec.length&&Math.random()<aiProf(s).fool)return[dec[0]];
- const k=new Map(foes.map(t=>[t,(far(t)?1e5:0)+t.hp*.22+Math.abs(t.x-s.x)*.05+(t.isPlayer&&WD.N>1?14:0)+Math.random()*34]));foes.sort((a,b)=>k.get(a)-k.get(b));return foes}
+ const k=new Map(foes.map(t=>[t,(far(t)?1e5:0)+t.hp*.22+Math.abs(t.x-s.x)*.05+((NET.on?t.cap:t.isPlayer)&&WD.N>1?14:0)+Math.random()*34]));foes.sort((a,b)=>k.get(a)-k.get(b));return foes}
 function aiStep(){const A=WD.ai,s=A.s;
  if(A.stage==='think'){if(--A.t<=0)aiThink(A)}
  else if(A.stage==='move'){const dx=A.to.x-s.x,dy=A.to.y-s.y,d=Math.hypot(dx,dy),st=Math.min(125*DT,d,s.moveLeft);
@@ -1070,7 +1074,7 @@ $('zoomBtn').addEventListener('click',zoomToggle);$('camBtn').addEventListener('
 function doWarp(x,y){const s=me();if(!s||WD.active!==s||WD.phase!=='aim'){S.warp=false;return}
  if(Math.hypot(x-s.x,y-s.y)>WARP_R){toast('너무 멀어요 (보라색 원 안)',900);return}
  if(!subFree(s,x,y,false)){toast('그곳으론 갈 수 없어요',800);return}
- fxBubbles(s.x,s.y,18);s.x=x;s.y=y;fxBubbles(x,y,18);const i=s.items.indexOf('warp');if(i>=0)s.items.splice(i,1);s.usedItem=true;S.warp=false;selItem=null;info('🌀 워프 완료!');pickupCaps(s);WD.sonarT=0;camFollow();syncPanel(true)}
+ fxBubbles(s.x,s.y,18);s.x=x;s.y=y;fxBubbles(x,y,18);const i=s.items.indexOf('warp');if(i>=0)s.items.splice(i,1);s.usedItem=true;if(NET.on)netT({k:'it',i:'warp',x,y});S.warp=false;selItem=null;info('🌀 워프 완료!');pickupCaps(s);WD.sonarT=0;camFollow();syncPanel(true)}
 function itemTap(i){const s=me();if(!s)return;const k=s.items[i];if(!k)return;const it=ITEMS[k];
  if(WD.active!==s||WD.phase!=='aim'||S.state!=='battle'){info(`${it.i} <b>${it.n}</b> [${it.c}] — ${it.d}. (내 차례에 사용)`);return}
  if(s.usedItem){info('아이템은 턴마다 1개만 쓸 수 있어요.');return}
@@ -1089,14 +1093,14 @@ function syncPanel(force){if(!G)return;const a=G.aim,s=me();
  if(s){const r=s.moveLeft/s.T.move;setS($('mvFill'),'width',Math.min(100,r*100)+'%');setS($('mvFill'),'background',r>1?'linear-gradient(90deg,#ffcf4a,#fff27a)':'')}
  const items=s?s.items:G.ps.items,sig=items.join(',')+'|'+selItem+'|'+(s&&s.usedItem)+'|'+my;
  if(force||sig!==_c.items){_c.items=sig;let h='';for(let i=0;i<4;i++){const k=items[i];h+=k?`<button class="it${selItem===i?' sel':''}" data-i="${i}" title="${ITEMS[k].n}" ${my&&s.usedItem?'style="opacity:.45"':''}>${ITEMS[k].i}</button>`:'<button class="it empty" disabled></button>'}$('itemRow').innerHTML=h}}
-function updHud(){if(!WD||WD.demo||!G)return;setT('hStage',`${WD.si+1}/6 · ${WD.m.name} · ${G.mode}:${G.mode}`);const s=WD.active;let t,cls='hb';
+function updHud(){if(!WD||WD.demo||!G)return;setT('hStage',NET.on?`👥 친구 대전 · ${WD.m.name} · ${G.mode}:${G.mode}`:`${WD.si+1}/6 · ${WD.m.name} · ${G.mode}:${G.mode}`);const s=WD.active;let t,cls='hb';
  if(S.state!=='battle')t='<b>정비 중</b>';
  else if(WD.phase==='aim'&&s&&s.isPlayer){const sec=Math.max(0,Math.ceil(WD.timer));t=`<b>내 차례</b> · <span class="${sec<=10?'low':''}">${sec}초</span>`;cls+=' me'}
- else if(WD.phase==='ai'&&s){t=s.team?`<b>적 차례</b> · ${esc(s.name)}`:`<b>아군 차례</b> · ${esc(s.name)}`;cls+=s.team?' foe':' ally'}
+ else if((WD.phase==='ai'||WD.phase==='remote'||WD.phase==='waitsnap')&&s){t=s.team?`<b>적 차례</b> · ${esc(s.name)}`:`<b>아군 차례</b> · ${esc(s.name)}`;cls+=s.team?' foe':' ally'}
  else if(WD.phase==='end')t='<b>전투 종료</b>';else{t='<b>발사!</b>';cls+=s&&s.isPlayer?' me':s&&s.team===0?' ally':' foe'}
  setT('hTurn',t,true);if($('hTurn').className!==cls)$('hTurn').className=cls;
  const c=WD.cur,ax=Math.abs(c.x),arr=ax<3?'·':(c.x<0?'◀':'▶').repeat(ax<20?1:ax<45?2:3),vy=Math.abs(c.y)>=3?(c.y<0?' ↑':' ↓')+Math.abs(c.y):'';
- setT('hCur',`해류 ${arr} ${ax}${vy}`);setT('hScore','점수 '+fmt(curScore()))}
+ setT('hCur',`해류 ${arr} ${ax}${vy}`);setT('hScore',NET.on?'가한 피해 '+fmt((me()||{}).dealt||0):'점수 '+fmt(curScore()))}
 let toastT=0;function toast(t,ms){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),ms||1100)}
 function info(h){$('infoTx').innerHTML=h}
 function ov(h){ovEl.innerHTML=h;ovEl.classList.remove('hide');ovEl.scrollTop=0}
@@ -1112,11 +1116,12 @@ function showTitle(){S.state='title';S.paused=false;G=null;ensureDemo();layout()
  <div class="fl">함장 이름</div><input class="nm" id="nmIn" maxlength="12" placeholder="이름을 입력하세요" value="${esc(S.name||'')}">
  <div class="fl">난이도</div><div class="seg" id="dSeg">${DIFFS.map((d,i)=>`<button data-d="${i}" class="${i===S.diff?'on':''}">${d.name}<br><small>점수 ×${d.mult}</small></button>`).join('')}</div>
  <div class="fl">대전 규모 <small>(아군은 AI가 조종)</small></div><div class="seg" id="mSeg">${[1,2,3,4].map(m=>`<button data-m="${m}" class="${m===S.mode?'on':''}">${m} : ${m}</button>`).join('')}</div>
- <div class="brow"><button class="btn pri" id="goBtn">⚓ 출항하기</button><button class="btn" id="helpBtn">📖 게임 방법</button>${last?'<button class="btn" id="lastBtn">📋 지난 기록</button>':''}</div>
+ <div class="brow"><button class="btn pri" id="goBtn">⚓ 출항하기</button><button class="btn" id="netBtn">👥 친구와 대전</button><button class="btn" id="helpBtn">📖 게임 방법</button>${last?'<button class="btn" id="lastBtn">📋 지난 기록</button>':''}</div>
  <div class="best" id="bestTx">${bestTx(S.mode)}</div></div>`);
  ovEl.querySelectorAll('#dSeg button').forEach(b=>b.addEventListener('click',()=>{S.diff=+b.dataset.d;ovEl.querySelectorAll('#dSeg button').forEach(x=>x.classList.toggle('on',x===b))}));
  ovEl.querySelectorAll('#mSeg button').forEach(b=>b.addEventListener('click',()=>{S.mode=+b.dataset.m;try{localStorage.setItem('dm_mode',S.mode)}catch(e){}ovEl.querySelectorAll('#mSeg button').forEach(x=>x.classList.toggle('on',x===b));$('bestTx').innerHTML=bestTx(S.mode)}));
  bind('goBtn',()=>{S.name=($('nmIn').value.trim()||'익명 함장').replace(/[~\n\r]/g,'').slice(0,12);try{localStorage.setItem('dm_name',S.name)}catch(e){}showSelect()});
+ bind('netBtn',()=>{S.name=($('nmIn').value.trim()).replace(/[~\n\r]/g,'').slice(0,12);try{localStorage.setItem('dm_name',S.name)}catch(e){}MP.open()});
  bind('helpBtn',()=>showHelp(showTitle));bind('lastBtn',()=>{ov(`<div class="card"><h2>📋 지난 기록</h2><textarea class="rec" id="recTx" readonly>${esc(last)}</textarea><div class="brow"><button class="btn pri" id="cpBtn">📋 복사</button><button class="btn" id="bk">닫기</button></div>
   <p class="note"><a class="vlink" href="${VERIFY_URL}" target="_blank" rel="noopener">점수검증기</a>에서 확인할 수 있습니다.</p></div>`);bind('cpBtn',()=>copyText($('recTx')));bind('bk',showTitle)})}
 function showSelect(){S.state='select';ov(`<div class="card wide"><h2>잠수함 선택</h2><div class="subs">${SUBS.map((t,i)=>`<div class="sc${i===S.sub?' on':''}" data-i="${i}" role="button" tabindex="0"><canvas width="520" height="168"></canvas><b>${t.name}</b><span class="tg">${t.tag}</span>
@@ -1140,7 +1145,7 @@ function showClear(si,tb,hb,heal,rew){ov(`<div class="card"><h2>🎉 ${MAPS[STAG
  <tr class="tot"><td>현재 점수 (배율 포함)</td><td>${fmt(curScore())}</td></tr></table>
  <p>🔧 정비: HP +${heal} 회복${rew?` · 보급품 ${ITEMS[rew].i} ${ITEMS[rew].n} 획득`:''}</p>
  <div class="brow"><button class="btn pri" id="nextBtn">다음 해역으로 →</button></div></div>`);bind('nextBtn',()=>{hideOv();beginStage(si+1)})}
-function showMenu(){if(S.state!=='battle'||S.paused)return;S.paused=true;MV.x=MV.y=0;syncPanel(true);
+function showMenu(){if(NET.on){if(NET.done||S.state!=='battle')return;ov(`<div class="card"><h2>👥 친구 대전</h2><p class="note">대전은 멈추지 않습니다. ${WD.m.name} · ${G.mode} 대 ${G.mode}</p><div class="brow"><button class="btn pri" id="resBtn">계속하기</button><button class="btn warn" id="quitBtn">🏳 항복</button></div></div>`);bind('resBtn',hideOv);bind('quitBtn',()=>{hideOv();if(!NET.sub)MP.send({t:'resign'});finishNet('항복')});return}if(S.state!=='battle'||S.paused)return;S.paused=true;MV.x=MV.y=0;syncPanel(true);
  ov(`<div class="card"><h2>일시 정지</h2><p class="note">해역 ${WD.si+1}/6 · ${WD.m.name} · ${G.mode} 대 ${G.mode} · 현재 점수 ${fmt(curScore())}</p><div class="brow"><button class="btn pri" id="resBtn">계속하기</button><button class="btn" id="hBtn">📖 게임 방법</button><button class="btn warn" id="quitBtn">작전 포기 (기록 남기기)</button></div></div>`);
  bind('resBtn',()=>{S.paused=false;hideOv();syncPanel(true)});bind('hBtn',()=>showHelp(()=>{S.paused=false;showMenu()}));bind('quitBtn',()=>{S.paused=false;finish(2)})}
 function showHelp(back){const s=S.paused;ov(`<div class="card"><h2>📖 게임 방법</h2>
@@ -1168,6 +1173,71 @@ function makeRecord(){const st=G.stats,secs=Math.floor(G.playMs/1000),nonce=(h53
  const where=G.res===1?'전 해역 제압!':(G.res===2?'작전 포기':'격침')+' — '+MAPS[STAGES[Math.min(st.cleared,5)].map].name;
  return['🌊 딥 마린 : 심해 포격전 — 작전 기록',`👤 함장: ${G.name}`,`🏆 점수: ${fmt(G.score)}`,`🚢 잠수함: ${SUBS[G.subIdx].name} · 난이도 ${DIFFS[G.diff].name} · ${G.mode} 대 ${G.mode}`,
   `🗺️ 돌파: ${st.cleared}/6 해역 (${where})`,`💥 가한 피해: ${st.dmg} · 명중 ${st.hits}/${st.shots} (${acc}%)`,`⏱️ 턴 보너스 ${fmt(st.turnB)} · HP 보너스 ${fmt(st.hpB)} · 플레이 ${fmtTime(secs)}`,`🔐 검증코드: ${code}`].join('\n')}
+/* ================= 친구 대전 ================= */
+const NET={on:false,me:1,host:false,opp:'',seed:1,st:0,N:1,oppTi:null,q:[],snaps:{},sub:false,subAt:'',done:false,mt:0,lk:'',dec:null,ld:null,sg:0,over:null,wt:0};
+function netSeed(tag,fn){const o=Math.random;Math.random=MP.rng((NET.seed+tag*2654435)>>>0);try{return fn()}finally{Math.random=o}}
+function netCtl(s){return NET.sub||(s.cap?s.isPlayer:NET.host)}
+function netT(o){if(!NET.on||NET.sub||NET.done||!WD)return;MP.send(Object.assign({t:'a',n:WD.turnNo},o))}
+function netBegin(){
+ const mine=NET.me===1?0:1;
+ G={name:S.name||'함장',diff:1,mode:NET.N,subIdx:S.sub,seedN:(NET.seed%2147483647)|0,seed:'',date:'',stats:{dmg:0,hits:0,shots:0,turnB:0,hpB:0,cleared:0},playMs:0,
+  ps:{hp:0,sp:0,items:[]},aim:{n:[.16,.1,0],pw:50,dir:mine?-1:1,weapon:'main',sel:2},ghost:null,lastPw:null,lastN:null,score:0,res:0,allies:[]};
+ genWorld(NET.st);const N=NET.N,zs=[WD.zA,WD.zB],T=[[],[]],caps=[mine?NET.oppTi:S.sub,mine?S.sub:NET.oppTi],pSlot=Math.ceil((N-1)/2);let cid=0,P=null;
+ const slot=(z,i,n)=>{const w=(z[1]-z[0])/n,m=Math.min(60,w*.18);return[z[0]+w*i+m,z[0]+w*(i+1)-m]};
+ netSeed(7,()=>{for(let k=0;k<2;k++)for(let i=0;i<N;i++){const cap=i===0,own=k===mine,ti=cap?caps[k]:Math.floor(Math.random()*6);
+  const s=mkSub(ti,own?0:1,0,0,{player:cap&&own,name:cap?(own?G.name:NET.opp):(own?'':'적 ')+ALLY_NAMES[i-1],items:cap?[rollItem(['warp']),rollItem()]:[rollItem(['warp','sonar','boost'])]});
+  s.cid=cid++;s.cap=cap;s.ally=!cap&&own;s.side=k;s.face=k?-1:1;s.dealt=0;s.bob=i+k*3;const sl=cap?pSlot:(i-1<pSlot?i-1:i);place(s,...slot(zs[k],sl,N));WD.subs.push(s);T[k].push(s);if(s.isPlayer)P=s}});
+ WD.order=[];for(let i=0;i<N;i++)WD.order.push(T[0][i],T[1][i]);netSeed(8,spawnCap);
+ G.ghost=null;selItem=null;S.warp=false;NET.lk='';NET.over=null;
+ camSnap(P.x+(mine?-1:1)*CAM.vw*.2,P.y);WD.fish=WD.fish.map(f=>newFish(f.layer,true));startBattle();drawGraph();syncPanel(true);toast('👥 '+NET.opp+' 님과의 대전!',1500)}
+function netSnap(){const c=WD.subs.filter(s=>!s.decoy).map(s=>[s.cid,s.x,s.y,s.hp,s.shield,s.sp,s.alive?1:0,s.items,s.dealt||0,s.face]);let sum=0;for(let i=0;i<WD.hb.length;i+=3)sum+=WD.hb[i];if(WD.hc)for(let i=0;i<WD.hc.length;i+=3)sum+=WD.hc[i];
+ return{t:'snap',n:WD.turnNo,s:c,d:WD.subs.filter(s=>s.decoy&&s.alive).map(s=>[s.owner.cid,s.x,s.y,s.ti]),o:WD.obst.map(o=>o.alive?(o.hp===Infinity?-1:o.hp):0),c:WD.caps.map(k=>k.alive?1:0),tk:WD.tick,h:Math.round(sum)}}
+function netApply(d){if(!Array.isArray(d.s))return;const by=new Map(WD.subs.filter(s=>!s.decoy).map(s=>[s.cid,s]));
+ for(const a of d.s){const s=by.get(a[0]);if(!s)continue;if(isFinite(a[1])&&isFinite(a[2])){s.x=+a[1];s.y=+a[2]}s.hp=clamp(+a[3]||0,0,s.mhp);s.shield=+a[4]||0;s.sp=clamp(+a[5]||0,0,100);s.dealt=+a[8]||0;s.items=(a[7]||[]).filter(k=>ITEMS[k]).slice(0,4);
+  if(s.alive&&!a[6]){s.alive=false;s.hp=0;s.sinking=true;s.sinkT=0;fxBoom(s.x,s.y,90,'#ff9a5a')}else if(!s.alive&&a[6]){s.alive=true;s.sinking=false}}
+ WD.subs=WD.subs.filter(s=>!s.decoy);for(const q of d.d||[]){const o=by.get(q[0]);if(!o)continue;const k=mkSub(o.ti,o.team,+q[1],+q[2],{name:'미끼'});k.decoy=true;k.hp=k.mhp=1;k.owner=o;k.face=o.face;WD.subs.push(k)}
+ (d.o||[]).forEach((h,i)=>{const o=WD.obst[i];if(!o)return;if(o.alive&&h===0)o.alive=false;else if(h!==0){o.alive=true;if(h>0)o.hp=h}});(d.c||[]).forEach((v,i)=>{if(WD.caps[i])WD.caps[i].alive=!!v});if(isFinite(d.tk))WD.tick=d.tk|0;
+ let sum=0;for(let i=0;i<WD.hb.length;i+=3)sum+=WD.hb[i];if(WD.hc)for(let i=0;i<WD.hc.length;i+=3)sum+=WD.hc[i];if(Math.abs(Math.round(sum)-d.h)>3)MP.send({t:'need'});syncPanel(true)}
+function netTurnEnd(){const s=WD.active;if(NET.sub||netCtl(s)){if(!NET.sub)MP.send(netSnap());nextTurn();return}
+ const d=NET.snaps[WD.turnNo];if(d){delete NET.snaps[WD.turnNo];netApply(d);nextTurn()}else{WD.phase='waitsnap';NET.wt=0}}
+function netEnd(){if(NET.over)return true;const m=WD.subs.find(s=>s.isPlayer),o=WD.subs.find(s=>s.cap&&!s.isPlayer);if(m.alive&&o.alive)return false;
+ NET.over=m.alive?'W':o.alive?'L':'D';WD.phase='end';setTimeout(()=>{if(NET.on&&!NET.done)finishNet('')},1700);return true}
+function netStep(dt){if(!WD||WD.demo||S.state!=='battle'||NET.done)return;
+ if(!NET.sub&&(WD.phase==='aim'||WD.phase==='ai')&&WD.active&&netCtl(WD.active)){NET.mt-=dt;const s=WD.active;if(NET.mt<=0){NET.mt=.1;const k=Math.round(s.x)+','+Math.round(s.y)+','+s.face;if(k!==NET.lk){NET.lk=k;netT({k:'mv',x:s.x,y:s.y,f:s.face})}}}
+ while(NET.q.length){const d=NET.q[0];if(d.n<WD.turnNo){NET.q.shift();continue}if(d.n!==WD.turnNo||WD.phase!=='remote')break;NET.q.shift();const s=WD.active;
+  if(d.k==='mv'){NET.tg=[+d.x,+d.y];s.face=d.f<0?-1:1}
+  else if(d.k==='it'){if(d.i==='warp'){fxBubbles(s.x,s.y,18);s.x=+d.x;s.y=+d.y;fxBubbles(s.x,s.y,18);NET.tg=null;const i=s.items.indexOf('warp');if(i>=0)s.items.splice(i,1);s.usedItem=true;floatTx(s.x,s.y-62,'🌀 워프','#ffbcb2')}
+   else if(ITEMS[d.i]){if(!s.items.includes(d.i))s.items.push(d.i);s.usedItem=false;if(d.i==='decoy'){const k=mkSub(s.ti,s.team,+d.x,+d.y,{name:'미끼'});k.decoy=true;k.hp=k.mhp=1;k.owner=s;k.face=s.face;NET.dec=k}useItem(s,d.i);NET.dec=null}}
+  else if(d.k==='skip'){WD.phase='fly';WD.actPlayer=false;WD.settle=.5}
+  else if(d.k==='fire'&&Array.isArray(d.nn)){s.x=+d.x;s.y=+d.y;NET.tg=null;if(isFinite(d.tk))WD.tick=d.tk|0;const m={};for(const k in d.m||{})if(d.m[k])m[k]=true;if(d.sp){s.sp=0;toast(`⚡ ${s.T.sp.name}!`,900)}
+   launchAction(s,{n:fixN(d.nn.map(Number)),pw:clamp(+d.pw||0,0,100),dir:d.d<0?-1:1,w:d.sp?s.T.sp:s.T.w,mods:m})}}
+ if(WD.phase==='remote'&&NET.tg){const s=WD.active,k=Math.min(1,dt*12);s.x+=(NET.tg[0]-s.x)*k;s.y+=(NET.tg[1]-s.y)*k;pickupCaps(s)}
+ if(WD.phase==='waitsnap'){const d=NET.snaps[WD.turnNo];if(d){delete NET.snaps[WD.turnNo];netApply(d);nextTurn()}else if(NET.sub)nextTurn()}}
+function finishNet(why){if(NET.done)return;NET.done=true;S.state='over';S.paused=false;MV.x=MV.y=0;hideOv();
+ const m=WD.subs.find(s=>s.isPlayer),o=WD.subs.find(s=>s.cap&&!s.isPlayer),res=why==='항복'?'L':why==='상대 항복'?'W':NET.over||'D',al=t=>WD.subs.filter(s=>s.team===t&&s.alive&&!s.decoy).length;
+ const w=why||(res==='W'?'상대 함장 격침':res==='L'?'내 함장 격침':'동시 격침'),N=NET.N;
+ MP.gameOver({res,why:w,me:NET.me,opp:NET.opp,big:m.hp+' : '+o.hp,
+  rows:[['해역',WD.m.name],['내 잠수함',m.T.name],['상대 잠수함',o.T.name],['남은 HP',`나 ${m.hp} : ${o.hp} 상대`],['가한 피해',`나 ${m.dealt||0} : ${o.dealt||0} 상대`]].concat(N>1?[['살아남은 함선',`${al(0)} : ${al(1)}`]]:[]).concat([['명중',`${G.stats.hits} / ${G.stats.shots}발`],['진행',WD.turnNo+'턴']]),
+  lines:[`🚢 ${m.T.name} vs ${o.T.name}`,`❤️ 남은 HP: 나 ${m.hp} : ${o.hp} 상대`,`💥 가한 피해: 나 ${m.dealt||0} : ${o.dealt||0} 상대`,`🎯 명중: ${G.stats.hits}/${G.stats.shots} · 🔁 ${WD.turnNo}턴`],
+  stats:{mt:m.ti,ot:o.ti,mh:m.hp,oh:o.hp,md:m.dealt||0,od:o.dealt||0,h:G.stats.hits,s:G.stats.shots,tn:WD.turnNo,al:[al(0),al(1)]},sub:NET.subAt})}
+MP.init({game:'marine',title:'딥 마린 심해포격전',emoji:'🌊',url:'https://chillermaster.github.io/flashgame/deep_marine.html',verify:VERIFY_URL,salt:'DEEPMARINE-VS|LUCA|2026#5b0d',codeKey:'VSMARINE',
+ name:()=>{const e=$('nmIn');return((e?e.value:S.name)||'').replace(/[~\n\r]/g,'').trim().slice(0,12)},setName:v=>{S.name=v;const e=$('nmIn');if(e)e.value=v;try{localStorage.setItem('dm_name',v)}catch(e){}},
+ sides:['왼쪽 함대 · 선공','오른쪽 함대 · 후공'],
+ mine:[{label:'내 잠수함',items:SUBS.map((t,i)=>({v:i,t:t.name,d:t.tag})),get:()=>S.sub,set:v=>{S.sub=v}}],
+ options:[{key:'st',label:'해역',items:STAGES.map((s,i)=>({v:i,t:MAPS[s.map].name})),def:0},{key:'N',label:'규모',items:[1,2,3,4].map(n=>({v:n,t:n+' : '+n,d:n>1?'아군 AI '+(n-1)+'척':'둘만'})),def:1}],
+ notes:['함장(사람)의 잠수함이 먼저 격침되면 패배입니다.','쏜 사람 기기의 결과를 기준으로 맞춥니다. AI 아군·적군은 방장 기기가 움직여요.'],
+ onStart:o=>{Object.assign(NET,{on:true,me:o.me,host:o.host,opp:o.oppName||'상대',seed:o.seed>>>0,st:clamp(o.settings.st|0,0,5),N:clamp(o.settings.N|0,1,4),oppTi:null,q:[],snaps:{},sub:false,subAt:'',done:false,over:null,tg:null,mt:0});S.state='select';S.paused=false;MP.send({t:'cls',k:S.sub});const t0=Date.now();
+  const go=()=>{if(NET.done)return;if(NET.oppTi==null&&Date.now()-t0<5000){setTimeout(go,60);return}if(NET.oppTi==null)NET.oppTi=0;hideOv();netBegin()};go()},
+ onMsg:d=>{if(d.t==='cls'){NET.oppTi=clamp(d.k|0,0,5);return}if(!NET.on||NET.done||NET.sub)return;
+  if(d.t==='a'){NET.q.push(d)}else if(d.t==='snap')NET.snaps[d.n|0]=d;
+  else if(d.t==='need'){if(WD&&!WD.demo){const r=a=>a?Array.from(a,v=>Math.round(v*10)/10):0;MP.send({t:'terr',b:r(WD.hb),c:r(WD.hc)})}}
+  else if(d.t==='terr'){if(WD&&Array.isArray(d.b)&&d.b.length===WD.hb.length){WD.hb=Float32Array.from(d.b);if(WD.hc&&Array.isArray(d.c)&&d.c.length===WD.hc.length)WD.hc=Float32Array.from(d.c);WD.mmDirty=true}}
+  else if(d.t==='resign')finishNet('상대 항복')},
+ onLost:()=>{if(!NET.on||NET.done||NET.over)return;const lv=S.state==='battle'&&WD&&!WD.demo;NET.sub=true;NET.subAt=(lv?WD.turnNo:1)+'턴째부터';MP.toast('상대와 연결이 끊겼어요 — AI가 이어서 싸웁니다');
+  if(lv&&WD.phase==='remote'){const s=WD.active;WD.phase='ai';WD.ai={s,stage:'think',t:60,dispN:[0,0,0],n:[0,0,0],dir:s.face}}},
+ onExit:()=>{NET.on=false;NET.done=true;showTitle()}});
+window.__DM={S,NET,get G(){return G},get WD(){return WD},playerFire,aiSearch,aiTargets,aimChanged};
+
 function finish(res){if(S.state==='over')return;G.res=res;G.score=curScore();S.state='over';S.paused=false;MV.x=MV.y=0;syncPanel(true);
  const rec=makeRecord();try{localStorage.setItem('dm_last',rec);const b=bestOf(G.mode);if(!b||G.score>b.score)localStorage.setItem('dm_best'+G.mode,JSON.stringify({score:G.score,name:G.name,cleared:G.stats.cleared}))}catch(e){}
  const st=G.stats,c=st.cleared,acc=st.shots?Math.round(st.hits/st.shots*500*c):0;
@@ -1204,6 +1274,7 @@ document.addEventListener('gesturestart',e=>e.preventDefault());
 /* ----- 루프 ----- */
 let lastT=performance.now(),acc=0;
 function frame(now){const dt=Math.min(.05,Math.max(0,(now-lastT)/1000));lastT=now;
+ if(NET.on)netStep(dt);
  if(WD){if(!S.paused){const ff=S.ff&&S.state==='battle'&&!WD.demo&&!(WD.phase==='aim'&&WD.active&&WD.active.isPlayer)?2.5:1,sd=dt*ff;VT+=sd;
    if(S.state==='battle'){acc+=sd;let n=0;while(acc>=DT&&n<30){fixedStep();acc-=DT;n++}if(n>=30)acc=0;G.playMs+=dt*1000;
     const s=me();if(s&&s.mods.sonar&&WD.active===s&&WD.phase==='aim'){WD.sonarT-=dt;if(WD.sonarT<=0){WD.sonarT=.15;const a=G.aim,w=a.weapon==='sp'&&s.sp>=100?s.T.sp:s.T.w;WD.sonar=simShot(s,a.n,a.pw,a.dir,w,WD.tick,{rec:true,anchor:s.mods.anchor,pierce:s.mods.pierce},null)}}}

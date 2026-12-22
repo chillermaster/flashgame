@@ -42,6 +42,7 @@ details{margin-top:20px;font-size:14px;color:#4a3420;line-height:1.65}summary{cu
   또한 기록만으로 점수를 다시 계산해 코드 속 점수와 맞는지, 난이도별 말 수·수 제한으로 불가능한 값(예: 전멸승인데 잡은 말이 모자람, 둔 수보다 많이 잡음)이 없는지, 본문의 점수·이름·난이도가 코드와 같은지 함께 확인합니다.
   </details>
 </div></div>
+<script src="rowen-net.js"></script>
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
@@ -70,6 +71,13 @@ const fmtDate=d=>/^\d{8}$/.test(d)?d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6,8
 const RES=r=>r.res==='W'?(r.reason==='b'?'승리 (봉쇄승)':'승리 (전멸승)'):r.res==='L'?(r.reason==='b'?'패배 (봉쇄당함)':'패배 (전멸)'):r.res==='D'?'무승부 (수 제한)':'?';
 function verify(text){
  const out=$('vout'),res=readCode(text);
+ const __vs=MP.verifyVs(text,{codeKey:'VSGONU',salt:'gonu-vs/luca/v1#7c2e',game:'gonu',sides:['파란 기사단 · 선공','붉은 흑요군 · 후공'],
+ setRows:s=>[['판',['네줄판','호박판','다섯줄판','팔방판','여섯줄판','참고누판','일곱줄판','겹성판'][s.map]||'?']],
+ statRows:p=>[['남은 말',`나 ${p.st.mine} : ${p.st.his} 상대`],['잡은 말 · 잃은 말',`${p.st.cap} · ${p.st.lost}`],['진행 수',p.st.plies+'수']],
+ check:p=>{const lim=[80,110,150,200][(p.set.map|0)>>1],mv=String(p.mv||'').split('.').filter(Boolean),r={bad:[],good:[]};
+  if(mv.length!==p.st.plies)r.bad.push('기록된 수와 진행 수가 다릅니다.');if(p.st.plies>lim)r.bad.push('이 판의 수 제한('+lim+'수)을 넘었습니다.');
+  if(p.res==='W'&&p.why==='전멸'&&p.st.his>1)r.bad.push('전멸승인데 상대 말이 2개 이상 남아 있습니다.');if(p.res==='L'&&p.why==='전멸'&&p.st.mine>1)r.bad.push('전멸패인데 내 말이 2개 이상 남아 있습니다.');
+  if(!r.bad.length)r.good.push('진행 수 '+p.st.plies+'수 · 판 수 제한 '+lim+'수 이내');return r}});if(__vs){out.innerHTML=__vs;return}
  if(res.err){out.innerHTML=`<div class="vres bad"><div class="verdict">확인할 수 없음</div><div>${esc(res.err)}</div></div>`;return}
  const r=res.r,bad=[],warn=[],body=text.replace(res.code,''),D=DIFFS[r.d],M=D&&MAPS[r.d][r.mi];
  if(!res.valid)bad.push('서명이 맞지 않습니다. 코드의 일부가 바뀌었거나 직접 만든 가짜 코드입니다.');

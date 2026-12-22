@@ -52,6 +52,7 @@ a{color:#8fd3ff}
   🎮 게임 하러 가기: <a href="https://chillermaster.github.io/flashgame/star-shard-yut.html" target="_blank" rel="noopener">별파편 원정대</a>
  </div>
 </div>
+<script src="rowen-net.js"></script>
 <script>
 (function(){
 'use strict';
@@ -66,6 +67,16 @@ const $=s=>document.querySelector(s);
 function grab(t,re){const m=t.match(re);return m?m[1].trim():null;}
 function verify(){
  const raw=$('#inp').value.replace(/\r/g,'');const out=$('#res');out.style.display='block';
+ const __vs=MP.verifyVs(raw,{codeKey:'VSYUT',salt:'STARSHARD-VS|YUT|LUCA',game:'yut',sides:['선공 원정대','후공 원정대'],
+ setRows:s=>[['땅',['하르딘 들녘','회색이빨 고개','사구와 늪 사이','폭풍과 서리','첨탑의 문턱'][s.st]||'?'],['AI 원정대',s.ai?s.ai+'팀':'없음 (1:1)']],
+ statRows:p=>{const F=['은빛 서약 기사단','잿빛 망토 길드','녹엽 순찰대','별탑 학회','늪뿌리 부족','새벽 성당'],s=p.st;return[['결사',(F[s.mf]||'?')+' vs '+(F[s.of]||'?')],['골인',`나 ${s.gm} : ${s.go} 상대`],['잡은 말',`나 ${s.cm} · 상대 ${s.co}`],['턴',`나 ${s.tm} · 상대 ${s.to}`]]},
+ check:p=>{const r={bad:[],good:[],warn:[]},s=p.st,ok=x=>Number.isInteger(x)&&x>=0&&x<=4;
+  if(!ok(s.gm)||!ok(s.go)||!(s.mf>=0&&s.mf<6)||!(s.of>=0&&s.of<6)||s.mf===s.of){r.bad.push('골인 수나 결사 값이 올바르지 않습니다.');return r}
+  if(p.why==='완주'&&(p.res!=='W'||s.gm!==4||s.go>=4))r.bad.push('완주 승리인데 골인 수가 맞지 않습니다.');
+  if(p.why==='상대 완주'&&(p.res!=='L'||s.go!==4||s.gm>=4))r.bad.push('상대 완주 패배인데 골인 수가 맞지 않습니다.');
+  if(Math.abs((s.tm|0)-(s.to|0))>1)r.bad.push('두 사람의 턴 수 차이가 규칙상 나올 수 없습니다.');
+  if(s.bad)r.warn.push('대전 중 맞지 않는 행동이 '+s.bad+'번 걸러졌습니다.');
+  if(!r.bad.length)r.good.push('골인·턴 수가 결과와 맞습니다.');return r}});if(__vs){out.innerHTML=__vs;return}
  const f={name:grab(raw,/이름:[ \t]*(.+)/),faction:grab(raw,/결사:[ \t]*(.+)/),diff:grab(raw,/난이도:[ \t]*(\S+)/),result:grab(raw,/결과:[ \t]*(.+)/),log:grab(raw,/진행:[ \t]*(.+)/),
   cap:grab(raw,/잡은 말:[ \t]*(\d+)/),goals:grab(raw,/✨ ?골인:[ \t]*(\d+)/)||grab(raw,/\n[^\n]*골인:[ \t]*(\d+)/),turns:grab(raw,/총 턴:[ \t]*(\d+)/),flags:grab(raw,/남은 깃발:[ \t]*(\d+)/),
   score:grab(raw,/점수:[ \t]*([\d,]+)/),date:grab(raw,/일시:[ \t]*(.+)/),code:grab(raw,/검증코드:[ \t]*(YUT-[A-Z0-9]{4}-[A-Z0-9]{4})/)};

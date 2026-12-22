@@ -37,6 +37,7 @@ a{color:#ffd77a}
  <div id="out"></div>
  <div class="small">🎮 게임 하러 가기: <a href="https://chillermaster.github.io/flashgame/rowen-flick-war.html" target="_blank" rel="noopener">맹약의 진격 — 로웬 알까기 전쟁</a></div>
 </div></div>
+<script src="rowen-net.js"></script>
 <script>
 (function(){
 'use strict';
@@ -51,6 +52,15 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 function grab(t,re){const m=t.match(re);return m?normStr(m[1]):null;}
 function check(){
  const t=document.getElementById('inp').value.replace(/\r/g,'');
+ const __vs=MP.verifyVs(t,{codeKey:'VSFLICK',salt:'ROWEN-FLICK-VS|LUCA|2026',game:'flick',sides:['선공 군세','후공 군세'],
+ setRows:s=>[['전장',{harden:'하르딘 평원',greyfang:'회색이빨 산맥',dunes:'붉은 사구',swamp:'검은물 늪',abyss:'검은 첨탑 심연'}[s.map]||'?']],
+ statRows:p=>{const s=p.st,N={rowen:'🏰 로웬하임 왕국',iron:'⚒️ 흑철왕국',majin:'마인족',swamp:'늪뿌리 부족'};return[['나라',(N[s.mn]||s.mn)+' vs '+(N[s.on]||s.on)],['생존',`나 ${s.a0}기 : ${s.a1}기 상대`],['우두머리',`나 ${s.k0?'생존':'추락'} · 상대 ${s.k1?'생존':'추락'}`],['라운드',s.rd+' / 30 · 내 턴 '+s.pt]]},
+ check:p=>{const r={bad:[],good:[]},s=p.st,n=s.n|0,ok=x=>Number.isInteger(x)&&x>=0&&x<=n;
+  if(!n||!ok(s.a0)||!ok(s.a1)||s.rd<1||s.rd>30||s.pt<0||s.pt>30){r.bad.push('병력·라운드 값이 올바르지 않습니다.');return r}
+  if(p.why==='적군 전멸'&&(p.res!=='W'||s.a1!==0))r.bad.push('적군 전멸 승리인데 상대 병력이 남아 있습니다.');
+  if(p.why==='아군 전멸'&&(p.res!=='L'||s.a0!==0))r.bad.push('아군 전멸 패배인데 내 병력이 남아 있습니다.');
+  if(/판정/.test(p.why)&&p.why.indexOf('무승부')<0){if(s.rd!==30)r.bad.push('판정은 30라운드에서만 나옵니다.');else if(s.a0!==s.a1&&((s.a0>s.a1)!==(p.res==='W')))r.bad.push('판정 결과가 남은 병력과 다릅니다.')}
+  if(!r.bad.length)r.good.push('남은 병력·라운드가 결과와 맞습니다.');return r}});if(__vs){document.getElementById('out').innerHTML=__vs;return}
  const f={
   name:grab(t,/이름\s*:\s*([^\n]+)/),nat:grab(t,/국가\s*:\s*([^\n]+)/),diff:grab(t,/난이도\s*:\s*([^\n]+)/),
   wins:grab(t,/원정\s*:\s*(\d+)\s*\/\s*4/),result:grab(t,/원정\s*:\s*\d+\s*\/\s*4\s*승\s*\(([^)\n]*)\)/),

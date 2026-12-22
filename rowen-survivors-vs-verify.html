@@ -42,6 +42,8 @@ a.game{display:block;text-align:center;margin-top:14px;color:#7ff6ff;font-weight
  <div id="out"></div>
  <a class="game" href="https://chillermaster.github.io/flashgame/rowen-survivors-vs.html" target="_blank" rel="noopener">⚔️ 로웬 서바이버즈 VS 하러 가기</a>
 </div>
+<script src="rowen-net.js"></script>
+<script>var CN=['⚔️ 서약 기사', '🏹 녹엽 궁수', '🔥 화염 마법사', '🗡️ 잿빛 단검수', '✨ 새벽 수녀', '🌿 늪뿌리 주술사'];</script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -68,6 +70,15 @@ function fail(msg){$('out').innerHTML=`<div class="verdict bad">❌ 검증 실�
 function line(text,re){const m=text.match(re);return m?m[1].trim():null}
 function verify(){
  const text=$('inp').value.trim();if(!text){fail('기록을 붙여넣어 주세요.');return}
+ const __vs=MP.verifyVs(text,{codeKey:'VSRIFT',salt:'rowensurvivorsvs-pvp/luca/v1#3fa9',game:'survvs',sides:['방장','참가자'],
+ statRows:p=>{const s=p.st,f=n=>Number(n).toLocaleString('ko-KR');return[['결사',(CN[s.mc]||'?')+' vs '+(CN[s.oc]||'?')],['버틴 시간',Math.floor(s.s/60)+'분 '+(s.s%60)+'초'],['처치',`나 ${f(s.k[0])} : ${f(s.k[1])} 상대`],['레벨',`나 ${s.l[0]} : ${s.l[1]} 상대`],['중간보스',`${s.b[0]} : ${s.b[1]}`],['보낸 정예',`${s.e[0]} : ${s.e[1]}`]]},
+ check:p=>{const r={bad:[],good:[]},s=p.st,I=x=>Number.isInteger(x)&&x>=0;if(![s.s,s.k[0],s.k[1],s.l[0],s.l[1],s.b[0],s.b[1],s.e[0],s.wv].every(I)||s.l[0]<1){r.bad.push('통계 값이 올바르지 않습니다.');return r}
+  const mids=[120,240,360,480].filter(t=>s.s>=t).length;if(s.b[0]>mids)r.bad.push('버틴 시간에 비해 쓰러뜨린 중간보스가 많습니다.');
+  if(s.k[0]<s.b[0])r.bad.push('처치 수가 중간보스 수보다 적습니다.');
+  if(s.b[0]===0&&s.wv===0&&s.e[0]>0)r.bad.push('보낸 정예 수가 맞지 않습니다.');
+  if(!/항복/.test(p.why)&&!p.sub){const a=s.me,b=s.oe;if(!a&&!b)r.bad.push('승패가 갈린 순간의 기록이 없습니다.');else{let w;if(a&&b&&a[1]===b[1]&&a[0]===b[0])w='D';else{const mine=!b||!!(a&&a[1]<=b[1]),e=mine?a:b;w=(e[0]==='boss')===mine?'W':'L'}if(w!==p.res)r.bad.push('쓰러진 시각으로 본 승패가 기록과 다릅니다.')}}
+  if((s.me&&s.me[0]==='boss'||s.oe&&s.oe[0]==='boss')&&s.s<600)r.bad.push('말레크는 10분 전에 나오지 않습니다.');
+  if(!r.bad.length)r.good.push('시간·처치·중간보스 수와 승패가 서로 맞습니다.');return r}});if(__vs){$('out').innerHTML=__vs;return}
  const m=text.match(/RV1\.([A-Za-z0-9_-]+)\.([0-9A-Z]{22})/);if(!m){fail('검증코드(RV1.…)를 찾지 못했습니다.');return}
  let payload;try{payload=b64d(m[1])}catch(e){fail('검증코드가 손상되었습니다.');return}
  if(sign(payload)!==m[2]){fail('서명이 맞지 않습니다. 기록이 변조되었을 수 있습니다.');return}

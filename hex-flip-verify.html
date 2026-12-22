@@ -32,6 +32,7 @@ td:first-child{color:#97a3b8;width:38%}
   <div class="acts"><button id="go">검증하기</button><button class="sub" id="clr">지우기</button></div>
   <div id="out"></div>
 </div>
+<script src="rowen-net.js"></script>
 <script>
 /* 게임(hex-flip.html)의 RULES 점수 값과 반드시 같아야 함 */
 const SALT='hexflip|2026|mx-salt';
@@ -63,6 +64,13 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 
 function verify(){
   const txt=document.getElementById('inp').value, out=document.getElementById('out');
+ const __vs=MP.verifyVs(txt,{codeKey:'VSHEX',salt:'hexflip-vs|2026|mx',game:'hexflip',sides:['왼쪽 진영 · 선공','오른쪽 진영 · 후공'],
+ setRows:s=>[['테마','Lv.'+((s.theme|0)+1)],['맵',['평원','세 구멍','고리 호수','쌍둥이 협곡'][s.map|0]||'?']],
+ statRows:p=>[['유닛',`나 ${p.st.my} : ${p.st.en} 상대`],['내 턴 · 스킬',`${p.st.turns}턴 · ${p.st.sk}회`]],
+ check:p=>{const r={bad:[],good:[]},acts=String(p.mv||'').split(',').filter(Boolean);
+  if(p.why===''&&((p.res==='W'&&!(p.st.my>p.st.en))||(p.res==='L'&&!(p.st.my<p.st.en))||(p.res==='D'&&p.st.my!==p.st.en)))r.bad.push('유닛 수와 결과가 맞지 않습니다.');
+  if(p.st.my+p.st.en>61)r.bad.push('판의 칸 수보다 유닛이 많습니다.');
+  if(!r.bad.length)r.good.push('기록된 행동 '+acts.length+'개 · 유닛 수와 결과가 일치합니다.');return r}});if(__vs){out.innerHTML=__vs;return}
   const cm=txt.match(/HX2-([0-9a-z.]+)-([0-9A-Z]+)/i);
   const nm=txt.match(/이름\s*[:：]\s*(.+)/);
   if(!cm){ out.innerHTML='<div class="res bad">❌ 검증코드를 찾을 수 없어요</div>'; return; }

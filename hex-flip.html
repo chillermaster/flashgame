@@ -115,6 +115,7 @@ input[type=text]{width:100%;background:var(--panel);border:1px solid var(--line)
     <div class="lbl">디버프 <span style="color:var(--sub);font-weight:400">(고를수록 점수 배율 ↑)</span></div><div class="row" id="debRow"></div>
     <div id="mult"></div>
     <div class="acts"><button class="btn" id="btnStart">출전!</button><button class="btn sub" id="btnRules">규칙</button></div>
+    <div class="acts" style="margin-top:8px"><button class="btn sub" id="btnNet" style="flex:1">👥 친구와 대전</button></div>
   </div></div>
 
   <!-- 대결 연출 -->
@@ -147,6 +148,7 @@ input[type=text]{width:100%;background:var(--panel);border:1px solid var(--line)
   <div id="toast"></div>
 </div>
 
+<script src="rowen-net.js"></script>
 <script>
 /* =========================================================
    ① SKIN — 공통 UI
@@ -622,7 +624,7 @@ function themeSprites(i){
    ========================================================= */
 const $ = id => document.getElementById(id);
 const SQ = 0.8, R3 = Math.sqrt(3);
-let CELLS=[], IDX={}, N1=[], N2=[], N3=[], NC=0, DRAW_ORDER=[], PAT=[];
+let CELLS=[], IDX={}, N1=[], N2=[], N3=[], NC=0, DRAW_ORDER=[], PAT=[], FLIP=1;
 let THEME=THEMES[0], TI=0, SPR=null;
 
 function cubeDist(a,b){ return Math.max(Math.abs(a.q-b.q), Math.abs(a.r-b.r), Math.abs((a.q+a.r)-(b.q+b.r))); }
@@ -639,7 +641,7 @@ function buildBoard(mapKey){
     N1.push(a);N2.push(b);N3.push(c);
     let sd=(i*9301+49297)%233280; const arr=[]; for(let k=0;k<10;k++){ sd=(sd*9301+49297)%233280; arr.push(sd/233280); } PAT.push(arr);
   }
-  DRAW_ORDER=[...Array(NC).keys()].sort((x,y)=>{ const A=CELLS[x],B=CELLS[y]; return (A.r+A.q/2)-(B.r+B.q/2) || A.q-B.q; });
+  DRAW_ORDER=[...Array(NC).keys()].sort((x,y)=>{ const A=CELLS[x],B=CELLS[y]; return ((A.r+A.q/2)-(B.r+B.q/2) || A.q-B.q)*FLIP; });
 }
 const at=(q,r)=>IDX[q+','+r];
 
@@ -657,14 +659,16 @@ function applyTheme(i){
 const G = { phase:'menu' };
 let deb = {};
 
-function newGame(){
+function newGame(o){
+  o=o||{}; FLIP=(o.vs==='net'&&o.me===2)?-1:1;
   applyTheme(G.diff);
-  const mapKey = RULES.mapOrder[Math.floor(Math.random()*RULES.mapOrder.length)];
+  const mapKey = o.vs==='net'?RULES.mapOrder[o.map|0]:RULES.mapOrder[Math.floor(Math.random()*RULES.mapOrder.length)];
   buildBoard(mapKey);
   Object.assign(G, {
     gid:(G.gid||0)+1, mapKey, cell:new Int8Array(NC), shield:new Int8Array(NC), wallT:new Int8Array(NC), crate:new Uint8Array(NC),
     sel:-1, skill:null, leap:false, skillUsed:false, stuck:false, hover:-1,
-    energy: deb.seal?0:RULES.startEnergy, turns:0, round:0, skillsUsed:0,
+    en:[0, deb.seal?0:RULES.startEnergy, o.vs==='net'?RULES.startEnergy:0], turns:0, round:0, skillsUsed:0,
+    vs:o.vs||'ai', me:o.me||1, opp:o.opp||'', sub:false, subAt:-1, act:0, rq:[], log:[], rng:o.rng||null, rstuck:false,
     t0:performance.now(), timerLeft:0, over:false, side:1, phase:'intro'
   });
   const R=RULES.R;
@@ -674,7 +678,8 @@ function newGame(){
   if(deb.reinforce){ eStarts.forEach(([q,r])=>{ const i=at(q,r); let best=-1,bd=99;
     for(const n of N1[i]) if(G.cell[n]===0){ const d=cubeDist(CELLS[n],{q:0,r:0}); if(d<bd){bd=d;best=n;} }
     if(best>=0) G.cell[best]=2; }); }
-  $('mapInfo').textContent = 'Lv.'+(TI+1)+' · 🗺️ '+SKIN.mapNames[mapKey];
+  $('mapInfo').textContent = (G.vs==='net'?'👥 친구 대전':'Lv.'+(TI+1))+' · 🗺️ '+SKIN.mapNames[mapKey];
+  $('btnMenu').style.display=G.vs==='net'?'none':'';
   hideAllOv(); layout(); updHUD();
   showIntro();
 }
@@ -710,33 +715,38 @@ function sideMoves(side, buf){
   return out;
 }
 
+function seatOf(s){ return s===G.me?'me':(G.vs==='net'&&!G.sub)?'remote':'ai'; }
 function startTurn(side){
   G.side=side; G.sel=-1; G.skill=null; G.leap=false; G.skillUsed=false; G.stuck=false; $('stuck').style.display='none';
-  const [a,b,e]=counts();
+  G.rstuck=false; const [a,b,e]=counts(), mine=side===1?a:b, seat=seatOf(side);
   if(e===0){ finish(); return; }
   if(sideMoves(side).length===0){
-    if(side===1 && a>0 && canUseAnySkill()){ G.stuck=true; G.phase='player'; $('stuckTxt').textContent=SKIN.text.stuck; $('stuck').style.display='block'; updHUD(); return; }
+    if(seat!=='ai' && mine>0 && canUseAnySkill(side)){
+      if(seat==='me'){ G.stuck=true; G.phase='player'; $('stuckTxt').textContent=SKIN.text.stuck; $('stuck').style.display='block'; updHUD(); return; }
+      G.rstuck=true; G.phase='remote'; updHUD(); setTimeout(procRemote,0); return; }
     fillAndEnd(3-side); return;
   }
-  if(side===1){ G.phase='player'; G.timerLeft=RULES.timerSec; showHint(SKIN.text.pickUnit,1200); }
-  else { G.phase='ai'; setTimeout(aiTurn, 380); }
+  if(seat==='me'){ G.phase='player'; G.timerLeft=RULES.timerSec; showHint(SKIN.text.pickUnit,1200); }
+  else if(seat==='ai'){ G.phase='ai'; setTimeout(aiTurn, 380); }
+  else { G.phase='remote'; setTimeout(procRemote,0); }
   updHUD();
 }
 
 async function doMove(side, from, to, kind){
-  const gid=G.gid; G.phase='anim'; G.sel=-1; G.skill=null; hideHint();
+  const gid=G.gid; G.phase='anim'; G.sel=-1; G.skill=null; hideHint(); G.act++; G.log.push('m'+from+'.'+to+'.'+kind[0]);
   const jump = kind!=='clone';
   await tween({type:'move', side, from, to, jump, dur: jump?380:240});
   if(gid!==G.gid) return;
   G.cell[to]=side;
   if(jump){ G.cell[from]=0; G.shield[from]=0; }
-  if(kind==='leap'){ G.energy-=RULES.skillCost.leap; G.skillUsed=true; G.skillsUsed++; G.leap=false; }
+  if(kind==='leap'){ G.en[side]-=RULES.skillCost.leap; G.skillUsed=true; if(side===G.me) G.skillsUsed++; G.leap=false; }
   if(G.crate[to]){ G.crate[to]=0;
-    if(side===1 && !deb.seal){ G.energy=Math.min(RULES.maxEnergy, G.energy+RULES.crateEnergy); floatText(to, SKIN.text.crate+RULES.crateEnergy, SKIN.colors.crate); }
+    if((side===G.me||G.vs==='net') && !deb.seal){ G.en[side]=Math.min(RULES.maxEnergy, G.en[side]+RULES.crateEnergy); floatText(to, SKIN.text.crate+RULES.crateEnergy, SKIN.colors.crate); }
     else floatText(to,'✕','#bbbbbb'); }
   const flips=[];
   for(const n of N1[to]) if(G.cell[n]===3-side && !(G.shield[n]>0)){ G.cell[n]=side; flips.push(n); }
-  if(side===1){ G.turns++; if(!deb.seal) G.energy=Math.min(RULES.maxEnergy, G.energy+flips.length*RULES.energyPerFlip); }
+  if(side===G.me) G.turns++;
+  if((side===G.me||G.vs==='net') && !deb.seal) G.en[side]=Math.min(RULES.maxEnergy, G.en[side]+flips.length*RULES.energyPerFlip);
   updHUD();
   if(flips.length){ flips.forEach(n=>burst(n,SKIN.sides[side].color)); await tween({type:'flip', cells:flips, from:3-side, to:side, dur:340}); }
   if(gid!==G.gid) return;
@@ -759,7 +769,7 @@ function spawnCrate(){
   if(n>=RULES.crateMax) return;
   const empt=[]; for(let i=0;i<NC;i++) if(G.cell[i]===0 && !G.crate[i]) empt.push(i);
   if(!empt.length) return;
-  const i=empt[Math.floor(Math.random()*empt.length)]; G.crate[i]=1; burst(i, SKIN.colors.crate);
+  const i=empt[Math.floor((G.rng?G.rng():Math.random())*empt.length)]; G.crate[i]=1; burst(i, SKIN.colors.crate);
 }
 async function fillAndEnd(winner){
   const gid=G.gid; G.phase='anim'; $('stuck').style.display='none';
@@ -774,24 +784,26 @@ async function fillAndEnd(winner){
 function onTap(i){
   if(G.phase!=='player' || i<0) return;
   const vis=visibility();
-  if(G.skill){ if(skillTargets(G.skill,vis).has(i)) useSkill(G.skill,i); else toast('그 칸에는 쓸 수 없어요'); return; }
+  if(G.skill){ if(skillTargets(G.skill,vis).has(i)){ netAct({ty:'sk',k:G.skill,i}); useSkill(G.skill,i,G.me); } else toast('그 칸에는 쓸 수 없어요'); return; }
   if(G.stuck) return;
-  if(G.cell[i]===1){ G.sel=(G.sel===i?-1:i); hideHint(); return; }
-  if(G.sel>=0){ const k=targetsFrom(G.sel).get(i); if(k){ doMove(1,G.sel,i,k); return; } }
+  if(G.cell[i]===G.me){ G.sel=(G.sel===i?-1:i); hideHint(); return; }
+  if(G.sel>=0){ const k=targetsFrom(G.sel).get(i); if(k){ netAct({ty:'mv',f:G.sel,to:i,k}); doMove(G.me,G.sel,i,k); return; } }
   G.sel=-1;
 }
-function canUseAnySkill(){
+function canUseAnySkill(side){
+  side=side||G.me||1;
   if(deb.seal || G.skillUsed) return false;
   const vis=visibility();
-  return ['convert','bomb'].some(k=>G.energy>=RULES.skillCost[k] && skillTargets(k,vis).size>0);
+  return ['convert','bomb'].some(k=>G.en[side]>=RULES.skillCost[k] && skillTargets(k,vis,side).size>0);
 }
-function skillTargets(k, vis){
+function skillTargets(k, vis, side){
+  side=side||G.me||1; const op=3-side;
   const s=new Set(), c=G.cell;
   for(let i=0;i<NC;i++){
-    if(k==='shield'){ if(c[i]===1 && !(G.shield[i]>0)) s.add(i); }
+    if(k==='shield'){ if(c[i]===side && !(G.shield[i]>0)) s.add(i); }
     else if(k==='wall'){ if(c[i]===0) s.add(i); }
-    else if(k==='convert'){ if(c[i]===2 && vis[i] && N1[i].some(n=>c[n]===1)) s.add(i); }
-    else if(k==='bomb'){ if(c[i]!==3 && vis[i] && (c[i]===2 || N1[i].some(n=>c[n]===2&&vis[n]))) s.add(i); }
+    else if(k==='convert'){ if(c[i]===op && vis[i] && N1[i].some(n=>c[n]===side)) s.add(i); }
+    else if(k==='bomb'){ if(c[i]!==3 && vis[i] && (c[i]===op || N1[i].some(n=>c[n]===op&&vis[n]))) s.add(i); }
   }
   return s;
 }
@@ -800,7 +812,7 @@ function onSkillBtn(k){
   const sk=SKIN.skills[k];
   if(deb.seal){ toast('🔒 봉인 디버프로 스킬을 쓸 수 없어요'); return; }
   if(G.skillUsed){ toast('스킬은 한 턴에 1번만'); return; }
-  if(G.energy<RULES.skillCost[k]){ toast('⚡ 에너지가 부족해요'); return; }
+  if(G.en[G.me]<RULES.skillCost[k]){ toast('⚡ 에너지가 부족해요'); return; }
   if(k==='leap'){
     if(deb.nojump){ toast('⛓️ 발 묶임 디버프로 도약 불가'); return; }
     if(G.stuck){ toast('도약할 수 있는 칸이 없어요'); return; }
@@ -810,17 +822,42 @@ function onSkillBtn(k){
   if(G.skill) showHint(sk.icon+' '+sk.hint); else hideHint();
   updHUD();
 }
-async function useSkill(k,i){
-  const gid=G.gid;
-  G.energy-=RULES.skillCost[k]; G.skillUsed=true; G.skillsUsed++; G.skill=null; hideHint(); G.phase='anim';
+async function useSkill(k,i,side){
+  side=side||G.me||1; const op=3-side;
+  const gid=G.gid; G.act++; G.log.push('s'+k[0]+i);
+  G.en[side]-=RULES.skillCost[k]; G.skillUsed=true; if(side===G.me) G.skillsUsed++; G.skill=null; hideHint(); G.phase='anim';
+  if(side!==G.me) floatText(i,SKIN.skills[k].icon,'#ffffff');
   if(k==='shield'){ G.shield[i]=RULES.shieldTurns; burst(i,SKIN.colors.shield); }
   else if(k==='wall'){ G.crate[i]=0; G.cell[i]=3; G.wallT[i]=RULES.wallRounds; burst(i,SKIN.colors.wall); }
-  else if(k==='convert'){ G.cell[i]=1; burst(i,SKIN.sides[1].color); updHUD(); await tween({type:'flip',cells:[i],from:2,to:1,dur:340}); if(gid!==G.gid) return; }
-  else if(k==='bomb'){ for(const c of [i,...N1[i]]) if(G.cell[c]===2){ G.cell[c]=0; burst(c,'#ffae3b'); } shake=10; }
-  G.phase='player'; updHUD();
-  const [a,b,e]=counts();
-  if(b===0 || e===0){ fillAndEnd(1); return; }
-  if(G.stuck){ if(sideMoves(1).length){ G.stuck=false; $('stuck').style.display='none'; } else fillAndEnd(2); }
+  else if(k==='convert'){ G.cell[i]=side; burst(i,SKIN.sides[side].color); updHUD(); await tween({type:'flip',cells:[i],from:op,to:side,dur:340}); if(gid!==G.gid) return; }
+  else if(k==='bomb'){ for(const c of [i,...N1[i]]) if(G.cell[c]===op){ G.cell[c]=0; burst(c,'#ffae3b'); } shake=10; }
+  const seat=seatOf(side); G.phase=seat==='me'?'player':seat==='remote'?'remote':'ai'; updHUD();
+  const [a,b,e]=counts(), opc=op===1?a:b;
+  if(opc===0 || e===0){ fillAndEnd(side); return; }
+  if(seat==='me'&&G.stuck){ if(sideMoves(side).length){ G.stuck=false; $('stuck').style.display='none'; } else fillAndEnd(op); }
+  else if(seat==='remote'){ if(G.rstuck){ if(sideMoves(side).length) G.rstuck=false; else { fillAndEnd(op); return; } } setTimeout(procRemote,0); }
+}
+/* ---------- friend match ---------- */
+function netAct(a){ if(G.vs==='net'&&!G.sub) MP.send({t:'act',a,n:G.act}); }
+function procRemote(){
+  if(G.over||G.phase!=='remote'||!G.rq.length) return;
+  const d=G.rq.shift(), a=d.a||{}, side=G.side, op=3-side, vis=visibility();
+  const bad=()=>toast('상대 수가 이 판과 맞지 않아요');
+  if(d.n!==G.act) return bad();
+  if(a.ty==='mv'){ const f=a.f|0, to=a.to|0, k=a.k; const near=(k==='clone'?N1:k==='jump'?N2:N3)[f]||[];
+    if(G.cell[f]!==side||G.cell[to]!==0||!near.includes(to)||(k==='leap'&&G.en[side]<RULES.skillCost.leap)||G.rstuck) return bad();
+    doMove(side,f,to,k); return; }
+  if(a.ty==='sk'){ const k=a.k, i=a.i|0; if(G.skillUsed||!RULES.skillCost[k]||G.en[side]<RULES.skillCost[k]||k==='leap'||!skillTargets(k,vis,side).has(i)) return bad(); useSkill(k,i,side); return; }
+  if(a.ty==='end'){ if(!G.rstuck) return bad(); G.phase='anim'; fillAndEnd(op); }
+}
+function finishNet(res,why){
+  if(G.over) return; G.over=true; G.phase='over'; $('stuck').style.display='none'; hideHint(); updHUD();
+  const [a,b]=counts(), my=G.me===1?a:b, en=G.me===1?b:a; if(!res){ res=my>en?'W':my<en?'L':'D'; why=''; }
+  const sec=Math.round((performance.now()-G.t0)/1000), side=G.me===1?THEME.names[0]:THEME.names[1];
+  setTimeout(()=>MP.gameOver({res,why,me:G.me===1?1:-1,opp:G.opp,big:my+' : '+en,
+    rows:[['내 진영',side],['유닛',`나 ${my} : ${en} 상대`],['내 턴 수',G.turns+'턴'],['스킬 사용',G.skillsUsed+'회'],['대전 시간',mmss(sec)]],
+    lines:['🔷 유닛: 나 '+my+' : '+en+' 상대 ('+side+')','🔁 내 턴: '+G.turns+'턴 · ✨ 스킬 '+G.skillsUsed+'회','⏱️ 대전 시간: '+mmss(sec)],
+    stats:{my,en,turns:G.turns,sk:G.skillsUsed,sec},moves:G.log.join(','),sub:G.subAt>=0?(G.subAt+1)+'번째 행동부터':''}),700);
 }
 
 /* ---------- AI ---------- */
@@ -852,13 +889,14 @@ function negamax(side, depth, alpha, beta, ply){
   }
   return best;
 }
-function chooseAI(){
+function chooseAI(side){
+  side=side||2; const op=3-side;
   const cfg=RULES.ai[G.diff];
   SB=Int8Array.from(G.cell); SH=Uint8Array.from(G.shield, x=>x>0?1:0);
-  const root=genS(2,[]);
+  const root=genS(side,[]);
   if(!root.length) return null;
   if(Math.random()<cfg.rand) return root[Math.floor(Math.random()*root.length)];
-  let order=root.map(m=>({m, g:gainOf(m,2)+Math.random()*0.2})).sort((a,b)=>b.g-a.g).map(o=>o.m);
+  let order=root.map(m=>({m, g:gainOf(m,side)+Math.random()*0.2})).sort((a,b)=>b.g-a.g).map(o=>o.m);
   if(cfg.depth===1){
     if(cfg.rand>0 && Math.random()<cfg.rand*2) return order[Math.floor(Math.random()*Math.min(3,order.length))];
     return order[0];
@@ -868,9 +906,9 @@ function chooseAI(){
     let alpha=-1e9, curBest=order[0]; const scores=[];
     try{
       for(const m of order){
-        const t=m>>7, f=m&127; SB[t]=2; if(f!==127) SB[f]=0; const fl=[];
-        for(const n of N1[t]) if(SB[n]===1 && !SH[n]){ SB[n]=2; fl.push(n); }
-        let v; try{ v=-negamax(1, d-1, -1e9, -alpha, 1); } finally { fl.forEach(n=>SB[n]=1); SB[t]=0; if(f!==127) SB[f]=2; }
+        const t=m>>7, f=m&127; SB[t]=side; if(f!==127) SB[f]=0; const fl=[];
+        for(const n of N1[t]) if(SB[n]===op && !SH[n]){ SB[n]=side; fl.push(n); }
+        let v; try{ v=-negamax(op, d-1, -1e9, -alpha, 1); } finally { fl.forEach(n=>SB[n]=op); SB[t]=0; if(f!==127) SB[f]=side; }
         scores.push([m,v]); if(v>alpha){ alpha=v; curBest=m; }
       }
     }catch(e){ if(e===TIMEOUT) break; throw e; }
@@ -885,11 +923,11 @@ async function aiTurn(){
   updHUD(true);
   await new Promise(r=>setTimeout(r,30));
   if(G.phase!=='ai') return;
-  const m=chooseAI();
-  if(m==null){ fillAndEnd(1); return; }
+  const side=G.side, m=chooseAI(side);
+  if(m==null){ fillAndEnd(3-side); return; }
   const t=m>>7, f=m&127;
-  if(f===127){ let src=-1; for(const n of N1[t]) if(G.cell[n]===2){ src=n; break; } doMove(2, src, t, 'clone'); }
-  else doMove(2, f, t, 'jump');
+  if(f===127){ let src=-1; for(const n of N1[t]) if(G.cell[n]===side){ src=n; break; } doMove(side, src, t, 'clone'); }
+  else doMove(side, f, t, 'jump');
 }
 function autoMove(){
   const mv=sideMoves(1); if(!mv.length) return;
@@ -915,6 +953,7 @@ function cyrb53(str, seed=0){ let h1=0xdeadbeef^seed, h2=0x41c6ce57^seed;
 function mmss(s){ return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); }
 function playerName(){ return ($('nm').value||'').replace(/[|\n\r]/g,'').trim().slice(0,16) || '익명'; }
 function finish(){
+  if(G.vs==='net'){ finishNet(); return; }
   if(G.over) return; G.over=true; G.phase='over'; $('stuck').style.display='none'; hideHint();
   const [my,en]=counts(); const res = my>en?2: my<en?0:1;
   const sec=Math.round((performance.now()-G.t0)/1000), mask=debMask(), mapIdx=RULES.mapOrder.indexOf(G.mapKey);
@@ -958,7 +997,7 @@ function layout(){
   S=Math.min(W/((1.5*R+1)*2+0.2), H/(R3*(R+0.5)*2*SQ+1.8));
   TH=S*0.3; OX=W/2; OY=H/2+S*0.5;
 }
-function cxy(i){ const c=CELLS[i]; return [OX+S*1.5*c.q, OY+S*R3*(c.r+c.q/2)*SQ]; }
+function cxy(i){ const c=CELLS[i], q=c.q*FLIP, r=c.r*FLIP; return [OX+S*1.5*q, OY+S*R3*(r+q/2)*SQ]; }
 function hexPath(x,y,s){ ctx.beginPath(); for(let k=0;k<6;k++){ const a=Math.PI/3*k; const px=x+s*Math.cos(a), py=y+s*Math.sin(a)*SQ; k?ctx.lineTo(px,py):ctx.moveTo(px,py);} ctx.closePath(); }
 function pixToCell(px,py){
   const x=px-OX, y=(py-OY)/SQ/S, xs=x/S;
@@ -966,7 +1005,7 @@ function pixToCell(px,py){
   let rq=Math.round(q), rr=Math.round(r), rs=Math.round(s);
   const dq=Math.abs(rq-q), dr=Math.abs(rr-r), ds=Math.abs(rs-s);
   if(dq>dr && dq>ds) rq=-rr-rs; else if(dr>ds) rr=-rq-rs;
-  const i=IDX[rq+','+rr]; return i===undefined?-1:i;
+  const i=IDX[(rq*FLIP||0)+','+(rr*FLIP||0)]; return i===undefined?-1:i;
 }
 function drawPattern(x,y,s,kind,i){
   const r=PAT[i]; ctx.lineWidth=1.4;
@@ -1054,8 +1093,8 @@ function render(now){
     else if(G.sel>=0) targetsFrom(G.sel).forEach((k,i)=>hl.set(i, k==='clone'?SKIN.colors.clone:k==='jump'?SKIN.colors.jump:SKIN.colors.leap));
   }
   const prev=new Set();
-  if(G.phase==='player' && G.sel>=0 && hl.has(G.hover) && !G.skill){ for(const n of N1[G.hover]) if(G.cell[n]===2 && vis[n] && !(G.shield[n]>0)) prev.add(n); }
-  if(G.phase==='player' && G.skill==='bomb' && hl.has(G.hover)){ for(const c of [G.hover,...N1[G.hover]]) if(G.cell[c]===2 && vis[c]) prev.add(c); }
+  if(G.phase==='player' && G.sel>=0 && hl.has(G.hover) && !G.skill){ for(const n of N1[G.hover]) if(G.cell[n]===3-G.me && vis[n] && !(G.shield[n]>0)) prev.add(n); }
+  if(G.phase==='player' && G.skill==='bomb' && hl.has(G.hover)){ for(const c of [G.hover,...N1[G.hover]]) if(G.cell[c]===3-G.me && vis[c]) prev.add(c); }
   const s=S*0.95, bobT=now/450;
   for(const i of DRAW_ORDER){
     const [x,y]=cxy(i); const c=G.cell[i], fog=!vis[i];
@@ -1074,7 +1113,7 @@ function render(now){
       if(pp!==undefined) o.alpha=Math.max(0,(pp-0.5)*2);
       if(i===G.sel){ hexPath(x,y,s*0.92); ctx.strokeStyle=SKIN.colors.select; ctx.lineWidth=3+Math.sin(now/150)*1.2; ctx.stroke(); }
       D_unit(x,y,s,owner,o);
-      if(G.shield[i]>0 && owner===1){ ctx.save(); ctx.globalAlpha=0.55+Math.sin(now/220)*0.15; ctx.strokeStyle=SKIN.colors.shield; ctx.lineWidth=3; ctx.beginPath(); ctx.ellipse(x,y-S*0.35,S*0.58,S*0.72,0,0,Math.PI*2); ctx.stroke(); ctx.globalAlpha=1; ctx.fillStyle=SKIN.colors.shield; ctx.font='bold '+Math.round(S*0.3)+'px sans-serif'; ctx.textAlign='center'; ctx.fillText('🛡'+G.shield[i], x+S*0.5, y-S*0.95); ctx.restore(); }
+      if(G.shield[i]>0 && owner>0){ ctx.save(); ctx.globalAlpha=0.55+Math.sin(now/220)*0.15; ctx.strokeStyle=SKIN.colors.shield; ctx.lineWidth=3; ctx.beginPath(); ctx.ellipse(x,y-S*0.35,S*0.58,S*0.72,0,0,Math.PI*2); ctx.stroke(); ctx.globalAlpha=1; ctx.fillStyle=SKIN.colors.shield; ctx.font='bold '+Math.round(S*0.3)+'px sans-serif'; ctx.textAlign='center'; ctx.fillText('🛡'+G.shield[i], x+S*0.5, y-S*0.95); ctx.restore(); }
       if(prev.has(i)){ ctx.save(); ctx.strokeStyle=SKIN.colors.preview; ctx.lineWidth=4; const yy=y-S*0.5, d=S*0.24; ctx.beginPath(); ctx.moveTo(x-d,yy-d); ctx.lineTo(x+d,yy+d); ctx.moveTo(x+d,yy-d); ctx.lineTo(x-d,yy+d); ctx.stroke(); ctx.restore(); }
     }
     if(fog){ ctx.fillStyle='rgba(255,255,255,.18)'; ctx.font=Math.round(S*0.4)+'px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('?',x,y); }
@@ -1094,8 +1133,9 @@ function render(now){
 function updTurnLabel(thinking){
   const t=SKIN.text; let main='-', sub='';
   if(G.phase==='player'){ main=t.yourTurn; sub=deb.timer&&!G.stuck?('⏱️ '+Math.ceil(G.timerLeft)+'초'):('턴 '+(G.turns+1)); }
-  else if(G.phase==='ai'){ main=t.enemyTurn; sub=thinking?t.thinking:''; }
-  else if(G.phase==='anim'){ main=G.side===1?t.yourTurn:t.enemyTurn; sub='…'; }
+  else if(G.phase==='ai'){ main=G.vs==='net'?'로웬 AI 대리':t.enemyTurn; sub=thinking?t.thinking:''; }
+  else if(G.phase==='remote'){ main=G.opp+' 님 차례'; sub='수를 고르는 중…'; }
+  else if(G.phase==='anim'){ main=G.side===G.me?t.yourTurn:(G.vs==='net'?G.opp+' 님 차례':t.enemyTurn); sub='…'; }
   else if(G.phase==='over'){ main='게임 종료'; }
   else if(G.phase==='intro'){ main='출전!'; }
   $('turn').firstChild.nodeValue=main; $('sub').textContent=sub||'\u00a0';
@@ -1107,11 +1147,11 @@ function updHUD(thinking){
   $('cntP').textContent=a; $('cntE').textContent=(deb.fog && !G.over)?'??':b;
   updTurnLabel(thinking);
   const pips=$('pips'); pips.innerHTML='';
-  for(let k=0;k<RULES.maxEnergy;k++){ const d=document.createElement('div'); d.className='pip'+(k<G.energy?' on':''); pips.appendChild(d); }
-  pips.insertAdjacentHTML('beforeend','<span style="margin-left:4px">⚡'+G.energy+'</span>');
+  for(let k=0;k<RULES.maxEnergy;k++){ const d=document.createElement('div'); d.className='pip'+(k<G.en[G.me]?' on':''); pips.appendChild(d); }
+  pips.insertAdjacentHTML('beforeend','<span style="margin-left:4px">⚡'+G.en[G.me]+'</span>');
   RULES.skillOrder.forEach(k=>{
     const b=$('sk_'+k); if(!b) return;
-    const ok = G.phase==='player' && !deb.seal && !G.skillUsed && G.energy>=RULES.skillCost[k] && !(k==='leap'&&(deb.nojump||G.stuck));
+    const ok = G.phase==='player' && !deb.seal && !G.skillUsed && G.en[G.me]>=RULES.skillCost[k] && !(k==='leap'&&(deb.nojump||G.stuck));
     b.disabled=!ok; b.classList.toggle('on', G.skill===k || (k==='leap'&&G.leap));
   });
 }
@@ -1158,8 +1198,8 @@ $('btnStart').onclick=()=>{ try{ localStorage.setItem('hexflip_name',$('nm').val
 $('btnRules').onclick=()=>showOv('ovRules');
 $('btnRulesClose').onclick=()=>$('ovRules').classList.remove('show');
 $('btnResume').onclick=()=>$('ovPause').classList.remove('show');
-$('btnGiveup').onclick=()=>{ $('ovPause').classList.remove('show'); if(G.phase==='player'||G.phase==='ai'){ G.phase='anim'; fillAndEnd(2); } };
-$('btnGiveup2').onclick=()=>{ if(G.stuck) fillAndEnd(2); };
+$('btnGiveup').onclick=()=>{ $('ovPause').classList.remove('show'); if(G.vs==='net'){ if(!G.over){ if(!G.sub) MP.send({t:'resign'}); finishNet('L','항복'); } return; } if(G.phase==='player'||G.phase==='ai'){ G.phase='anim'; fillAndEnd(2); } };
+$('btnGiveup2').onclick=()=>{ if(G.stuck){ netAct({ty:'end'}); G.act++; fillAndEnd(3-G.me); } };
 $('btnMenu').onclick=()=>{ G.over=true; G.phase='menu'; hideAllOv(); buildMenu(); showOv('ovStart'); };
 $('btnAgain').onclick=()=>{ newGame(); };
 $('btnHome').onclick=()=>{ G.phase='menu'; hideAllOv(); buildMenu(); showOv('ovStart'); };
@@ -1177,6 +1217,18 @@ document.addEventListener('dblclick',e=>e.preventDefault());
 /* ---------- 시작 ---------- */
 try{ $('nm').value=localStorage.getItem('hexflip_name')||''; const lv=parseInt(localStorage.getItem('hexflip_lv'),10); if(lv>=0&&lv<THEMES.length) MENU.diff=lv; }catch(e){}
 buildThemeList(); buildMenu(); buildBoard('plain'); layout(); requestAnimationFrame(render);
+MP.init({game:'hexflip',title:'헥스 점령전',emoji:'⬡',url:'https://chillermaster.github.io/flashgame/hex-flip.html',verify:VERIFY_URL,salt:'hexflip-vs|2026|mx',codeKey:'VSHEX',
+  name:()=>($('nm').value||'').trim(),setName:v=>{$('nm').value=v;try{localStorage.setItem('hexflip_name',v)}catch(e){}},
+  sides:['왼쪽 진영 · 선공','오른쪽 진영 · 후공'],
+  options:[{key:'theme',label:'테마',items:THEMES.map((T,i)=>({v:i,t:T.names[0]+' vs '+T.names[1]})),def:0},
+           {key:'map',label:'맵',items:RULES.mapOrder.map((k,i)=>({v:i,t:SKIN.mapNames[k]})),def:0}],
+  notes:['두 사람 모두 같은 규칙으로 ⚡에너지를 모으고 스킬을 씁니다. 디버프는 없습니다.','보급 상자는 두 기기에서 같은 자리에 나타납니다.'],
+  onStart:o=>{G.diff=o.settings.theme|0;deb={};newGame({vs:'net',me:o.me>0?1:2,opp:o.oppName,map:o.settings.map|0,rng:o.rng})},
+  onMsg:d=>{ if(G.vs!=='net'||G.over||G.sub) return; if(d.t==='act'){ G.rq.push(d); procRemote(); } else if(d.t==='resign') finishNet('W','상대 항복'); },
+  onLost:()=>{ if(G.vs!=='net'||G.over) return; G.sub=true; G.subAt=G.act; G.rq.length=0; MP.toast('상대와 연결이 끊겼어요 — AI가 이어서 둡니다'); if(G.phase==='remote'){ if(G.rstuck){ G.phase='anim'; fillAndEnd(G.me); } else { G.phase='ai'; setTimeout(aiTurn,300); } } },
+  onExit:()=>{ G.over=true; G.phase='menu'; FLIP=1; hideAllOv(); buildMenu(); buildBoard('plain'); layout(); showOv('ovStart'); }});
+$('btnNet').onclick=()=>{ try{ localStorage.setItem('hexflip_name',$('nm').value); }catch(e){} MP.open(); };
+window.__HX={G,onTap,sideMoves,targetsFrom,onSkillBtn,skillTargets,visibility};
 </script>
 </body>
 </html>

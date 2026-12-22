@@ -42,6 +42,7 @@ a.game{display:block;text-align:center;margin-top:14px;color:#7ff6ff;font-weight
  <div id="out"></div>
  <a class="game" href="https://chillermaster.github.io/flashgame/rune-cipher-duel.html" target="_blank" rel="noopener">🔐 룬 봉인 해독전 하러 가기</a>
 </div>
+<script src="rowen-net.js"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -69,6 +70,19 @@ function fail(msg){$('out').innerHTML=`<div class="verdict bad">❌ 검증 실�
 function line(text,re){const m=text.match(re);return m?m[1].trim():null}
 function verify(){
  const text=$('inp').value.trim();if(!text){fail('기록을 붙여넣어 주세요.');return}
+ const __vs=MP.verifyVs(text,{codeKey:'VSRUNE',salt:'runecipher-vs/luca/v1#91c2',game:'runecipher',sides:['먼저 추측','나중에 추측'],
+ statRows:p=>[['라운드',p.st.round+' / 12'],['내 봉인 · 상대 봉인',p.st.mine+' · '+p.st.foe]],
+ check:p=>{const r={bad:[],good:[]},fb=(g,s)=>{let a=0,b=0;for(let i=0;i<4;i++){if(g[i]===s[i])a++;else if(s.includes(g[i]))b++}return[a,b]};
+  const dec=t=>String(t||'').split('.').filter(Boolean).map(x=>({g:x.slice(0,4),s:+x[4],b:+x[5]}));
+  const my=dec(p.st.my),op=dec(p.st.op),ok4=s=>/^\d{4}$/.test(s)&&new Set(s).size===4;
+  if(!ok4(p.st.mine))r.bad.push('내 봉인 형식이 맞지 않습니다.');
+  if(ok4(p.st.foe)&&p.st.foe!=='0000'){if(my.every(x=>{const[a,b]=fb(x.g,p.st.foe);return a===x.s&&b===x.b}))r.good.push('내 추측 '+my.length+'번의 판정이 공개된 상대 봉인과 모두 맞습니다.');else r.bad.push('내 추측의 판정이 상대 봉인과 맞지 않습니다.')}
+  else r.good.push('상대 봉인이 공개되지 않은 판입니다(연결 끊김·기권).');
+  if(ok4(p.st.mine)&&!op.every(x=>{const[a,b]=fb(x.g,p.st.mine);return a===x.s&&b===x.b}))r.bad.push('상대 추측의 판정이 내 봉인과 맞지 않습니다.');
+  const solvedMe=my.some(x=>x.s===4),solvedOp=op.some(x=>x.s===4);
+  if(p.res==='W'&&p.why.indexOf('해독')>=0&&!(solvedMe&&!solvedOp))r.bad.push('승리 기록인데 해독 기록이 맞지 않습니다.');
+  if(p.res==='L'&&p.why.indexOf('해독')>=0&&!(solvedOp&&!solvedMe))r.bad.push('패배 기록인데 해독 기록이 맞지 않습니다.');
+  return r}});if(__vs){$('out').innerHTML=__vs;return}
  const m=text.match(/RD1\.([A-Za-z0-9_-]+)\.([0-9A-Z]{22})/);if(!m){fail('검증코드(RD1.…)를 찾지 못했습니다.');return}
  let payload;try{payload=b64d(m[1])}catch(e){fail('검증코드가 손상되었습니다.');return}
  if(sign(payload)!==m[2]){fail('서명이 맞지 않습니다. 기록이 변조되었을 수 있습니다.');return}

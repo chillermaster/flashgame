@@ -108,7 +108,7 @@ pre#rec{white-space:pre-wrap;word-break:break-all;font-family:inherit;font-size:
   <div class="lore">1419년(세종 1), 조정은 봉수 신호를 다섯 단계로 정했습니다.<br>평상시엔 횃불 <b>하나</b>, 적과 맞붙으면 <b>다섯</b>.<br>낮엔 연기로, 밤엔 불빛으로 알렸고 다섯 봉수로는 모두 <b>목멱산(남산)</b>으로 모였습니다.<br><b>오장(伍長)</b>이여, 봉수대 다섯을 한 줄로 세워 접전을 알리십시오.</div>
   <div class="nameRow"><label for="nm">👤 이름</label><input id="nm" maxlength="12" placeholder="기록에 남길 이름" autocomplete="off"></div>
   <div class="lvGrid" id="lvGrid"></div>
-  <div class="row2"><button class="btn alt" id="btnHelp">📜 규칙 · 봉수 이야기</button></div>
+  <div class="row2"><button class="btn alt" id="btnHelp">📜 규칙 · 봉수 이야기</button><button class="btn alt" id="btnNet">👥 친구와 대전</button></div>
  </div>
 </div>
 
@@ -446,6 +446,7 @@ return {N,choose,forbidden,makesFive,fiveLine,threatCells,openThreeCount,cellSco
 }
 
 </script>
+<script src="rowen-net.js"></script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const A=AICore();const N=15;
@@ -700,8 +701,8 @@ function fitCamera(){
   const halfW=8.6;const halfH=8.6*Math.sin(th)+1.4;
   const uiPad=asp<.8?1.32:1.18;
   const d=Math.max(halfW/Math.tan(hf),halfH*uiPad/Math.tan(vf))*1.04;
-  S.camTarget.set(0,0,asp<.8?.35:.55);
-  S.camPos.set(0,Math.sin(th)*d,Math.cos(th)*d+S.camTarget.z);
+  const fz=S.me===2?-1:1;S.camTarget.set(0,0,(asp<.8?.35:.55)*fz);
+  S.camPos.set(0,Math.sin(th)*d,Math.cos(th)*d*fz+S.camTarget.z);
   S.camHome={p:S.camPos.clone(),t:S.camTarget.clone()};
 }
 function resize(){renderer.setSize(window.innerWidth,window.innerHeight,false);if(S.mode==='game'&&!S.over)fitCamera();else{const p=S.camPos.clone(),t=S.camTarget.clone();fitCamera();if(S.over){S.camPos.copy(p);S.camTarget.copy(t);}}}
@@ -713,12 +714,13 @@ function banner(big,small,lose){const b=$('banner');b.querySelector('b').textCon
 function setTurnUI(){
   const t=$('turn');
   if(S.over){t.textContent='🏁 대국 종료';t.className='';return;}
+  if(S.vs==='net'){if(S.turn===S.me&&!S.busy){t.textContent=S.me===1?'🔥 내 차례 — 봉수대를 세우세요':'🚩 내 차례 — 깃발을 꽂으세요';t.className='';}else{t.textContent=S.sub?'🤖 로웬 AI가 대신 두는 중…':'⏳ '+S.opp+' 님의 차례';t.className='ai';}return;}
   if(S.turn===1&&!S.busy){t.textContent='🔥 오장의 차례 — 봉수대를 세우세요';t.className='';}
   else{t.textContent='🚩 적이 깃발을 꽂는 중…';t.className='ai';}
 }
 function fmtT(ms){const s=Math.floor(ms/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
 function updHud(){$('stPill').textContent='♟️ '+S.myMoves+'수 · ⏱️ '+fmtT(S.thinkMs);$('dnPill').innerHTML=S.dnT>.5?'🌙<span class="wide"> 야화(夜火)</span>':'☀️<span class="wide"> 주연(晝烟)</span>';}
-function updChigo(){const b=$('btnChigo');const L=LV[S.level];b.classList.toggle('hide',!L.fog);b.disabled=!(S.fog&&!S.chigoUsed&&!S.over);b.textContent=S.chigoUsed?'🏃 치고 사용함':'🏃 치고(馳告) ×1';b.classList.toggle('pulse',!b.disabled);}
+function updChigo(){const b=$('btnChigo');const L=LV[S.level];b.classList.toggle('hide',!L.fog||S.vs==='net');b.disabled=!(S.fog&&!S.chigoUsed&&!S.over);b.textContent=S.chigoUsed?'🏃 치고 사용함':'🏃 치고(馳告) ×1';b.classList.toggle('pulse',!b.disabled);}
 // ---------- 게임 시작 ----------
 function buildTitle(){
   const g=$('lvGrid');g.innerHTML='';const best=store.get('ogeo_best',{});
@@ -728,8 +730,9 @@ function buildTitle(){
 }
 function clearPieces(){pieces.forEach(p=>{if(p){boardGroup&&boardGroup.remove(p.g);if(p.cloth)p.cloth.geometry.dispose();}});pieces=new Array(225).fill(null);while(hintGroup.children.length)hintGroup.remove(hintGroup.children[0]);}
 let fogGroup=null;
-function startGame(L){
-  const nm=$('nm').value.trim();S.name=nm||'익명 오장';store.set('ogeo_name',nm);
+function startGame(L,o){
+  o=o||{};const nm=$('nm').value.trim();S.name=nm||'익명 오장';store.set('ogeo_name',nm);
+  S.vs=o.vs||'ai';S.me=o.me||1;S.opp=o.oppName||'';S.sub=false;S.subAt=-1;S.rq=[];
   S.token++;clearTweens();
   clearPieces();if(fogGroup){boardGroup&&boardGroup.remove(fogGroup);fogGroup=null;}
   S.level=L;const d=LV[L];
@@ -742,7 +745,8 @@ function startGame(L){
   ['hud','turn','bar'].forEach(id=>$(id).classList.remove('hide'));$('skip').classList.add('hide');$('btnPlace').classList.add('hide');
   $('lvPill').innerHTML=d.geo+'<span class="wide"> · '+d.route.replace(/^제\d로 · /,'')+'</span>';
   setTurnUI();updHud();updChigo();
-  toast(`${d.geo} · ${d.name}<br>${d.route} (${d.place})${d.renju?'<br>⛔ 렌주룰: 3-3 · 4-4 · 장목 금지':''}`,3000);
+  if(S.vs==='net'){$('lvPill').innerHTML='👥 친구 대전<span class="wide"> · '+d.route.replace(/^제\d로 · /,'')+'</span>';toast(`👥 친구 대전 · ${S.me===1?'🔥 봉수대(선공)':'🚩 깃발(후공)'}${d.renju?'<br>⛔ 렌주룰: 선공 3-3 · 4-4 · 장목 금지':''}`,3000);if(S.turn!==S.me){S.busy=true;setTurnUI();}}
+  else toast(`${d.geo} · ${d.name}<br>${d.route} (${d.place})${d.renju?'<br>⛔ 렌주룰: 3-3 · 4-4 · 장목 금지':''}`,3000);
   sfx.wind();
 }
 function goTitle(){S.token++;clearTweens();S.mode='title';S.over=true;clearPieces();if(fogGroup){boardGroup.remove(fogGroup);fogGroup=null;}
@@ -752,8 +756,8 @@ const ray=new THREE.Raycaster(),mouse=new THREE.Vector2(),plane=new THREE.Plane(
 function pick(ev){const r=canvas.getBoundingClientRect();mouse.x=((ev.clientX-r.left)/r.width)*2-1;mouse.y=-((ev.clientY-r.top)/r.height)*2+1;ray.setFromCamera(mouse,camera);
   // 말 높이를 고려해 y=.25 평면도 시도
   if(!ray.ray.intersectPlane(plane,hit))return -1;const c=Math.round(hit.x+7),r2=Math.round(hit.z+7);if(c<0||c>=N||r2<0||r2>=N)return -1;if(Math.abs(hit.x-(c-7))>.62||Math.abs(hit.z-(r2-7))>.62)return -1;return r2*N+c;}
-function canAct(){return S.mode==='game'&&!S.over&&!S.busy&&S.turn===1;}
-function forbidReason(i){if(!LV[S.level].renju)return '';const f=A.forbidden(S.board,i);return f;}
+function canAct(){return S.mode==='game'&&!S.over&&!S.busy&&S.turn===(S.me||1);}
+function forbidReason(i){if(!LV[S.level].renju||(S.me||1)!==1)return '';const f=A.forbidden(S.board,i);return f;}
 const FB={'33':'3-3','44':'4-4','6':'장목(6목 이상)'};
 function showGhost(i){
   if(i<0||!canAct()){ghost.visible=false;S.preview=-1;$('btnPlace').classList.add('hide');return;}
@@ -797,15 +801,17 @@ function tryPlace(i){
   }
   const bad=forbidReason(i);
   if(bad){sfx.err();toast('⛔ 금수 · '+FB[bad]+' — 렌주룰로 세울 수 없는 자리예요');return;}
-  S.preview=-1;ghost.visible=false;$('btnPlace').classList.add('hide');
-  place(i,1);
+  S.preview=-1;ghost.visible=false;$('btnPlace').classList.add('hide');S.busy=true;
+  if(S.vs==='net'&&!S.sub)MP.send({t:'mv',i,n:S.moves.length});
+  place(i,S.me||1);
 }
 async function place(i,side){
   const tok=S.token;
-  S.board[i]=side;S.moves.push(i);
+  S.board[i]=side;S.moves.push(i);S.placing=true;
   const p=side===1?makeTower(i):makeFlag(i);pieces[i]=p;boardGroup.add(p.g);
+  if(side===S.me)S.myMoves++;
   if(side===1){
-    S.myMoves++;p.g.scale.set(1,.01,1);sfx.tower();dust(i);S.shake=Math.max(S.shake,.09);
+    p.g.scale.set(1,.01,1);sfx.tower();dust(i);S.shake=Math.max(S.shake,.09);
     tween(380,k=>p.g.scale.set(1,Math.max(.01,k),1),ease.back);
   }else{
     if(S.fog&&inFog(i)){p.hidden=true;p.g.visible=false;}
@@ -819,21 +825,23 @@ async function place(i,side){
   const exact=side===1&&LV[S.level].renju;
   if(A.makesFive(S.board,i,side,exact)){
     const line=A.fiveLine(S.board,i,side);
-    if(side===1)playerWins(line);else aiWins(line);return;
+    if(side===(S.me||1))playerWins(line);else aiWins(line,side);return;
   }
   if(S.moves.length>=225){draw();return;}
   // 낮밤
   S.dnT=Math.floor(S.moves.length/6)%2;
-  if(side===1){
-    if(S.fog){S.fog.left--;if(S.fog.left<=0)clearFog(false);}
-    S.turn=2;setTurnUI();aiTurn();
-  }else{
-    S.turn=1;S.busy=false;setTurnUI();
+  const nx=3-side;S.placing=false;
+  if(side===1&&S.fog){S.fog.left--;if(S.fog.left<=0)clearFog(false);}
+  S.turn=nx;
+  if(nx===(S.me||1)){
+    S.busy=false;setTurnUI();
     ringAI.visible=!pieces[i].hidden;ringAI.position.copy(cellPos(i,.03));
     afterAIMove();
-  }
+  }else if(S.vs!=='net'||S.sub){setTurnUI();aiTurn();}
+  else{S.busy=true;setTurnUI();procRemote();}
 }
 function afterAIMove(){
+  if(S.vs==='net')return;
   while(hintGroup.children.length)hintGroup.remove(hintGroup.children[0]);
   const L=LV[S.level];const th=A.threatCells(S.board,2,false);
   const hiddenAny=pieces.some(p=>p&&p.hidden);
@@ -853,7 +861,7 @@ try{
   worker.onerror=()=>{worker=null;};
 }catch(e){worker=null;}
 function aiChoose(){
-  const board=Array.from(S.board),level=S.level,renju=LV[level].renju;
+  const sw=S.turn===1,board=Array.from(S.board,v=>sw&&v?3-v:v),level=S.level,renju=sw?false:LV[level].renju;
   return new Promise(res=>{
     const local=()=>res(A.choose(Int8Array.from(board),level,renju));
     if(!worker){setTimeout(local,40);return;}
@@ -868,11 +876,12 @@ async function aiTurn(){
   if(m<0||S.board[m]){const cs=A.candidates(S.board).filter(i=>!S.board[i]);m=cs[0];}
   const wait=Math.max(0,520-(performance.now()-t0));await sleep(wait);if(tok!==S.token)return;
   if(maybeFog(m)){await sleep(900);if(tok!==S.token)return;}
-  await place(m,2);
+  await place(m,S.turn);
 }
 // ---------- 안개 ----------
 function inFog(i){const f=S.fog;if(!f)return false;const r=(i/N)|0,c=i%N;return r>=f.r0&&r<f.r0+f.sz&&c>=f.c0&&c<f.c0+f.sz;}
 function maybeFog(m){
+  if(S.vs==='net')return false;
   const f=LV[S.level].fog;if(!f||S.fog||S.myMoves<4)return false;if(Math.random()>f.p)return false;
   const sz=f.size;const mr=(m/N)|0,mc=m%N;let r0,c0;
   if(Math.random()<.75){r0=mr-((Math.random()*sz)|0);c0=mc-((Math.random()*sz)|0);}
@@ -921,7 +930,7 @@ async function playerWins(line){
   showResult('승리');
 }
 async function arrowRain(tok){
-  const flags=[];pieces.forEach((p,i)=>{if(p&&p.side===2)flags.push(i);});
+  const flags=[];pieces.forEach((p,i)=>{if(p&&p.side===3-(S.me||1))flags.push(i);});
   const targets=flags.concat(Array.from({length:10},()=>(Math.random()*225)|0));
   const up=new THREE.Vector3(0,1,0);
   targets.forEach((ti,k)=>{
@@ -942,18 +951,30 @@ async function arrowRain(tok){
   });
   await sleep(targets.length*70+900);
 }
-async function aiWins(line){
+async function aiWins(line,ws){ws=ws||2;
   const tok=S.token;S.lastResKind='패배';stopPlay();$('skip').classList.remove('hide');
   sfx.drum();sfx.drum(.2);sfx.drum(.4);
-  for(const i of line){const p=pieces[i];p.hidden=false;p.g.visible=true;p.cloth.material=MAT.flagHot;const gl=new THREE.Sprite(MAT.glowRed);gl.position.y=.9;gl.scale.setScalar(1.6);p.g.add(gl);tween(300,k=>p.g.scale.setScalar(1+.45*k),ease.back);S.shake=.1;await sleep(200);if(tok!==S.token)return;}
+  for(const i of line){const p=pieces[i];p.hidden=false;p.g.visible=true;if(!p.cloth){p.flare=1;S.shake=.1;await sleep(200);if(tok!==S.token)return;continue;}p.cloth.material=MAT.flagHot;const gl=new THREE.Sprite(MAT.glowRed);gl.position.y=.9;gl.scale.setScalar(1.6);p.g.add(gl);tween(300,k=>p.g.scale.setScalar(1+.45*k),ease.back);S.shake=.1;await sleep(200);if(tok!==S.token)return;}
   banner('봉수대 함락','적 깃발 다섯이 이어졌다',true);sfx.lose();S.gloom=1;
-  const towers=[];pieces.forEach(p=>{if(p&&p.side===1)towers.push(p);});towers.sort(()=>Math.random()-.5);
+  const towers=[];pieces.forEach(p=>{if(p&&p.side===1&&ws===2)towers.push(p);});towers.sort(()=>Math.random()-.5);
   for(const p of towers){p.dead=true;p.g.children[0].material=MAT.burnt;p.g.children[1].material=MAT.chimBurnt;p.puffs.forEach(q=>q.material=MAT.blackSmoke);await sleep(Math.max(40,500/towers.length));if(tok!==S.token)return;}
   await sleep(1500);if(tok!==S.token)return;
   showResult('패배');
 }
 async function draw(){const tok=S.token;S.lastResKind='무승부';stopPlay();banner('봉수 무사','판이 가득 찼다 — 무승부');await sleep(2200);if(tok!==S.token)return;showResult('무승부');}
 $('skip').onclick=()=>showResult(S.lastResKind);
+function netResult(kind,why){
+  const res=kind==='승리'?'W':kind==='패배'?'L':'D',time=Math.round(S.thinkMs/1000),side=S.me===1?'🔥 봉수대 · 선공':'🚩 깃발 · 후공',d=LV[S.level];
+  why=why||(res==='D'?'판이 가득 참':'다섯 줄');
+  MP.gameOver({res,why,me:S.me===1?1:-1,opp:S.opp,big:res==='D'?'무승부':((res==='W')===(S.me===1)?'五炬 접전':'봉수대 함락'),
+   rows:[['전장',d.route],['내 쪽',side],['내 수',S.myMoves+'수 / 총 '+S.moves.length+'수'],['생각 시간',time+'초']],
+   lines:['♟️ 수: 내 '+S.myMoves+'수 / 총 '+S.moves.length+'수','⏱️ 생각 시간: '+time+'초','📜 기보: '+kifu()],
+   stats:{my:S.myMoves,total:S.moves.length,time},moves:kifu(),sub:S.subAt>=0?(S.subAt+1)+'수째부터':''})}
+function procRemote(){if(S.over||S.turn===(S.me||1)||!S.rq.length)return;const d=S.rq.shift(),i=d.i|0;
+  if(d.n!==S.moves.length||!(i>=0&&i<225)||S.board[i]){toast('상대 수가 이 판과 맞지 않아요');return;}
+  place(i,S.turn);}
+function netResign(mine){if(S.over)return;const tok=S.token;S.lastResKind=mine?'패배':'승리';stopPlay();banner(mine?'항복':'상대 항복',mine?'봉수대를 내려놓았다':'적이 깃발을 거두었다',mine);
+  setTimeout(()=>{if(tok!==S.token||S.resultShown)return;S.resultShown=true;netResult(mine?'패배':'승리',mine?'항복':'상대 항복')},1600);}
 function kifu(){return S.moves.map(i=>String.fromCharCode(97+i%N)+String.fromCharCode(97+((i/N)|0))).join('');}
 function nowStr(){const d=new Date();const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());}
 function finalize(kind){
@@ -969,6 +990,7 @@ function finalize(kind){
 }
 function showResult(kind){
   kind=kind||S.lastResKind;if(!kind||S.resultShown)return;
+  if(S.vs==='net'){S.resultShown=true;$('skip').classList.add('hide');netResult(kind);return;}
   S.resultShown=true;$('skip').classList.add('hide');
   const f=finalize(kind);const L=f.L;
   const h=$('resT');h.textContent=kind==='승리'?'🔥 승리 · 5거 접전':kind==='패배'?'🚩 패배 · 봉수대 함락':'🤝 무승부';h.className=kind==='승리'?'w':'l';
@@ -986,15 +1008,27 @@ async function copyText(t){try{if(navigator.clipboard&&window.isSecureContext){a
 $('btnCopy').onclick=async()=>{const ok=await copyText($('rec').textContent);toast(ok?'📋 기록을 복사했습니다 — 댓글에 붙여넣으세요':'복사가 막혔어요. 기록을 길게 눌러 직접 복사해 주세요');};
 $('btnAgain').onclick=()=>{sfx.ui();S.final=null;startGame(S.level);};
 $('btnHome').onclick=()=>{sfx.ui();S.final=null;goTitle();};
-$('btnMenu').onclick=()=>{sfx.ui();if(S.mode==='game')$('menu').classList.remove('hide');};
+$('btnMenu').onclick=()=>{sfx.ui();if(S.mode==='game'){const net=S.vs==='net';$('mRestart').textContent=net?'🏳 항복':'🔁 같은 난이도로 다시';$('mTitle').classList.toggle('hide',net);$('menu').classList.remove('hide');}};
 $('mResume').onclick=()=>{$('menu').classList.add('hide');};
-$('mRestart').onclick=()=>{S.final=null;startGame(S.level);};
+$('mRestart').onclick=()=>{if(S.vs==='net'){$('menu').classList.add('hide');if(!S.over){if(!S.sub)MP.send({t:'resign'});netResign(true);}return;}S.final=null;startGame(S.level);};
 $('mTitle').onclick=()=>{S.final=null;goTitle();};
 $('mHelp').onclick=()=>{$('menu').classList.add('hide');$('helpOv').classList.remove('hide');};
 $('btnHelp').onclick=()=>{sfx.ui();$('helpOv').classList.remove('hide');};
 $('btnHelpClose').onclick=()=>{$('helpOv').classList.add('hide');};
 $('btnSnd').onclick=()=>{AU.on=!AU.on;store.set('ogeo_snd',AU.on);$('btnSnd').textContent=AU.on?'🔊':'🔇';if(AU.on)sfx.ui();};
 $('btnSnd').textContent=AU.on?'🔊':'🔇';
+// ---------- 친구 대전 ----------
+MP.init({game:'ogeo',title:'오거(五炬) 봉화 오목',emoji:'🔥',url:'https://chillermaster.github.io/flashgame/ogeo-gomoku.html',verify:VERIFY_URL,salt:'OGEO-VS|MOKMYEOK|v1',codeKey:'VSOGEO',
+  name:()=>$('nm').value.trim(),setName:v=>{$('nm').value=v;store.set('ogeo_name',v);},
+  sides:['🔥 봉수대 · 선공','🚩 깃발 · 후공'],
+  options:[{key:'lv',label:'전장',items:[1,2,3,4,5].map(L=>({v:L,t:LV[L].geo+' · '+LV[L].route.replace(/^제\d로 · /,''),d:LV[L].renju?'렌주룰(선공 금수)':'자유룰'})),def:3}],
+  notes:['안개·치고·경보 도움은 대전에서 꺼집니다.','4거·5거 전장은 선공(봉수대)에만 3-3 · 4-4 · 장목 금수가 있습니다.'],
+  onStart:o=>{startGame(o.settings.lv|0||1,{vs:'net',me:o.me>0?1:2,oppName:o.oppName});},
+  onMsg:d=>{if(S.vs!=='net'||S.over||S.sub)return;if(d.t==='mv'){S.rq.push({i:d.i|0,n:d.n|0});procRemote();}else if(d.t==='resign')netResign(false);},
+  onLost:()=>{if(S.vs!=='net'||S.over)return;S.sub=true;S.subAt=S.moves.length;S.rq.length=0;MP.toast('상대와 연결이 끊겼어요 — 로웬 AI가 이어서 둡니다');setTurnUI();if(S.turn!==S.me&&!S.placing)aiTurn();},
+  onExit:()=>{S.vs='ai';S.me=1;goTitle();}});
+$('btnNet').onclick=()=>{store.set('ogeo_name',$('nm').value.trim());MP.open();};
+window.__OG={get S(){return S},tryPlace,canAct};
 // ---------- 루프 ----------
 const cA=new THREE.Color(),cB=new THREE.Color(),cTmp=new THREE.Color(),C_GLOOM=new THREE.Color(0x2a1414),C_NH=new THREE.Color(0x8fa0d8),C_NS=new THREE.Color(0x9fb4ff);scene.background=new THREE.Color();
 let last=performance.now(),tAll=0;
@@ -1014,7 +1048,7 @@ function loop(now){
   requestAnimationFrame(loop);
   const dt=Math.min(.05,(now-last)/1000);last=now;tAll+=dt;
   for(let k=tweens.length-1;k>=0;k--){const t=tweens[k];t.t+=dt*1000;const q=Math.min(1,t.t/t.dur);t.fn(t.e(q));if(q>=1){tweens.splice(k,1);t.res();}}
-  if(S.mode==='game'&&!S.over&&!S.busy&&S.turn===1&&$('menu').classList.contains('hide')&&$('helpOv').classList.contains('hide')&&document.visibilityState==='visible'){S.thinkMs+=dt*1000;if(((tAll*4)|0)!==((tAll*4-dt*4)|0))updHud();}
+  if(S.mode==='game'&&!S.over&&!S.busy&&S.turn===(S.me||1)&&$('menu').classList.contains('hide')&&$('helpOv').classList.contains('hide')&&document.visibilityState==='visible'){S.thinkMs+=dt*1000;if(((tAll*4)|0)!==((tAll*4-dt*4)|0))updHud();}
   applySky(dt);
   const dn=S.dn;
   // 말 애니메이션

@@ -44,6 +44,7 @@ a{color:#7fe3ff}
  </details>
  <p style="font-size:13px;margin-top:14px">게임 하러 가기: <a href="https://chillermaster.github.io/flashgame/deep_marine.html" target="_blank" rel="noopener">딥 마린 : 심해 포격전</a></p>
 </div></div>
+<script src="rowen-net.js"></script>
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
@@ -66,7 +67,19 @@ function readCode(text){const m=/DM1\.([A-Za-z0-9_-]+)\.([0-9A-Z]{22})/.exec(tex
  return{r,valid:sign(p)===m[2],code:m[0]}}
 const fmtTime=s=>Math.floor(s/60)+'분 '+(s%60)+'초';
 const fmtDate=d=>/^\d{8}$/.test(d)?d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6,8):d;
-function verify(text){const out=$('vout'),res=readCode(text);
+function verify(text){
+ const __vs=MP.verifyVs(text,{codeKey:'VSMARINE',salt:'DEEPMARINE-VS|LUCA|2026#5b0d',game:'marine',sides:['왼쪽 함대 · 선공','오른쪽 함대 · 후공'],
+ setRows:q=>[['해역',(STAGES[q.st]||['?'])[0]],['규모',q.N+' 대 '+q.N]],
+ statRows:p=>{const s=p.st,n=i=>(SUBS[i]||['?'])[0];return[['잠수함',n(s.mt)+' vs '+n(s.ot)],['남은 HP',`나 ${s.mh} : ${s.oh} 상대`],['가한 피해',`나 ${s.md} : ${s.od} 상대`],['명중',`${s.h}/${s.s}발`],['진행',s.tn+'턴']].concat(p.set.N>1?[['살아남은 함선',s.al[0]+' : '+s.al[1]]]:[])},
+ check:p=>{const r={bad:[],good:[]},s=p.st,I=x=>Number.isInteger(x)&&x>=0;
+  if(![s.mt,s.ot,s.mh,s.oh,s.md,s.od,s.h,s.s,s.tn,s.al&&s.al[0],s.al&&s.al[1]].every(I)||!SUBS[s.mt]||!SUBS[s.ot]||!STAGES[p.set.st]||!(p.set.N>=1&&p.set.N<=4)){r.bad.push('통계 값이 올바르지 않습니다.');return r}
+  if(s.h>s.s)r.bad.push('명중 수가 발사 수보다 많습니다.');
+  if(s.mh>SUBS[s.mt][1]||s.oh>SUBS[s.ot][1])r.bad.push('남은 HP가 잠수함의 최대 HP보다 큽니다.');
+  if(s.s>Math.floor(s.tn/2)+1)r.bad.push('진행 턴에 비해 발사 수가 많습니다.');
+  if(s.md>s.s*250)r.bad.push('발사 수에 비해 가한 피해가 불가능하게 큽니다.');
+  if(s.al[0]>p.set.N||s.al[1]>p.set.N)r.bad.push('살아남은 함선 수가 규모보다 많습니다.');
+  if(!/항복/.test(p.why)){const w=s.mh>0&&s.oh===0?'W':s.mh===0&&s.oh>0?'L':s.mh===0&&s.oh===0?'D':'?';if(w!==p.res)r.bad.push('남은 HP로 본 승패가 기록과 다릅니다.')}
+  if(!r.bad.length)r.good.push('남은 HP·발사·턴 수와 승패가 서로 맞습니다.');return r}});if(__vs){$('vout').innerHTML=__vs;return}const out=$('vout'),res=readCode(text);
  if(res.err){out.innerHTML=`<div class="vres bad"><div class="verdict">확인할 수 없음</div><div>${esc(res.err)}</div></div>`;return}
  const r=res.r,bad=[],warn=[],body=text.replace(res.code,'');
  const ints=['score','sub','diff','cleared','dmg','hits','shots','turnB','hpB','secs','res'];

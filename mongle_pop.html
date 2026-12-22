@@ -81,6 +81,7 @@ input:focus{border-color:var(--pink)}
  <div class="sub">동물 젤리 연쇄 대전</div><div class="zoo">🐱🐸🐧🐤🐰</div>
  <input id="name" maxlength="16" placeholder="플레이어 이름" autocomplete="off">
  <button class="btn" id="start">시작하기</button>
+ <button class="btn sub2" id="netBtn">👥 친구와 대전</button>
  <div class="how"><b>조작</b> ← → 이동 · ↑ 회전 (Z 반대 회전) · ↓ 빠르게 · P 일시정지<br>
  <b>규칙</b> 같은 동물이 <b>3마리</b> 붙으면 펑! 연쇄할수록 보낼 방해석이 차오르고, 연쇄가 끝나면 상대에게 쏟아져요. 상대가 보낸 방해석은 내 연쇄로 상쇄할 수 있어요.<br>
  <b>패배</b> 왼쪽에서 3번째 줄 맨 위 ✕칸이 막히면 끝!<br>
@@ -92,6 +93,7 @@ input:focus{border-color:var(--pink)}
  <pre id="recTxt"></pre>
  <button class="btn" id="copy">📋 기록 복사하기</button><button class="btn sub2" id="again">다시 도전</button><button class="btn sub2" id="home">처음으로</button>
 </div></div>
+<script src="rowen-net.js"></script>
 <script>
 'use strict';
 /* ===== 몽글팝 코어 로직 ===== */
@@ -123,7 +125,7 @@ class Board{
   pairIdx:0,active:null,soft:false,opp:null,hooks:{},seq:null,fall:0.7,hardRate:0,matchT:0,popping:null,
   stats:{maxChain:0,pops:0,sent:0,allClear:0}},o)}
  h(n,...a){const f=this.hooks[n];return f?f(...a):undefined}
- busy(){return !!this.h('busy')}
+ busy(){if(this.rm&&this.fast)return false;return !!this.h('busy')}
  fits(x,y,d){const[dx,dy]=DIRS[d];const cx=x+dx,cy=y+dy;
   for(const[a,b]of[[x,y],[cx,cy]]){if(a<0||a>=W||b<0||b>=ROWS)return false;if(this.g[a][b])return false}return true}
  move(dx){const a=this.active;if(this.state!=='active'||!a)return false;if(this.fits(a.x+dx,a.y,a.dir)){a.x+=dx;this.h('move');return true}return false}
@@ -140,11 +142,12 @@ class Board{
   if(this.state==='dead'||this.state==='idle')return;
   switch(this.state){
   case 'spawn':{
-   if(this.g[DEATH_X][H-1]){this.state='dead';this.h('dead');return}
+   if(this.g[DEATH_X][H-1]){if(this.rm){this.state='wait';return}this.state='dead';this.h('dead');if(this.nt)this.nt({e:'dead',tm:Math.round(this.matchT*1000)});return}
    const p=this.seq(this.pairIdx++);
    this.active={x:DEATH_X,y:H-1,dir:0,a:{k:p[0],gold:p[2]},b:{k:p[1]},ft:0,lock:0};
    this.state='active';this.h('spawn',this.active);break}
   case 'active':{
+   if(this.rm)break;
    const a=this.active,iv=this.soft?0.03:this.fall;
    if(this.grounded()){a.ft=0;a.lock+=dt*(this.soft?4:1);if(a.lock>=0.4)this.lockPiece();break}
    a.ft+=dt;while(a.ft>=iv){a.ft-=iv;if(this.fits(a.x,a.y-1,a.dir)){a.y--;a.lock=0;if(this.soft)this.score+=1}else{a.ft=0;break}}
@@ -153,7 +156,7 @@ class Board{
   case 'pop':this.t-=dt;if(this.t<=0)this.finishPop();break;
   case 'garbage':if(!this.busy())this.state='spawn';break;
   }}
- lockPiece(){const a=this.active,[dx,dy]=DIRS[a.dir];
+ lockPiece(){const a=this.active,[dx,dy]=DIRS[a.dir];if(this.nt)this.nt({e:'lock',x:a.x,y:a.y,d:a.dir,sc:this.score});
   if(a.y<ROWS)this.g[a.x][a.y]=a.a;const cy=a.y+dy;if(cy<ROWS&&cy>=0)this.g[a.x+dx][cy]=a.b;
   this.active=null;gravity(this.g);this.h('lock');this.state='settle'}
  check(){const gr=findGroups(this.g);
@@ -175,16 +178,23 @@ class Board{
  chainEnd(){
   if(this.chain>0){
    if(this.empty()){this.stats.allClear++;this.score+=2100;this.addSend(30);this.h('allclear')}
-   if(this.sending>0&&this.opp){this.opp.pendingIn+=this.sending;this.stats.sent+=this.sending;this.h('send',this.sending)}
+   if(this.sending>0&&this.opp){this.opp.pendingIn+=this.sending;this.stats.sent+=this.sending;this.h('send',this.sending);if(this.nt)this.nt({e:'atk',n:this.sending})}
    this.sending=0;this.h('chainEnd',this.chain);this.chain=0}
+  if(this.rm){this.state='wait';return}
   if(this.pendingIn>0){const n=Math.min(this.pendingIn,MAXDROP);this.pendingIn-=n;this.dropGarbage(n);return}
+  if(this.nt)this.nt({e:'next',g:encG(this.g),sc:this.score,pi:this.pendingIn});
   this.state='spawn'}
- dropGarbage(n,r=Math.random){const g=this.g,list=[],cnt=new Array(W).fill(Math.floor(n/W));
+ dropGarbage(n,r=Math.random){const g=this.g,g0=this.nt?encG(g):'',list=[],cnt=new Array(W).fill(Math.floor(n/W));
   const xs=[0,1,2,3,4,5].sort(()=>r()-0.5);for(let i=0;i<n%W;i++)cnt[xs[i]]++;
   for(let x=0;x<W;x++){let y=colH(g,x);for(let i=0;i<cnt[x];i++,y++){if(y>=ROWS)break;
    const hard=r()<this.hardRate;const c={k:-1,hp:hard?2:1,hard};g[x][y]=c;list.push([c,x,y,i])}}
+  if(this.nt)this.nt({e:'garb',g:g0,l:list.map(q=>[q[1],q[0].hard?1:0]),sc:this.score,pi:this.pendingIn});
   this.h('garbage',list);this.state='garbage'}
+ dropList(l){const g=this.g,list=[],cnt=new Array(W).fill(0);for(const[x,hd]of l){if(!(x>=0&&x<W))continue;const y=colH(g,x);if(y>=ROWS)continue;const c={k:-1,hp:hd?2:1,hard:!!hd};g[x][y]=c;list.push([c,x,y,cnt[x]++])}this.h('garbage',list);this.state='garbage'}
 }
+function encC(c){return!c?'.':c.k<0?(c.hard?(c.hp>1?'y':'z'):'x'):c.gold?'abcde'[c.k]:String(c.k)}
+function encG(g){let s='';for(let x=0;x<W;x++)for(let y=0;y<ROWS;y++)s+=encC(g[x][y]);return s}
+function decC(ch){if(ch==='.')return null;if(ch==='x')return{k:-1,hp:1,hard:false};if(ch==='y')return{k:-1,hp:2,hard:true};if(ch==='z')return{k:-1,hp:1,hard:true};const i='abcde'.indexOf(ch);return i>=0?{k:i,gold:true}:{k:+ch}}
 
 /* ----- CPU AI (경량 시뮬레이션) ----- */
 function enc(g){const a=new Int8Array(W*ROWS).fill(-1);for(let x=0;x<W;x++)for(let y=0;y<ROWS;y++){const c=g[x][y];if(c)a[x*ROWS+y]=c.k<0?(c.hp>1?10:9):c.k}return a}
@@ -422,19 +432,20 @@ function render(){const h=innerHeight;renderer.setScissorTest(false);renderer.se
 let P=null,Cb=null,vP=null,vC=null,cpu=null,mode='title',stage=0,total=0,secs=0,matchT=0,modeT=0,seed=1,agg=null,pname='',nonce='';
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 function makeSeq(nc,s){const r=rng(s),q=[];return i=>{while(q.length<=i){const gold=(q.length%16)===15;q.push([Math.floor(r()*nc),Math.floor(r()*nc),gold])}return q[i]}}
-function startRun(){pname=($('name').value||'').trim().slice(0,16)||'익명';store.set('mongle_name',pname);
+function startRun(){if(NET.on)return;pname=($('name').value||'').trim().slice(0,16)||'익명';store.set('mongle_name',pname);
  stage=0;total=0;secs=0;agg={maxChain:0,pops:0,sent:0,allClear:0};nonce=Math.random().toString(36).slice(2,8);
  $('title').classList.add('hide');$('result').classList.add('hide');startStage()}
 function startStage(){const S=STAGES[stage];vP&&vP.dispose();vC&&vC.dispose();
- const seq=makeSeq(S.nc,(Math.random()*1e9)|0);
+ const seq=makeSeq(S.nc,NET.on?NET.seed:(Math.random()*1e9)|0);
  P=new Board({seq,fall:S.fall,hardRate:S.hard});Cb=new Board({seq,fall:S.fall,hardRate:S.hard});P.opp=Cb;Cb.opp=P;P.state=Cb.state='idle';
  vP=new BoardView(P,0,$('hudP'),true);vC=new BoardView(Cb,30,$('hudC'),false);cpu=new CPU(Cb,CPU_LV[stage],S.nc);
  applyTheme(stage);layout();matchT=0;
- $('cAv').textContent=S.emo;$('cNm').textContent=S.nm;$('pNm').textContent=pname;
- $('stg').textContent='STAGE '+(stage+1)+' · '+S.place;
- $('introStage').textContent='STAGE '+(stage+1);$('introVs').textContent='VS '+S.emo+' '+S.nm;$('introPlace').textContent=S.place+(S.nc>4?' · 동물 5종':'')+(S.hard?' · 강철 방해석':'');
+ $('cAv').textContent=NET.on?'👥':S.emo;$('cNm').textContent=NET.on?NET.opp:S.nm;$('pNm').textContent=pname;
+ if(NET.on){Cb.rm=true;Cb.opp=null;P.nt=netOut;}
+ $('stg').textContent=(NET.on?'친구 대전':'STAGE '+(stage+1))+' · '+S.place;
+ $('introStage').textContent=NET.on?'친구 대전':'STAGE '+(stage+1);$('introVs').textContent=NET.on?'VS 👥 '+NET.opp:'VS '+S.emo+' '+S.nm;$('introPlace').textContent=S.place+(S.nc>4?' · 동물 5종':'')+(S.hard?' · 강철 방해석':'');
  $('intro').classList.remove('hide');mode='intro';modeT=0}
-function endMatch(win){mode=win?'win':'lose';modeT=0;const sc=P.score;let bonus=0;
+function endMatch(win){if(NET.on){netEndMatch();return}mode=win?'win':'lose';modeT=0;const sc=P.score;let bonus=0;
  for(const k of['pops','sent','allClear'])agg[k]+=P.stats[k];agg.maxChain=Math.max(agg.maxChain,P.stats.maxChain);
  if(win){bonus=3000*(stage+1)+Math.max(0,Math.floor((150-matchT)*20));vC.party=false;vP.party=true;SFX.win();
   $('banner').innerHTML='승리! 🎉<small>스테이지 보너스 +'+fmt(bonus)+'</small>'}else{SFX.lose();vC.party=true;$('banner').innerHTML='패배…<small>'+STAGES[stage].nm+'에게 졌어요</small>'}
@@ -484,18 +495,63 @@ document.querySelectorAll('#ctrl button').forEach(b=>{const k=b.dataset.k;
 let lastTouch=0;document.addEventListener('touchend',e=>{if(e.target.closest('input,textarea'))return;const n=Date.now();if(n-lastTouch<350)e.preventDefault();lastTouch=n},{passive:false});
 document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
 document.addEventListener('gesturestart',e=>e.preventDefault());
-function togglePause(){if(mode==='play'){mode='pause';$('pause').classList.remove('hide')}else if(mode==='pause'){mode='play';$('pause').classList.add('hide')}}
+function togglePause(){if(NET.on){if(!NET.done){$('quit').textContent='🏳 항복하기';$('pause').classList.toggle('hide')}return}$('quit').textContent='포기하고 기록 보기';if(mode==='play'){mode='pause';$('pause').classList.remove('hide')}else if(mode==='pause'){mode='play';$('pause').classList.add('hide')}}
 
 /* --- 버튼 --- */
 $('name').value=store.get('mongle_name')||'';
 $('start').onclick=startRun;$('again').onclick=startRun;
 $('pauseBtn').onclick=togglePause;$('resume').onclick=togglePause;
-$('quit').onclick=()=>{$('pause').classList.add('hide');P.state='dead';vP.dying=true;endMatch(false)};
+$('quit').onclick=()=>{$('pause').classList.add('hide');if(NET.on){if(!NET.done){if(!NET.sub)MP.send({t:'resign'});finishNet('항복')}return}P.state='dead';vP.dying=true;endMatch(false)};
 $('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'🔇':'🔊'};
 $('copy').onclick=()=>{const t=$('recTxt').textContent;const ok=()=>{$('copy').textContent='복사 완료! ✅';setTimeout(()=>$('copy').textContent='📋 기록 복사하기',1600)};
  if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(ok,fb);else fb();
  function fb(){const ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');ok()}catch(e){}ta.remove()}};
 $('home').onclick=()=>{$('result').classList.add('hide');$('title').classList.remove('hide');mode='title'};
+
+/* --- 친구 대전 --- */
+const NET={on:false,me:1,opp:'',seed:1,sub:false,subAt:'',done:false,q:[],speed:1,myT:null,opT:null,opAt:0,opSc:null,lp:'',lt:0,fix:0,bot:false,cpu:null};
+function netOut(o){if(!NET.on||NET.sub)return;if(o.e==='dead')NET.myT=o.tm;MP.send(Object.assign({t:'b'},o))}
+function netGrid(str){if(typeof str!=='string'||str.length!==W*ROWS||encG(Cb.g)===str)return;NET.fix++;
+ for(let x=0;x<W;x++)for(let y=0;y<ROWS;y++){const ch=str[x*ROWS+y],c=Cb.g[x][y];if(encC(c)===ch)continue;if(c){const m=vC.meshes.get(c);if(m){vC.root.remove(m);vC.meshes.delete(c)}}Cb.g[x][y]=decC(ch)}}
+function netTick(dt){
+ /* 내 조각 위치 보내기 */
+ NET.lt+=dt;if(P.state==='active'&&P.active&&NET.lt>=.06){const a=P.active,k=P.pairIdx+','+a.x+','+a.y+','+a.dir;if(k!==NET.lp){NET.lp=k;NET.lt=0;MP.send({t:'b',e:'pos',i:P.pairIdx,x:a.x,y:a.y,d:a.dir})}}
+ /* 상대 판 따라 그리기 */
+ const locks=NET.q.reduce((n,o)=>n+(o.e==='lock'?1:0),0);NET.speed=locks>5?12:locks>1?2.5:1;Cb.fast=locks>5;
+ for(let guard=0;guard<40&&NET.q.length;guard++){const o=NET.q[0];
+  if(o.e==='pos'){if(Cb.state==='active'&&Cb.active){NET.q.shift();if(o.i===Cb.pairIdx&&Cb.fits(o.x,o.y,o.d)){const a=Cb.active;a.x=o.x;a.y=o.y;a.dir=o.d}continue}if(o.i<Cb.pairIdx){NET.q.shift();continue}break}
+  if(o.e==='lock'){if(Cb.state!=='active'||!Cb.active)break;NET.q.shift();const a=Cb.active;if(o.x>=0&&o.x<W&&o.d>=0&&o.d<4&&o.x+DIRS[o.d][0]>=0&&o.x+DIRS[o.d][0]<W){a.x=o.x;a.y=o.y;a.dir=o.d}Cb.lockPiece();Cb.score=o.sc|0;break}
+  if(o.e==='next'||o.e==='garb'){if(Cb.state!=='wait')break;NET.q.shift();netGrid(o.g);Cb.score=o.sc|0;Cb.pendingIn=o.pi|0;if(o.e==='garb'&&Array.isArray(o.l))Cb.dropList(o.l);else Cb.state='spawn';break}
+  if(o.e==='dead'){if(Cb.state!=='wait')break;NET.q.shift();Cb.state='dead';Cb.h('dead');break}
+  NET.q.shift()}
+ if(NET.opT!=null&&performance.now()-NET.opAt>1500&&Cb.state!=='dead'){Cb.state='dead';Cb.h('dead')}}
+function netBot(dt){if(!NET.cpu||NET.cpu.b!==P)NET.cpu=new CPU(P,CPU_LV[NET.botLv||0],STAGES[stage].nc);NET.cpu.update(dt)}
+function netRes(){const a=NET.sub?(P.state==='dead'?0:null):NET.myT,b=NET.sub?(Cb.state==='dead'?0:null):NET.opT;if(NET.sub)return a!=null?'L':'W';if(a==null&&b==null)return P.state==='dead'?'L':'W';if(a==null)return'W';if(b==null)return'L';return a>b?'W':a<b?'L':'D'}
+function netEndMatch(){const r=netRes();mode=r==='W'?'win':'lose';modeT=0;for(const k in held)held[k]=0;if(!NET.sub)MP.send({t:'fs',sc:P.score});
+ if(r==='W'){vP.party=true;SFX.win();$('banner').innerHTML='승리! 🎉'}else{SFX.lose();if(r==='L')vC.party=true;$('banner').innerHTML=r==='D'?'동시에 막혔다!':'패배…'}
+ $('pause').classList.add('hide');$('banner').classList.remove('hide')}
+function finishNet(why){if(NET.done)return;NET.done=true;mode='netend';$('banner').classList.add('hide');$('pause').classList.add('hide');$('intro').classList.add('hide');
+ const res=why==='항복'?'L':why==='상대 항복'?'W':netRes(),w=why||(res==='W'?'상대 판이 막힘':res==='L'?'내 판이 막힘':'동시에 막힘'),os=NET.opSc==null?Cb.score:NET.opSc,s=P.stats,t=Math.floor(matchT),S=STAGES[stage];
+ MP.gameOver({res,why:w,me:NET.me,opp:NET.opp,big:fmt(P.score)+' : '+fmt(os),
+  rows:[['무대',S.place],['점수',`나 ${fmt(P.score)} : ${fmt(os)} 상대`],['최대 연쇄',s.maxChain+'연쇄'],['터뜨린 동물',s.pops+'마리'],['보낸 방해석',s.sent+'개'],['전멸 보너스',s.allClear+'회'],['시간',fmtTime(t)]],
+  lines:[`🏆 점수: 나 ${fmt(P.score)} : ${fmt(os)} 상대`,`🔗 최대 연쇄: ${s.maxChain} · 🐾 터뜨린 동물: ${s.pops}`,`🪨 보낸 방해석: ${s.sent} · ✨ 전멸: ${s.allClear}`,`⏱️ 시간: ${fmtTime(t)}`],
+  stats:{sc:P.score,os,mc:s.maxChain,po:s.pops,se:s.sent,ac:s.allClear,t,mt:NET.myT==null?-1:NET.myT,ot:NET.opT==null?-1:NET.opT},sub:NET.subAt})}
+MP.init({game:'mongle',title:'몽글팝 3D',emoji:'🐾',url:'https://chillermaster.github.io/flashgame/mongle_pop.html',verify:VERIFY_URL,salt:'MONGLE-VS|LUCA|2026#7d1e',codeKey:'VSMONGLE',
+ name:()=>($('name').value||'').trim().slice(0,12),setName:v=>{$('name').value=v;store.set('mongle_name',v)},sides:['방장','참가자'],
+ options:[{key:'st',label:'무대',items:STAGES.map((s,i)=>({v:i,t:s.place,d:'동물 '+s.nc+'종'})),def:2}],
+ notes:['두 사람에게 똑같은 순서로 동물이 나옵니다. 연쇄가 끝나면 방해석이 친구 판으로 쏟아져요.','무대가 뒤로 갈수록 빨리 떨어지고 강철 방해석이 섞입니다.'],
+ onStart:o=>{Object.assign(NET,{on:true,me:o.me,opp:o.oppName||'상대',seed:(o.seed>>>0)||1,sub:false,subAt:'',done:false,q:[],speed:1,myT:null,opT:null,opAt:0,opSc:null,lp:'',lt:0,fix:0,cpu:null});
+  pname=($('name').value||'').trim().slice(0,12)||'익명';stage=Math.max(0,Math.min(7,o.settings.st|0));total=0;secs=0;agg={maxChain:0,pops:0,sent:0,allClear:0};for(const k in held)held[k]=0;
+  ['title','result','pause','banner'].forEach(i=>$(i).classList.add('hide'));startStage()},
+ onMsg:d=>{if(!NET.on||NET.done||NET.sub)return;
+  if(d.t==='b'){if(d.e==='atk'){const n=Math.max(0,Math.min(999,d.n|0));P.pendingIn+=n;floatText(vP,'방해석 '+n+'개 날아옴!','warn');return}
+   if(d.e==='dead'){NET.opT=+d.tm||0;NET.opAt=performance.now()}
+   const l=NET.q[NET.q.length-1];if(d.e==='pos'&&l&&l.e==='pos'&&l.i===d.i)NET.q[NET.q.length-1]=d;else NET.q.push(d)}
+  else if(d.t==='fs')NET.opSc=d.sc|0;else if(d.t==='resign')finishNet('상대 항복')},
+ onLost:()=>{if(!NET.on||NET.done)return;if(NET.opT!=null||mode==='win'||mode==='lose')return;NET.sub=true;NET.subAt=fmtTime(Math.floor(matchT))+'부터';P.nt=null;Cb.rm=false;Cb.fast=false;Cb.opp=P;if(Cb.state==='wait')Cb.state='settle';MP.toast('상대와 연결이 끊겼어요 — '+STAGES[stage].nm+'(AI)가 이어서 합니다')},
+ onExit:()=>{NET.on=false;NET.done=true;mode='title';P.state=Cb.state='idle';['banner','pause','result','intro'].forEach(i=>$(i).classList.add('hide'));$('title').classList.remove('hide')}});
+$('netBtn').onclick=()=>{store.set('mongle_name',($('name').value||'').trim().slice(0,16));MP.open()};
+window.__MG={NET,get mode(){return mode},get P(){return P},get Cb(){return Cb},encG};
 
 /* --- 메인 루프 --- */
 let last=performance.now(),T=0;
@@ -503,9 +559,10 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;modeT+
  if(mode==='intro'){if(modeT>2){$('intro').classList.add('hide');mode='play';P.state=Cb.state='spawn'}}
  if(mode==='play'){matchT+=dt;secs+=dt;P.matchT=Cb.matchT=matchT;
   for(const k of['L','R'])if(held[k]){das[k]+=dt;while(das[k]>=.055){das[k]-=.055;P.move(k==='L'?-1:1)}}
-  P.soft=!!held.D;cpu.update(dt);P.update(dt);Cb.update(dt);
+  P.soft=!!held.D;const live=NET.on&&!NET.sub;if(live)netTick(dt);else cpu.update(dt);if(NET.bot)netBot(dt);P.update(dt);Cb.update(live?dt*NET.speed:dt);
   if(P.state==='dead')endMatch(false);else if(Cb.state==='dead')endMatch(true)}
- if((mode==='win'||mode==='lose')&&modeT>2.6){$('banner').classList.add('hide');
+ if((mode==='win'||mode==='lose')&&modeT>2.6&&NET.on){$('banner').classList.add('hide');finishNet('')}
+ else if((mode==='win'||mode==='lose')&&modeT>2.6){$('banner').classList.add('hide');
   if(mode==='win'&&stage<7){stage++;startStage()}else finishRun(mode==='win')}
  if(mode!=='pause'){for(const v of views)v.update(dt,T);updParts(dt);clouds.forEach((c,i)=>{c.position.x+=dt*(.3+i%3*.15);if(c.position.x>60)c.position.x=-30})}
  if(P)hud();render();requestAnimationFrame(frame)}

@@ -43,6 +43,7 @@ details{margin-top:22px;font-size:14px;line-height:1.6;opacity:.85}summary{curso
  검증코드 속 기록(이름, 점수, 도달 스테이지, 클리어 여부, 플레이 시간, 최대 연쇄, 터뜨린 동물 수, 보낸 방해석, 전멸 보너스 횟수, 날짜)이 게임이 만든 서명과 일치하는지 봅니다. 한 글자라도 바뀌면 서명이 깨집니다. 본문에 적힌 점수·이름·스테이지가 코드와 다른지, 플레이 시간에 비해 점수나 진행이 비정상적인지도 함께 알려 줍니다.
  </details>
 </div>
+<script src="rowen-net.js"></script>
 <script>
 (()=>{
 'use strict';
@@ -64,6 +65,16 @@ const fmtTime=s=>Math.floor(s/60)+'분 '+(s%60)+'초';
 const fmtDate=d=>/^\d{8}$/.test(d)?d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6,8):d;
 function verify(text){
  const out=$('vout'),res=readCode(text);
+ const __vs=MP.verifyVs(text,{codeKey:'VSMONGLE',salt:'MONGLE-VS|LUCA|2026#7d1e',game:'mongle',sides:['방장','참가자'],
+ setRows:s=>[['무대',['꽃잎 초원','민트 연못','노을 언덕','솜사탕 설원','딸기 구름','꿀단지 숲','보랏빛 황혼','화산 꼭대기'][s.st]||'?']],
+ statRows:p=>{const s=p.st,f=n=>Number(n).toLocaleString('en-US');return[['점수',`나 ${f(s.sc)} : ${f(s.os)} 상대`],['최대 연쇄',s.mc+'연쇄'],['터뜨린 동물',s.po+'마리'],['보낸 방해석',s.se+'개'],['전멸 보너스',s.ac+'회'],['시간',Math.floor(s.t/60)+'분 '+(s.t%60)+'초']]},
+ check:p=>{const r={bad:[],good:[]},s=p.st;if(![s.sc,s.os,s.mc,s.po,s.se,s.ac,s.t].every(x=>Number.isInteger(x)&&x>=0)){r.bad.push('점수·통계 값이 올바르지 않습니다.');return r}
+  if(s.sc<10*s.po+2100*s.ac)r.bad.push('터뜨린 동물 수에 비해 점수가 너무 낮습니다.');
+  if(s.po<3*s.mc)r.bad.push('연쇄 수에 비해 터뜨린 동물이 너무 적습니다.');
+  if(s.se>s.sc/30+30*s.ac+1)r.bad.push('점수로 보낼 수 있는 것보다 방해석이 많습니다.');
+  if(!p.sub&&p.why==='상대 판이 막힘'&&(p.res!=='W'||s.ot<0||(s.mt>=0&&s.mt<=s.ot)))r.bad.push('판이 막힌 시각과 승패가 맞지 않습니다.');
+  if(!p.sub&&p.why==='내 판이 막힘'&&(p.res!=='L'||s.mt<0||(s.ot>=0&&s.ot<=s.mt)))r.bad.push('판이 막힌 시각과 승패가 맞지 않습니다.');
+  if(!r.bad.length)r.good.push('점수·연쇄·방해석 수가 서로 맞습니다.');return r}});if(__vs){out.innerHTML=__vs;return}
  if(res.err){out.innerHTML=`<div class="vres bad"><div class="verdict">확인할 수 없음</div><div>${esc(res.err)}</div></div>`;return}
  const r=res.r,bad=[],warn=[],body=text.replace(res.code,'');
  if(!res.valid)bad.push('서명이 맞지 않습니다. 코드의 일부가 바뀌었거나 직접 만든 가짜 코드입니다.');

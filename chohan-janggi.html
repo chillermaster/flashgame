@@ -133,6 +133,7 @@ textarea#rec{width:100%;height:190px;margin-top:10px;font-size:12.5px;border-rad
     <div class="lbl">난이도 · 전장</div>
     <div class="lvls" id="lvls"></div>
     <button class="go" id="btGo">출 전</button>
+    <button class="sub2" id="btNet" style="font-weight:700">👥 친구와 대전 </button>
     <button class="sub2" id="btHelp">게임 방법 ▼</button>
     <div class="help" id="help">
       <b>목표</b> — 상대 궁(유방/항우)을 피할 수 없는 장군, 즉 <b>외통</b>으로 몰면 승리.<br>
@@ -510,6 +511,7 @@ var JG = (function () {
 })();
 if (typeof module !== 'undefined') module.exports = JG;
 </script>
+<script src="rowen-net.js"></script>
 <script>
 (function () {
 'use strict';
@@ -1751,7 +1753,7 @@ function setTurnUI(mine) {
   const t = $('turn');
   if (G.over) { t.textContent = '결과 보기 ▲'; t.className = 'mine'; t.style.pointerEvents = 'auto'; return; }
   t.style.pointerEvents = 'none';
-  t.textContent = mine ? '나의 차례' + (G.checkSide === 1 ? ' · 장군을 피하라!' : '') : FAC[G.topF].leader + ' 진영 사고 중…';
+  t.textContent = mine ? '나의 차례' + (G.checkSide === 1 ? ' · 장군을 피하라!' : '') : (G.vs === 'net' && !G.sub ? G.opp + ' 님 차례' : FAC[G.topF].leader + ' 진영 사고 중…');
   if (!mine) G.thinkT = performance.now();
   t.className = mine ? 'mine' : '';
 }
@@ -1764,23 +1766,24 @@ function updateHUD() {
 function info(text) { const el = $('info'); if (text) { el.textContent = text; el.classList.add('show'); } else el.classList.remove('show'); }
 function toast(text) { const el = $('toast'); el.textContent = text; el.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), 1800); }
 
-async function startGame() {
+async function startGame(o) {
+  o = o || {};
   gameId++;
   pieces.slice().forEach(p => p.remove());
   fx.slice().forEach(p => scene.remove(p.mesh)); fx.length = 0;
   tweens.length = 0; clearMarkers(); mover = null; victimNow = null;
-  const playerF = opt.f, topF = playerF === 'han' ? 'cho' : 'han';
-  const seed = (Math.random() * 1e9) | 0;
+  const net = o.vs === 'net', playerF = net ? (o.me > 0 ? 'cho' : 'han') : opt.f, topF = playerF === 'han' ? 'cho' : 'han', lvl = net ? o.lv : opt.lv;
+  const seed = net ? (o.seed | 0) : (Math.random() * 1e9) | 0;
   G = {
-    id: gameId, b: null, pAt: new Array(90).fill(null), turn: playerF === 'cho' ? 1 : -1, playerF, topF, lv: opt.lv,
-    setupB: opt.setup, setupT: (Math.random() * 4) | 0, plies: 0, myMoves: 0, cap: 0, lost: 0, capList: [], lostList: [], myTime: 0,
+    id: gameId, b: null, pAt: new Array(90).fill(null), turn: playerF === 'cho' ? 1 : -1, playerF, topF, lv: lvl,
+    setupB: opt.setup, setupT: net ? o.oppSetup : (Math.random() * 4) | 0, vs: net ? 'net' : 'ai', opp: o.oppName || '', sub: false, subAt: -1, rq: [], waitR: false, log: [], plies: 0, myMoves: 0, cap: 0, lost: 0, capList: [], lostList: [], myTime: 0,
     keys: [], over: false, busy: true, sel: -1, legal: [], targets: [], checkSide: 0, started: false
   };
   buildBoard(seed, FAC[playerF], FAC[topF]);
-  buildScenery(opt.lv, FAC[playerF], FAC[topF], seed);
+  buildScenery(lvl, FAC[playerF], FAC[topF], seed);
   G.b = JG.initBoard(SETUPS[G.setupB], SETUPS[G.setupT]);
   $('tSeal').textContent = FAC[topF].ch; $('tSeal').style.background = FAC[topF].css; $('tName').textContent = FAC[topF].title;
-  $('tSub').textContent = (opt.lv + 1) + '단계 ' + LEVELS[opt.lv].name + ' · ' + LEVELS[opt.lv].place;
+  $('tSub').textContent = net ? '👥 ' + G.opp + ' · 상차림 ' + SETUPS[G.setupT] : (lvl + 1) + '단계 ' + LEVELS[lvl].name + ' · ' + LEVELS[lvl].place;
   $('bSeal').textContent = FAC[playerF].ch; $('bSeal').style.background = FAC[playerF].css; $('bName').textContent = FAC[playerF].title;
   $('bSub').textContent = opt.name + ' · 상차림 ' + SETUPS[G.setupB];
   updateHUD(); setTurnUI(false); $('turn').textContent = '출전 준비';
@@ -1795,7 +1798,7 @@ async function startGame() {
   }
   list.sort((a, b) => (a.sign === b.sign ? (a.sq % 9) - (b.sq % 9) : a.sign - b.sign) * -1);
   const gid = G.id;
-  banner(LEVELS[opt.lv].place, '#ffe7b0', true);
+  banner(LEVELS[lvl].place, '#ffe7b0', true);
   list.forEach((pc, i) => {
     const y1 = pc.base.y;
     wait(0.25 + i * 0.035).then(() => {
@@ -1814,6 +1817,7 @@ async function startGame() {
 function nextTurn() {
   if (!G || G.over) return;
   if (G.turn === 1) { G.legal = JG.legalMoves(G.b, 1); setTurnUI(true); }
+  else if (G.vs === 'net' && !G.sub) { setTurnUI(false); G.busy = true; G.waitR = true; procRemote(); }
   else { setTurnUI(false); aiMove(); }
 }
 async function aiMove() {
@@ -1834,6 +1838,7 @@ async function performMove(m) {
   G.busy = true; G.sel = -1; clearMarkers('sel'); info('');
   const pc = G.pAt[fr], vic = G.pAt[to];
   if (!pc) { G.busy = false; return; }
+  G.log.push(m);
   const wasChecked = G.checkSide === side;
   clearMarkers('chk');
   if (side === 1) G.myMoves++;
@@ -1899,6 +1904,7 @@ function judge() {
 function fmtDate(d) { const z = n => (n < 10 ? '0' : '') + n; return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; }
 let lastRecord = '';
 function finish(res) {
+  if (G.vs === 'net') { finishNet(res); return; }
   G.over = true; G.busy = false; clearMarkers('sel'); info('');
   const M = G.myMoves, T = Math.floor(G.myTime), C = G.cap, L = G.lost, lv = G.lv;
   const score = calcScore(res, lv, M, T, C, L);
@@ -1934,6 +1940,41 @@ function finish(res) {
   setTimeout(() => { $('endOv').classList.add('show'); $('endOv').scrollTop = 0; }, 600);
 }
 
+/* ============ 친구 대전 ============ */
+function procRemote() {
+  if (!G || G.over || !G.waitR || !G.rq.length) return;
+  const d = G.rq.shift(), m = d.m | 0, fr = m >> 7, to = m & 127, lm = (fr << 7) | to;
+  if (d.n !== G.plies || JG.legalMoves(G.b, -1).indexOf(lm) < 0) { toast('상대 수가 이 판과 맞지 않아요'); return; }
+  G.waitR = false; performMove(lm);
+}
+function finishNet(res) {
+  if (G.netDone) return; G.netDone = true;
+  G.over = true; G.busy = false; clearMarkers('sel'); info(''); setTurnUI(false);
+  const win = res.indexOf('승') >= 0, M = G.myMoves, T = Math.floor(G.myTime);
+  const why = { '외통승': '외통', '외통패': '외통', '판정승': '수 제한 판정 · ' + (G.judgeText || ''), '판정패': '수 제한 판정 · ' + (G.judgeText || ''), '기권패': '기권', '기권승': '상대 기권' }[res] || res;
+  (win ? sfx.win : sfx.lose)();
+  const F = FAC[G.playerF];
+  setTimeout(() => MP.gameOver({ res: win ? 'W' : 'L', why, me: G.playerF === 'cho' ? 1 : -1, opp: G.opp, big: win ? '승 리' : '패 배',
+    rows: [['내 진영', F.ch + ' ' + F.leader + ' · 상차림 ' + SETUPS[G.setupB]], ['전장', LEVELS[G.lv].place], ['둔 수', M + '수 (양쪽 ' + G.plies + '수)'], ['잡은 기물', G.cap + '점'], ['잃은 기물', G.lost + '점'], ['내 시간', fmtTime(T)]],
+    lines: ['🏯 내 진영: ' + F.ch + ' ' + F.leader + ' · 상차림 ' + SETUPS[G.setupB] + ' / 상대 상차림 ' + SETUPS[G.setupT], '♟️ 둔 수: ' + M + '수 (양쪽 ' + G.plies + '수)', '⚔️ 잡은 기물 ' + G.cap + '점 · 잃은 기물 ' + G.lost + '점', '⏱️ 내 시간: ' + fmtTime(T)],
+    stats: { M, T, C: G.cap, L: G.lost, plies: G.plies, sb: G.setupB, st: G.setupT, lv: G.lv }, moves: G.log.map(x => x.toString(36)).join('.'), sub: G.subAt >= 0 ? (G.subAt + 1) + '번째 수부터' : '' }), 900);
+}
+const NETJ = { oppSetup: null };
+MP.init({ game: 'janggi', title: '초한쟁패 장기', emoji: '🏯', url: 'https://chillermaster.github.io/flashgame/chohan-janggi.html', verify: VERIFY_URL, salt: 'CHOHAN-VS|JANGGI|LUCA', codeKey: 'VSJANGGI',
+  name: () => ($('name').value || '').trim(), setName: v => { $('name').value = v; opt.name = v; try { localStorage.setItem('chohan_janggi_opt', JSON.stringify(opt)); } catch (e) { } },
+  mine: [{ label: '내 상차림 (왼쪽부터)', items: SETUPS.map((s, i) => ({ v: i, t: s })), get: () => opt.setup | 0, set: v => { opt.setup = v; try { localStorage.setItem('chohan_janggi_opt', JSON.stringify(opt)); } catch (e) { } if (typeof buildStartUI === 'function' && !(G && G.vs === 'net' && !G.over)) buildStartUI(); } }],
+  sides: ['楚 항우 · 선수', '漢 유방 · 후수(덤 1.5)'],
+  options: [{ key: 'lv', label: '전장', items: LEVELS.map((L, i) => ({ v: i, t: L.place })), def: 0 }],
+  notes: ['상차림은 각자 이 화면에서 고릅니다.', '楚(선수)와 漢(후수)은 재대결마다 바뀝니다. 수 제한 판정에서 漢은 덤 1.5점을 받습니다.'],
+  onStart: o => { NETJ.oppSetup = null; MP.send({ t: 'setup', s: opt.setup | 0 }); $('startOv').classList.remove('show'); $('endOv').classList.remove('show');
+    const t0 = Date.now(), go = () => { if (NETJ.oppSetup == null && Date.now() - t0 < 5000) { setTimeout(go, 80); return; } startGame({ vs: 'net', me: o.me, lv: o.settings.lv | 0, seed: o.seed, oppName: o.oppName, oppSetup: NETJ.oppSetup == null ? 0 : NETJ.oppSetup }); }; go(); },
+  onMsg: d => { if (d.t === 'setup') { NETJ.oppSetup = Math.max(0, Math.min(3, d.s | 0)); return; }
+    if (!G || G.vs !== 'net' || G.over || G.sub) return;
+    if (d.t === 'mv') { G.rq.push({ m: d.m | 0, n: d.n | 0 }); procRemote(); } else if (d.t === 'resign') finish('기권승'); },
+  onLost: () => { if (!G || G.vs !== 'net' || G.over) return; G.sub = true; G.subAt = G.plies; G.rq.length = 0; MP.toast('상대와 연결이 끊겼어요 — AI가 이어서 둡니다'); if (G.waitR) { G.waitR = false; setTurnUI(false); aiMove(); } },
+  onExit: () => { gameId++; if (G) { G.over = true; G.vs = 'ai'; } $('endOv').classList.remove('show'); $('startOv').classList.add('show'); } });
+$('btNet').onclick = () => { opt.name = ($('name').value || '').trim(); try { localStorage.setItem('chohan_janggi_opt', JSON.stringify(opt)); } catch (e) { } MP.open(); };
+window.__JG = { get G() { return G; }, performMove, speed: v => { animSpeed = v; }, legal: () => JG.legalMoves(G.b, 1), onPick: (fr, to) => { G.sel = fr; G.targets = [to]; const tg = to; if (G.vs === 'net' && !G.sub) MP.send({ t: 'mv', m: ((89 - fr) << 7) | (89 - tg), n: G.plies }); performMove((fr << 7) | tg); } };
 /* ============ 입력 ============ */
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function pick(x, y) {
@@ -1959,7 +2000,7 @@ function onTap(x, y) {
   const { pSq, bSq } = pick(x, y);
   if (G.sel >= 0) {
     const tg = G.targets.indexOf(pSq) >= 0 ? pSq : (G.targets.indexOf(bSq) >= 0 ? bSq : -1);
-    if (tg >= 0) { performMove((G.sel << 7) | tg); return; }
+    if (tg >= 0) { if (G.vs === 'net' && !G.sub) MP.send({ t: 'mv', m: ((89 - G.sel) << 7) | (89 - tg), n: G.plies }); performMove((G.sel << 7) | tg); return; }
   }
   const s = (pSq >= 0 && G.b[pSq] > 0) ? pSq : (bSq >= 0 && G.b[bSq] > 0 ? bSq : -1);
   if (s >= 0 && s !== G.sel) selectSq(s);
@@ -2006,7 +2047,7 @@ $('btCopy').onclick = () => {
 };
 $('btAgain').onclick = () => { $('endOv').classList.remove('show'); buildStartUI(); $('startOv').classList.add('show'); };
 $('btBoard').onclick = () => { $('endOv').classList.remove('show'); setTurnUI(false); };
-$('turn').onclick = () => { if (G && G.over) $('endOv').classList.add('show'); };
+$('turn').onclick = () => { if (G && G.over && G.vs !== 'net') $('endOv').classList.add('show'); };
 $('btSpeed').onclick = () => { animSpeed = animSpeed === 1 ? 2 : 1; $('btSpeed').textContent = '⏩ 연출 x' + animSpeed; $('btSpeed').classList.toggle('on', animSpeed === 2); };
 $('btView').onclick = () => { viewIdx = (viewIdx + 1) % VIEWS.length; fitCamera(true); toast(['전장 시점', '부감 시점', '근접 시점'][viewIdx]); };
 $('btLabel').onclick = () => { labelsOn = !labelsOn; pieces.forEach(p => { if (p.label) p.label.visible = labelsOn; }); $('btLabel').classList.toggle('on', labelsOn); };
@@ -2014,8 +2055,8 @@ $('btSound').onclick = () => { SND.on = !SND.on; audioInit(); $('btSound').textC
 let resignArm = 0;
 $('btResign').onclick = () => {
   if (!G || G.over || !G.started) return;
-  if (G.busy || G.turn !== 1) { toast('내 차례에 기권할 수 있습니다'); return; }
-  if (Date.now() - resignArm < 2500) { $('btResign').classList.remove('warn'); $('btResign').textContent = '🏳 기권'; finish('기권패'); return; }
+  if (G.vs !== 'net' && (G.busy || G.turn !== 1)) { toast('내 차례에 기권할 수 있습니다'); return; }
+  if (Date.now() - resignArm < 2500) { $('btResign').classList.remove('warn'); $('btResign').textContent = '🏳 기권'; if (G.vs === 'net' && !G.sub) MP.send({ t: 'resign' }); finish('기권패'); return; }
   resignArm = Date.now(); $('btResign').classList.add('warn'); $('btResign').textContent = '한번 더!';
   setTimeout(() => { $('btResign').classList.remove('warn'); $('btResign').textContent = '🏳 기권'; }, 2500);
 };

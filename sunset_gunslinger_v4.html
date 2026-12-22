@@ -22,10 +22,10 @@ html,body{touch-action:manipulation;-webkit-tap-highlight-color:transparent}butt
 <div class="layout"><aside class="history"><h2>라운드 기록</h2><div id="historyList" class="history-empty">결투를 시작하면 각 라운드의 기록이 여기에 쌓입니다.</div></aside>
 <section class="arena" id="arena"><div class="sun"></div><div class="ridge"></div><div class="ground"></div><div class="fighters">
 <div class="fighter player"><div class="name">유저 · YOU</div><div class="cowboy"><div class="hat"></div><div class="head"></div><div class="bandana"></div><div class="body"></div><div class="arm"></div><div class="gun"></div></div></div>
-<div class="fighter enemy"><div class="name">컴퓨터 · CPU</div><div class="cowboy"><div class="hat"></div><div class="head"></div><div class="bandana"></div><div class="body"></div><div class="arm"></div><div class="gun"></div></div></div></div><div class="muzzle"></div>
+<div class="fighter enemy"><div class="name" id="enemyName">컴퓨터 · CPU</div><div class="cowboy"><div class="hat"></div><div class="head"></div><div class="bandana"></div><div class="body"></div><div class="arm"></div><div class="gun"></div></div></div></div><div class="muzzle"></div>
 <div class="center-message"><div id="signal">준비됐나?</div><div id="hint">10라운드, 마지막까지 살아남아라.</div><div id="shotCard" class="shot-card"><div id="shotOutcome">결투 결과</div><div id="shotTime" class="time"></div><div id="shotWinner"></div></div></div></section></div>
 <div class="hud"><div class="pill" id="roundLabel">ROUND 1 / 10</div><div class="pill" id="cpuLabel">CPU 발사 대기: 760ms</div><div class="pill" id="scoreLabel">전적: 0승 · 0패</div></div>
-<div class="controls"><button id="startBtn">결투 시작</button><button id="drawBtn" disabled>발사! (클릭 / 스페이스)</button><button id="nextBtn" disabled>다음 라운드 →</button></div><div class="result" id="result" aria-live="polite"></div>
+<div class="controls"><button id="startBtn">결투 시작</button><button id="drawBtn" disabled>발사! (클릭 / 스페이스)</button><button id="nextBtn" disabled>다음 라운드 →</button><button id="netBtn">👥 친구와 대전</button></div><div class="result" id="result" aria-live="polite"></div>
 <section class="record-panel" aria-label="점수 기록">
   <h2>🏆 최고 기록 · 댓글 공유</h2>
   <label for="playerName">유저 이름</label>
@@ -39,6 +39,7 @@ html,body{touch-action:manipulation;-webkit-tap-highlight-color:transparent}butt
   <p class="record-note">기록은 이 브라우저에 저장됩니다. 검증 코드는 기록 내용의 일치 여부를 확인하며, 실제 플레이 조작 여부까지 증명하지는 않습니다.</p>
 </section>
 <p class="rules">규칙: 박자가 매번 달라지는 카운트다운이 끝나고 발사 신호가 뜨면 최대한 빨리 쏘세요.<br>신호 전에 쏘면 반칙패입니다. 결과 확인 후 <b>다음 라운드</b>를 눌러 진행합니다.</p></main>
+<script src="rowen-net.js"></script>
 <script>
 (()=>{
 const cpuTimes=[760,700,640,590,530,460,370,290,220,165],$=id=>document.getElementById(id);
@@ -101,6 +102,7 @@ function finish(playerWon,playerTime,message,early=false,cpuTime=null){
  updateHud();
 }
 function playerShoot(){
+ if(NET.on){netShoot();return}
  if(state==='countdown'){clearTimers();finish(false,null,'신호보다 먼저 쐈다. 기다림도 실력이다.',true);return}
  if(state==='idle'||state==='finished'||state==='result')return;
  if(state==='signal'){const elapsed=Math.round(performance.now()-startAt);if(elapsed<cpuTimes[round-1])finish(true,elapsed,'CPU보다 먼저 발사했다!');else finish(false,elapsed,'CPU가 먼저 쐈다. 한 박자 더 빨라야 한다.',false,cpuTimes[round-1])}
@@ -114,6 +116,7 @@ function beginRound(){
  timers.push(setTimeout(()=>{if(state!=='countdown')return;state='signal';signal.textContent='발사!';hint.textContent='지금 쏴라!';startAt=performance.now();arena.classList.add('firing');cpuTimer=setTimeout(()=>{if(state==='signal')finish(false,null,'CPU가 먼저 쐈다. 한 박자 더 빨라야 한다.',false,cpuTimes[round-1])},cpuTimes[round-1])},t));
 }
 $('startBtn').addEventListener('click',()=>{
+ if(NET.on){if(!NET.done){if(!NET.sub)MP.send({t:'resign'});netFinish('항복');}return;}
  if(state==='idle'){beginRound();return}
  clearTimers();round=1;wins=0;losses=0;resetHistory();$('startBtn').textContent='처음부터 다시';beginRound();
 });
@@ -131,6 +134,49 @@ $('copyRecordBtn').addEventListener('click',async()=>{
 });
 $('clearRecordBtn').addEventListener('click',()=>{localStorage.removeItem(STORAGE_KEY);localStorage.removeItem(OLD_KEY);showBest();result.textContent='이 브라우저에 저장된 최고 기록을 초기화했습니다.'});
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&!['INPUT','TEXTAREA'].includes(document.activeElement.tagName)){e.preventDefault();playerShoot()}if(e.key==='Enter'&&(state==='idle'||state==='finished'))$('startBtn').click()});
+/* ===== 친구 대전 ===== */
+const NET={on:false,me:1,opp:'',seed:1,round:1,my:{},op:{},w:0,l:0,d:0,sub:false,subAt:'',done:false,nt:null,rows:[]};
+const fmtS=v=>v==='F'?'반칙':v==='M'?'못 쏨':(v/1000).toFixed(3)+'초';
+function netUI(on){$('nextBtn').style.display=on?'none':'';$('startBtn').disabled=false;$('startBtn').textContent=on?'🏳 항복':'결투 시작';$('netBtn').style.display=on?'none':'';$('enemyName').textContent=on?NET.opp+' · 상대':'컴퓨터 · CPU';}
+function netHud(){$('roundLabel').textContent=`ROUND ${Math.min(NET.round,10)} / 10`;$('cpuLabel').textContent=NET.sub?`🤖 AI 대신 · ${cpuTimes[Math.min(NET.round,10)-1]}ms`:'👥 '+NET.opp;$('scoreLabel').textContent=`전적: ${NET.w}승 · ${NET.l}패${NET.d?' · '+NET.d+'무':''}`;}
+function netRound(){
+ clearTimers();clearTimeout(NET.nt);if(NET.done)return;state='countdown';$('drawBtn').disabled=false;result.textContent='';shotCard.classList.remove('show');arena.classList.remove('firing','hit');netHud();
+ const R=MP.rng((NET.seed+NET.round*7919)>>>0),rnd=(a,b)=>a+R()*(b-a),r=NET.round,beat=(t,txt,h)=>timers.push(setTimeout(()=>{if(state!=='countdown'||NET.round!==r)return;signal.textContent=txt;hint.textContent=h;signal.animate([{transform:'scale(1.35)',opacity:.4},{transform:'scale(1)',opacity:1}],{duration:260,easing:'ease-out'})},t));
+ let t=0;beat(t,'3','숨을 고르고 기다려라…');t+=rnd(600,1300);beat(t,'2','바람이 멈췄다…');t+=rnd(500,1400);beat(t,'1','손끝을 총에…');t+=rnd(700,1200);beat(t,'…','아직이다…');
+ if(R()<.35){t+=rnd(400,900);beat(t,'…!','움찔하면 반칙이다')}
+ t+=rnd(300,1700);
+ timers.push(setTimeout(()=>{if(state!=='countdown'||NET.round!==r)return;state='signal';signal.textContent='발사!';hint.textContent='지금 쏴라!';startAt=performance.now();arena.classList.add('firing');
+  cpuTimer=setTimeout(()=>{if(state==='signal'&&NET.round===r)netSend('M')},3000)},t));
+}
+function netShoot(){if(NET.done)return;if(state==='countdown'){clearTimers();netSend('F');return}if(state==='signal')netSend(Math.max(1,Math.round(performance.now()-startAt)));}
+function netSend(v){if(NET.my[NET.round]!=null)return;clearTimers();state='sent';$('drawBtn').disabled=true;NET.my[NET.round]=v;
+ if(!NET.sub)MP.send({t:'shot',r:NET.round,v});
+ signal.textContent=v==='F'?'반칙!':v==='M'?'…':'탕!';hint.textContent=(v==='F'?'신호 전에 쐈다':v==='M'?'쏘지 못했다':'반응 '+fmtS(v))+' — 상대를 기다리는 중…';netResolve();}
+function cmp(a,b){if(a==='F'&&b==='F')return 0;if(a==='F')return -1;if(b==='F')return 1;if(a==='M'&&b==='M')return 0;if(a==='M')return -1;if(b==='M')return 1;return a<b?1:a>b?-1:0;}
+function netResolve(){const r=NET.round,a=NET.my[r];let b=NET.op[r];if(a==null)return;if(b==null&&NET.sub){b=cpuTimes[r-1];NET.op[r]=b;}if(b==null)return;
+ const c=cmp(a,b);state='result';if(c>0)NET.w++;else if(c<0)NET.l++;else NET.d++;
+ signal.textContent=c>0?'명중!':c<0?'탕!':'무승부';hint.textContent=`나 ${fmtS(a)} · 상대 ${fmtS(b)}`;shotCard.classList.add('show');
+ $('shotOutcome').textContent=c>0?'라운드 승리':c<0?'라운드 패배':'라운드 무승부';$('shotTime').textContent=`내 반응: ${fmtS(a)} · 상대: ${fmtS(b)}`;$('shotWinner').textContent=c>0?'승자: 나':c<0?'승자: '+NET.opp:'승자 없음';
+ arena.classList.remove('firing','hit');void arena.offsetWidth;arena.classList.add('hit');
+ const list=$('historyList');if(list.classList.contains('history-empty')){list.className='';list.textContent=''}
+ const row=document.createElement('div');row.className='history-row';row.innerHTML=`<b>ROUND ${r} · <span class="${c>0?'won':'lost'}">${c>0?'승리':c<0?'패배':'무승부'}</span></b><span>나 ${fmtS(a)} · 상대 ${fmtS(b)}</span>`;list.prepend(row);
+ netHud();result.textContent=r>=10?'곧 최종 결과가 나옵니다.':'잠시 후 다음 라운드가 시작됩니다.';
+ NET.nt=setTimeout(()=>{if(NET.done)return;if(r>=10){netFinish('');return}NET.round=r+1;netRound()},2600);}
+function netFinish(why){if(NET.done)return;NET.done=true;clearTimers();clearTimeout(NET.nt);state='finished';$('drawBtn').disabled=true;
+ const res=why==='항복'?'L':why==='상대 항복'?'W':NET.w>NET.l?'W':NET.w<NET.l?'L':'D',enc=o=>{const a=[];for(let i=1;i<=10;i++)a.push(o[i]==null?'':String(o[i]));return a.join(',')};
+ const rows=[];for(let i=1;i<=10;i++)if(NET.my[i]!=null&&NET.op[i]!=null)rows.push([i+'R',`나 ${fmtS(NET.my[i])} · 상대 ${fmtS(NET.op[i])}`]);
+ const mine=Object.values(NET.my).filter(v=>typeof v==='number'),best=mine.length?Math.min(...mine):null;
+ MP.gameOver({res,why:why||`${NET.w}승 ${NET.l}패${NET.d?' '+NET.d+'무':''}`,me:NET.me,opp:NET.opp,big:NET.w+' : '+NET.l,rows:[['전적',`${NET.w}승 ${NET.l}패 ${NET.d}무`],['내 최고 반응',best?fmtS(best):'—']].concat(rows),
+  lines:[`🎯 전적: ${NET.w}승 ${NET.l}패${NET.d?' '+NET.d+'무':''}`,`⚡ 내 최고 반응: ${best?fmtS(best):'—'}`],stats:{w:NET.w,l:NET.l,d:NET.d,a:enc(NET.my),b:enc(NET.op)},sub:NET.subAt});}
+MP.init({game:'gunslinger',title:'석양의 총잡이',emoji:'🤠',url:'https://chillermaster.github.io/flashgame/sunset_gunslinger_v4.html',verify:'https://chillermaster.github.io/flashgame/sunset_gunslinger_verify.html',salt:'SUNSET-VS|HIGHNOON|LUCA',codeKey:'VSGUN',
+ name:()=>$('playerName').value.trim().slice(0,12),setName:v=>{$('playerName').value=v},sides:['방장','참가자'],
+ notes:['10라운드 동안 같은 신호 타이밍으로 겨룹니다. 각자 기기에서 잰 반응 시간이 더 빠른 쪽이 이깁니다.','신호 전에 쏘면 반칙패, 3초 안에 못 쏘면 패배입니다.'],
+ onStart:o=>{Object.assign(NET,{on:true,me:o.me,opp:o.oppName||'상대',seed:o.seed>>>0,round:1,my:{},op:{},w:0,l:0,d:0,sub:false,subAt:'',done:false});resetHistory();netUI(true);signal.textContent='준비!';hint.textContent=NET.opp+' 님과의 결투';NET.nt=setTimeout(netRound,1500);},
+ onMsg:d=>{if(!NET.on||NET.done)return;if(d.t==='shot'){const r=d.r|0;if(r<1||r>10)return;NET.op[r]=(d.v==='F'||d.v==='M')?d.v:Math.max(1,Math.min(3000,d.v|0));if(r===NET.round)netResolve();}else if(d.t==='resign')netFinish('상대 항복');},
+ onLost:()=>{if(!NET.on||NET.done)return;NET.sub=true;NET.subAt=NET.round+'라운드부터';MP.toast('상대와 연결이 끊겼어요 — 컴퓨터가 대신 겨룹니다');netHud();netResolve();},
+ onExit:()=>{NET.on=false;NET.done=true;clearTimers();clearTimeout(NET.nt);netUI(false);state='idle';round=1;wins=0;losses=0;resetHistory();signal.textContent='준비됐나?';hint.textContent='10라운드, 마지막까지 살아남아라.';shotCard.classList.remove('show');$('drawBtn').disabled=true;$('startBtn').textContent='결투 시작';updateHud();}});
+$('netBtn').addEventListener('click',()=>MP.open());
+window.__SG={NET,get state(){return state},shoot:()=>playerShoot()};
 showBest();updateHud();
 })();
 </script></body></html>

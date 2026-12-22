@@ -236,6 +236,7 @@ input[type=range]{width:100%;accent-color:#f3d38a}
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="rowen-net.js"></script>
 <script>
 (function(){
 'use strict';
@@ -547,7 +548,7 @@ function renderMySlots(){
   el.className=cls;el.style.borderColor=c?CARD[c].css:'';
   el.innerHTML=c?`<span class="ic">${CARD[c].icon}</span><span class="lb">${CARD[c].name}</span>`+(T.tm[i]?`<span class="tm">${T.tm[i]}</span>`:''):(!T.open?'<span class="ic">✖</span><span class="lb">빈손</span>':`<span class="num">${i+1}</span>`);}
 }
-function revealOpp(i,peek){const el=$('oppSlots').children[i],c=S.turn.op[i];el.className='slot flip'+(peek?' peek':'');el.style.borderColor=CARD[c].css;el.innerHTML=`<span class="ic">${CARD[c].icon}</span><span class="lb">${CARD[c].name}</span>`;}
+function revealOpp(i,peek){const el=$('oppSlots').children[i],c=S.turn.op[i];if(!c){el.className='slot flip empty';el.style.borderColor='';el.innerHTML='<span class="ic">✖</span><span class="lb">빈손</span>';return;}el.className='slot flip'+(peek?' peek':'');el.style.borderColor=CARD[c].css;el.innerHTML=`<span class="ic">${CARD[c].icon}</span><span class="lb">${CARD[c].name}</span>`;}
 function markCur(i){for(let k=0;k<3;k++){$('mySlots').children[k].classList.toggle('cur',k===i);$('oppSlots').children[k].classList.toggle('cur',k===i);}}
 function setSlotState(i,out){const m=$('mySlots').children[i],o=$('oppSlots').children[i];
  if(out==='tie'){m.classList.add('tie');o.classList.add('tie');}else if(out==='win'){m.classList.add('win');o.classList.add('lose');}else if(out==='lose'){m.classList.add('lose');o.classList.add('win');}}
@@ -558,7 +559,7 @@ function updHud(){
  $('oppHp').style.width=(op.hp/op.max*100)+'%';$('oppHpT').textContent=op.hp+'/'+op.max;
  let mb=`<span class="bdg">${c.passive}</span>`;if(S.combo>=2)mb+=`<span class="bdg cb">🔥 ${S.combo}연승</span>`;if(me.curse>0)mb+=`<span class="bdg cu">☠️ 저주 ${me.curse}</span>`;$('meBdg').innerHTML=mb;
  let ob=`<span class="bdg">${oc.passive}</span>`;if(op.curse>0)ob+=`<span class="bdg cu">☠️ 저주 ${op.curse}</span>`;$('oppBdg').innerHTML=ob;
- $('stgLbl').textContent=`제${S.stage+1}결투 · ${S.turnNo}턴`;
+ $('stgLbl').textContent=NET.on?`${NET.rd}판 (${NET.w}:${NET.l}) · ${S.turnNo}턴`:`제${S.stage+1}결투 · ${S.turnNo}턴`;
 }
 function setNames(){const c=CLASSES[S.cls],oc=CLASSES[S.opp.cls];
  $('meName').textContent=c.icon+' '+S.name;$('meSub').textContent=c.name;
@@ -578,26 +579,27 @@ function startGame(){
 }
 function setupDuel(){
  clearQ();S.turn=null;S.turnNo=0;
- const o=OPPS[S.stage];S.opp=o;const hp=Math.round(o.hp*DIFFS[S.diff].oppHp);
- S.op={hp,max:hp,curse:0};S.me.curse=0;
+ const o=NET.on?NET.foe:OPPS[S.stage];S.opp=o;const hp=NET.on?o.hp:Math.round(o.hp*DIFFS[S.diff].oppHp);
+ S.op={hp,max:hp,curse:0};S.me.curse=0;if(NET.on){S.me.hp=S.me.max;S.combo=0;}
  buildStage(o.st);spawnFighters();setNames();updHud();resetSlots();buildBeatRow();setCardsDim(true);
  $('tell').classList.remove('on');
  requestAnimationFrame(fitCamera);
  S.mode='duel';
- $('bn1').textContent=`제${S.stage+1}결투 · ${STAGES[o.st].name}`;
+ $('bn1').textContent=NET.on?`${NET.rd}판 · ${STAGES[o.st].name}`:`제${S.stage+1}결투 · ${STAGES[o.st].name}`;
  $('bn2').textContent=`${o.icon} ${o.name}`;
- $('bn3').innerHTML=`${o.title}<br>${o.quote}`+(S.stage===0?'<br><b style="color:#f3d38a">🔔 종이 울리면 1·2·3 박에 맞춰 카드를 내세요</b>':'');
+ $('bn3').innerHTML=`${o.title}<br>${o.quote}`+(S.stage===0||NET.on?'<br><b style="color:#f3d38a">🔔 종이 울리면 1·2·3 박에 맞춰 카드를 내세요</b>':'');
  $('banner').classList.add('show');SFX.bell();
  at(S.gt+2.6,()=>{$('banner').classList.remove('show');startTurn(S.gt+S.B*2);});
 }
 function startTurn(t0){
- const T={t0,my:[null,null,null],perf:[false,false,false],tm:['','',''],op:aiPick(),n:0,open:true,res:[],w:0};
+ const T={t0,my:[null,null,null],perf:[false,false,false],tm:['','',''],op:NET.on?[null,null,null]:aiPick(),opf:[false,false,false],n:0,open:true,res:[],w:0};
  S.turn=T;S.turnNo++;resetSlots();updHud();setCardsDim(false);
- $('tell').textContent=makeTell(T.op);$('tell').classList.add('on');
- if(S.cls==='archer'&&Math.random()<.35)revealOpp(0,true);
+ if(!NET.on){$('tell').textContent=makeTell(T.op);$('tell').classList.add('on');}
+ if(!NET.on&&S.cls==='archer'&&Math.random()<.35)revealOpp(0,true);
  const B=S.B;
  at(t0,()=>SFX.bell());
  for(let i=1;i<=3;i++)at(t0+i*B,()=>SFX.tick(i));
+ if(NET.on){at(t0+3.7*B,()=>{lockIn();netLock();});netPeek();return;}
  at(t0+3.7*B,lockIn);
  for(let i=0;i<3;i++){at(t0+(3.7+i)*B,()=>windup(i));at(t0+(4+i)*B,()=>impact(i));}
  at(t0+7*B,endTurn);
@@ -609,6 +611,7 @@ function play(c){
  const i=T.n++;T.my[i]=c;
  const d=S.gt-(T.t0+(i+1)*S.B),perf=Math.abs(d)<=.22*S.B;
  T.perf[i]=perf;T.tm[i]=perf?'정박':(d<0?'빠름':'늦음');
+ if(NET.on&&!NET.sub&&i===0&&S.opp.cls==='archer')MP.send({t:'peek',r:NET.rd,n:S.turnNo,c});
  if(perf){S.perfects++;addScore(10);SFX.perfect();}else SFX.snap();
  renderMySlots();
  const b=document.querySelector('.card.'+c);if(b){b.classList.add('pr');setTimeout(()=>b.classList.remove('pr'),90);}
@@ -621,11 +624,11 @@ function lockIn(){
 }
 function windup(i){
  const T=S.turn,a=T.my[i],b=T.op[i];
- const out=!a?(b==='D'?'safe':'lose'):a===b?'tie':beats(a,b)?'win':'lose';
+ const out=NET.on?netOut(a,b):!a?(b==='D'?'safe':'lose'):a===b?'tie':beats(a,b)?'win':'lose';
  T.res[i]=out;
  const dur=.95*S.B,imp=.3*S.B;
  FP.act={type:a||'none',t0:S.gt,dur,imp,counter:out==='win'&&a==='D'};
- FO.act={type:b,t0:S.gt,dur,imp,counter:out==='lose'&&!!a&&b==='D'};
+ FO.act={type:b||'none',t0:S.gt,dur,imp,counter:out==='lose'&&!!a&&b==='D'};
  projFor(FP,a,out==='win',FO,imp);projFor(FO,b,out==='lose',FP,imp);
  markCur(i);
 }
@@ -648,7 +651,7 @@ function impact(i){
   damage('op',d,a,perf);if(S.cls==='shaman')addCurse('op');
   popText(CARD[a].win+(perf?' 정박 일격!':''),perf?'#ffd84a':'#7dff9a');
  }else if(out==='lose'){
-  S.losses++;S.combo=0;damage('me',opDmg(b),b,false);if(S.opp.cls==='shaman')addCurse('me');
+  S.losses++;S.combo=0;damage('me',NET.on?netDmg(S.opp.cls,b,T.opf[i]):opDmg(b),b,NET.on&&!!T.opf[i]);if(S.opp.cls==='shaman')addCurse('me');
   popText(a?'피격!':'빈손! 피격','#ff6a5a');
  }else{S.combo=0;SFX.whiff();popText('빈손…','#bbbbbb');}
  updHud();
@@ -685,12 +688,14 @@ function endTurn(){
  const T=S.turn;
  if(T.w===3){S.sweeps++;addScore(300);miniText('🌟 완벽한 세 박자! 보너스');SFX.perfect();}
  SFX.rest();
+ if(NET.on){tickCurse('op');tickCurse('me');updHud();if(S.op.hp<=0&&S.me.hp<=0){netDuelEnd('D');return;}if(S.op.hp<=0){duelWon();return;}if(S.me.hp<=0){duelLost();return;}startTurn(T.t0+8*S.B);return;}
  tickCurse('op');if(S.op.hp<=0){updHud();duelWon();return;}
  tickCurse('me');if(S.me.hp<=0){updHud();duelLost();return;}
  updHud();
  startTurn(T.t0+8*S.B);
 }
 function duelWon(){
+ if(NET.on){netDuelEnd('W');return;}
  clearQ();if(S.turn)S.turn.open=false;setCardsDim(true);$('tell').classList.remove('on');
  FO.ko=true;FO.koT=S.gt;SFX.ko();flashScreen(.4);
  const bonus=addScore(1000*(S.stage+1)+500*(S.me.hp/S.me.max));
@@ -698,6 +703,7 @@ function duelWon(){
  at(S.gt+.5,()=>SFX.win());at(S.gt+1.7,()=>showBetween(bonus));
 }
 function duelLost(){
+ if(NET.on){netDuelEnd('L');return;}
  clearQ();if(S.turn)S.turn.open=false;setCardsDim(true);$('tell').classList.remove('on');
  FP.ko=true;FP.koT=S.gt;SFX.ko();S.mode='over';
  at(S.gt+.6,()=>SFX.lose());at(S.gt+1.9,()=>gameOver(false));
@@ -741,6 +747,7 @@ function copyRec(){
  if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(ok,fb);}else fb();
 }
 function togglePause(force){
+ if(NET.on){if(!NET.done&&force!==true){$('btnQuit').textContent='🏳 항복';$('pauseOv').classList.toggle('hidden',force===false?true:undefined);}return;}$('btnQuit').textContent=quitTxt;
  if(S.mode!=='duel')return;
  const p=force==null?!S.paused:force;if(p===S.paused)return;S.paused=p;$('pauseOv').classList.toggle('hidden',!p);
 }
@@ -848,6 +855,55 @@ function buildTitle(){
 }
 function updTempo(){const B=parseFloat($('tempoIn').value);$('tempoLbl').textContent=B.toFixed(2)+'초';$('mulLbl').textContent=`점수 배율 ×${calcM(S.diff,B).toFixed(2)} (난이도×템포)`;S.B=B;}
 
+/* ===== 친구 대전 ===== */
+const quitTxt=$('btnQuit').textContent;
+const NET={on:false,me:1,opp:'',seed:1,st:0,bo:3,B:.6,rd:1,w:0,l:0,d:0,foe:null,oppCls:null,cards:{},peek:{},log:[],cur:[],sub:false,subAt:'',done:false};
+function netOut(a,b){if(!a&&!b)return'safe';if(!a)return b==='D'?'safe':'lose';if(!b)return a==='D'?'safe':'win';return a===b?'tie':beats(a,b)?'win':'lose';}
+function netDmg(cls,c,perf){const d=CLASSES[cls].dmg[c];return perf?Math.round(d*1.5):d;}
+function netLock(){const T=S.turn;T.locked=true;if(!NET.sub)MP.send({t:'cards',r:NET.rd,n:S.turnNo,c:T.my,p:T.perf.map(x=>x?1:0)});netClash();
+ if(!T.clash)at(S.gt+.6,()=>{if(S.turn===T&&!T.clash)miniText('⏳ 상대의 패를 기다리는 중…');});}
+function netClash(){const T=S.turn;if(!T||!T.locked||T.clash||S.mode!=='duel')return;
+ let o=NET.cards[NET.rd+'-'+S.turnNo];if(!o&&NET.sub)o={c:aiPick(),p:[0,1,2].map(()=>Math.random()<.5?1:0)};if(!o)return;
+ T.clash=true;const ok=x=>x==='A'||x==='D'||x==='S';for(let i=0;i<3;i++){T.op[i]=ok(o.c&&o.c[i])?o.c[i]:null;T.opf[i]=!!(T.op[i]&&o.p&&o.p[i]);}
+ const enc=(c,f)=>!c?'-':f?c:c.toLowerCase();NET.cur.push(T.my.map((c,i)=>enc(c,T.perf[i])).join('')+T.op.map((c,i)=>enc(c,T.opf[i])).join(''));
+ const B=S.B,k=Math.max(0,Math.ceil((S.gt-(T.t0+3.75*B))/B));T.t0+=k*B;const t0=T.t0;
+ for(let i=0;i<3;i++){at(t0+(3.7+i)*B,()=>windup(i));at(t0+(4+i)*B,()=>impact(i));}
+ at(t0+7*B,endTurn);}
+function netPeek(){const T=S.turn;if(!T||S.cls!=='archer'||T.clash||S.mode!=='duel')return;const c=NET.peek[NET.rd+'-'+S.turnNo];if(!c||T.pk)return;T.pk=true;
+ if(MP.rng((NET.seed+NET.rd*977+S.turnNo*131)>>>0)()<.35){const keep=T.op[0];T.op[0]=c;revealOpp(0,true);T.op[0]=keep;}}
+function netDuelEnd(r){
+ clearQ();if(S.turn)S.turn.open=false;setCardsDim(true);$('tell').classList.remove('on');S.mode='over';
+ if(r==='W'||r==='D'){FO.ko=true;FO.koT=S.gt;}if(r==='L'||r==='D'){FP.ko=true;FP.koT=S.gt;}SFX.ko();flashScreen(.4);
+ if(r==='W')NET.w++;else if(r==='L')NET.l++;else NET.d++;NET.log.push(NET.cur.join(','));NET.cur=[];updHud();
+ at(S.gt+.6,()=>{r==='W'?SFX.win():SFX.lose();popText(r==='W'?'승리!':r==='L'?'패배…':'동시에 쓰러졌다!',r==='W'?'#ffd84a':'#ff8a7a');});
+ at(S.gt+2.4,()=>{if(NET.done)return;const need=Math.ceil(NET.bo/2);if(NET.w>=need||NET.l>=need||NET.w+NET.l+NET.d>=NET.bo){finishNet('');return;}NET.rd++;setupDuel();});}
+function finishNet(why){if(NET.done)return;NET.done=true;clearQ();S.mode='over';$('pauseOv').classList.add('hidden');$('banner').classList.remove('show');
+ const res=why==='항복'?'L':why==='상대 항복'?'W':NET.w>NET.l?'W':NET.w<NET.l?'L':'D',a=CLASSES[S.cls],b=CLASSES[S.opp.cls],t=Math.round(S.play);
+ MP.gameOver({res,why:why||`${NET.w}승 ${NET.l}패${NET.d?' '+NET.d+'무':''}`,me:NET.me,opp:NET.opp,big:NET.w+' : '+NET.l,
+  rows:[['내 결사',a.icon+' '+a.name],['상대 결사',b.icon+' '+b.name],['전적',`${NET.w}승 ${NET.l}패${NET.d?' '+NET.d+'무':''}`],['합',`승 ${S.wins} · 무 ${S.ties} · 패 ${S.losses}`],['정박',S.perfects+'번'],['최대 연승',S.maxCombo],['시간',t+'초']],
+  lines:[`🛡️ ${a.icon} ${a.name} vs ${b.icon} ${b.name}`,`⚔️ 합: 승 ${S.wins} · 무 ${S.ties} · 패 ${S.losses}`,`🎯 정박: ${S.perfects} · 🔥 최대 연승: ${S.maxCombo}`,`⏱️ 시간: ${t}초`],
+  stats:{mc:S.cls,oc:S.opp.cls,w:NET.w,l:NET.l,d:NET.d,pf:S.perfects,mx:S.maxCombo,t},moves:NET.log.join('/'),sub:NET.subAt});}
+MP.init({game:'threebeats',title:'맹약의 세 박자',emoji:'🔔',url:GAME_URL,verify:VERIFY_URL,salt:'ANSELMO-BELL-VS|THREE-BEATS|LUCA',codeKey:'VSBEATS',
+ name:()=>($('nameIn').value||'').replace(/[\r\n|]/g,' ').trim().slice(0,12),setName:v=>{$('nameIn').value=v;store.set('tb_name',v);},sides:['방장','참가자'],
+ mine:[{label:'내 결사',items:PLAYABLE.map(k=>({v:k,t:CLASSES[k].icon+' '+CLASSES[k].name,d:CLASSES[k].pdesc})),get:()=>S.cls,set:v=>{S.cls=v;buildTitle();}}],
+ options:[{key:'bo',label:'판 수',items:[{v:1,t:'단판'},{v:3,t:'3판 2선승'},{v:5,t:'5판 3선승'}],def:3},{key:'tp',label:'템포',items:[{v:75,t:'느림'},{v:60,t:'보통'},{v:50,t:'빠름'}],def:60},{key:'st',label:'무대',items:STAGES.map((s,i)=>({v:i,t:s.name})),def:0}],
+ notes:['결사는 각자 이 화면에서 고릅니다. 정박(박자에 딱 맞춤)은 두 사람 모두 피해 1.5배예요.','녹엽 궁수의 매의 눈은 상대가 첫 카드를 낸 순간 35% 확률로 보여 줍니다.'],
+ onStart:o=>{clearQ();Object.assign(NET,{on:true,me:o.me,opp:o.oppName||'상대',seed:o.seed>>>0,st:Math.max(0,Math.min(5,o.settings.st|0)),bo:[1,3,5].includes(o.settings.bo)?o.settings.bo:3,B:clamp((o.settings.tp||60)/100,.45,.8),rd:1,w:0,l:0,d:0,foe:null,oppCls:null,cards:{},peek:{},log:[],cur:[],sub:false,subAt:'',done:false});
+  MP.send({t:'cls',k:S.cls});S.mode='over';S.turn=null;const t0=Date.now(),me=NET;
+  const go=()=>{if(NET.done)return;if(!NET.oppCls&&Date.now()-t0<5000){setTimeout(go,60);return;}
+   const k=NET.oppCls||'knight',c=CLASSES[k];NET.foe={name:NET.opp,short:NET.opp,cls:k,st:NET.st,hp:c.hp,bias:{A:.34,D:.33,S:.33},rep:.15,adapt:.35,icon:c.icon,title:c.guild+' · '+c.name,quote:'"박자는 거짓말하지 않지."'};
+   S.name=MP.cleanName($('nameIn').value)||'모험가';S.B=NET.B;S.M=1;S.diff='normal';
+   Object.assign(S,{score:0,wins:0,ties:0,losses:0,perfects:0,combo:0,maxCombo:0,sweeps:0,cleared:0,hist:[],posHist:[[],[],[]],stage:0,play:0,paused:false});
+   const m=CLASSES[S.cls];S.me={hp:m.hp,max:m.hp,curse:0};$('scLbl').textContent='0';
+   ['titleOv','resOv','btwOv','pauseOv'].forEach(id=>$(id).classList.add('hidden'));$('hud').classList.remove('hidden');setupDuel();};go();},
+ onMsg:d=>{if(d.t==='cls'){NET.oppCls=PLAYABLE.includes(d.k)?d.k:'knight';return;}if(!NET.on||NET.done||NET.sub)return;
+  if(d.t==='cards'){NET.cards[(d.r|0)+'-'+(d.n|0)]={c:d.c,p:d.p};netClash();}
+  else if(d.t==='peek'){if(CARD[d.c]){NET.peek[(d.r|0)+'-'+(d.n|0)]=d.c;netPeek();}}
+  else if(d.t==='resign')finishNet('상대 항복');},
+ onLost:()=>{if(!NET.on||NET.done)return;NET.sub=true;NET.subAt=NET.rd+'판 '+Math.max(1,S.turnNo)+'턴부터';MP.toast('상대와 연결이 끊겼어요 — AI가 이어서 겨룹니다');netClash();},
+ onExit:()=>{NET.on=false;NET.done=true;$('banner').classList.remove('show');const B=parseFloat($('tempoIn').value);toTitle();S.B=B;}});
+window.__TB={S,NET,play:c=>play(c)};
+
 /* ===== 입력 ===== */
 document.querySelectorAll('.card').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();play(b.dataset.c);});b.addEventListener('contextmenu',e=>e.preventDefault());});
 const KEYS={a:'A',j:'A','1':'A',arrowleft:'A',s:'D',k:'D','2':'D',arrowdown:'D',d:'S',l:'S','3':'S',arrowright:'S'};
@@ -860,11 +916,12 @@ document.addEventListener('keydown',e=>{
  if((k===' '||k==='enter')&&S.paused){e.preventDefault();togglePause(false);return;}
  const c=KEYS[k];if(c){e.preventDefault();play(c);}
 });
+{const b=document.createElement('button');b.id='btnNet';b.className=$('btnStart').className;b.type='button';b.textContent='👥 친구와 대전';b.style.cssText='margin-top:8px;filter:hue-rotate(150deg)';$('btnStart').after(b);b.onclick=()=>{store.set('tb_name',($('nameIn').value||'').trim().slice(0,16));initAudio();MP.open();};}
 $('btnStart').onclick=startGame;
 $('tempoIn').addEventListener('input',updTempo);
 $('btnPause').addEventListener('click',()=>togglePause());
 $('btnResume').onclick=()=>togglePause(false);
-$('btnQuit').onclick=()=>{S.paused=false;$('pauseOv').classList.add('hidden');gameOver(false);};
+$('btnQuit').onclick=()=>{S.paused=false;$('pauseOv').classList.add('hidden');if(NET.on){if(!NET.done){if(!NET.sub)MP.send({t:'resign'});finishNet('항복');}return;}gameOver(false);};
 $('btnNext').onclick=nextDuel;
 $('btnCopy').onclick=copyRec;
 $('btnRetry').onclick=startGame;

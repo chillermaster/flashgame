@@ -10,12 +10,22 @@ button{margin-top:10px;padding:12px 18px;border:0;border-radius:10px;font-weight
 <p><small>블로그 댓글에서 기록을 여러 줄 붙여넣어도 한 줄씩 검증합니다.</small></p>
 <textarea id="in" placeholder="[석양의 총잡이 기록] 이름 / 3라운드 / 0.215초 / SG-XXXXXXX"></textarea>
 <button id="go">검증하기</button><div id="out"></div></div>
+<script src="rowen-net.js"></script>
 <script>
 const cpuTimes=[760,700,640,590,530,460,370,290,220,165];
 function makeCode(name,r,ms){const p=`SG2|${name.trim()}|${r}|${ms}`;let h=2166136261;for(let i=0;i<p.length;i++){h^=p.charCodeAt(i);h=Math.imul(h,16777619)}return 'SG-'+(h>>>0).toString(36).toUpperCase().padStart(7,'0')}
 const esc=t=>t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 document.getElementById('go').onclick=()=>{
  const out=document.getElementById('out');out.innerHTML='';
+ const __vs=MP.verifyVs(document.getElementById('in').value,{codeKey:'VSGUN',salt:'SUNSET-VS|HIGHNOON|LUCA',game:'gunslinger',sides:['방장','참가자'],
+ statRows:p=>[['전적',`${p.st.w}승 ${p.st.l}패 ${p.st.d}무`]],
+ check:p=>{const r={bad:[],good:[]},A=String(p.st.a||'').split(','),B=String(p.st.b||'').split(','),pv=v=>v==='F'||v==='M'?v:+v,
+  cmp=(a,b)=>{if(a==='F'&&b==='F')return 0;if(a==='F')return -1;if(b==='F')return 1;if(a==='M'&&b==='M')return 0;if(a==='M')return -1;if(b==='M')return 1;return a<b?1:a>b?-1:0};
+  let w=0,l=0,d=0,n=0;for(let i=0;i<10;i++){if(A[i]===''||B[i]===''||A[i]==null||B[i]==null)continue;const a=pv(A[i]),b=pv(B[i]);if((typeof a==='number'&&!(a>=1&&a<=3000))||(typeof b==='number'&&!(b>=1&&b<=3000))){r.bad.push((i+1)+'라운드 반응 시간이 범위를 벗어났습니다.');return r}
+   const c=cmp(a,b);if(c>0)w++;else if(c<0)l++;else d++;n++;if(typeof a==='number'&&a<90)r.warn=(r.warn||[]).concat([(i+1)+'라운드 반응 '+a+'ms — 사람이 내기 어려운 속도입니다.']);}
+  if(w!==p.st.w||l!==p.st.l||d!==p.st.d)r.bad.push('라운드별 반응 시간으로 다시 계산한 전적이 기록과 다릅니다.');
+  if(!/항복/.test(p.why)&&n===10){const ex=w>l?'W':w<l?'L':'D';if(ex!==p.res)r.bad.push('전적과 결과가 맞지 않습니다.')}
+  if(!r.bad.length)r.good.push(n+'라운드 반응 시간으로 전적을 다시 계산했고 기록과 일치합니다.');return r}});if(__vs){out.innerHTML=__vs;return}
  const re=/\[석양의 총잡이 기록\]\s*(.+?)\s*\/\s*(\d+)라운드\s*\/\s*(\d+\.\d{3})초\s*\/\s*(SG-[0-9A-Z]+)/g;
  let m,n=0;const txt=document.getElementById('in').value;
  while((m=re.exec(txt))){n++;

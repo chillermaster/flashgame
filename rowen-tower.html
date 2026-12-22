@@ -107,6 +107,7 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.5 ui-monospace,Menlo,C
     <div class="logo"><h1>수호탑<br>사성결계</h1><p>해의 결계석 네 개를 먼저 한 줄로 이으면 이깁니다</p></div>
     <label class="field">마법사 이름 <input id="iName" maxlength="12" placeholder="무명 마법사" autocomplete="off"></label>
     <div class="flist" id="flist"></div>
+    <button class="btn" id="bNet" style="width:100%;margin-top:10px;font-weight:700">👥 친구와 대전</button>
     <details>
       <summary>대국 규칙</summary>
       <ul>
@@ -235,6 +236,7 @@ return {search:search};
 })();
 if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope){onmessage=function(e){var m=e.data;postMessage({id:m.id,move:AI.search(m.cells,m.me,m.maxDepth,m.timeMs,m.rand,m.level)})}}
 </script>
+<script src="rowen-net.js"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -666,11 +668,11 @@ function makeBlock(c,r){const g=new THREE.Group();const y=r+0.5;g.position.set(c
  for(let rr=0;rr<r;rr++)sealGroup.add(mesh(new THREE.BoxGeometry(0.86,0.92,0.04),MB(0x0b0910,{transparent:true,opacity:0.5}),c-3,rr+0.5,-0.4,false));
  return B}
 function setupGimmicks(){
- const st=STAGE,colsUsed=new Set();
- for(let i=0;i<st.blocks;i++){let c,t=0;do{c=Math.floor(Math.random()*COLS)}while((colsUsed.has(c)||(c===3&&st.blocks<3))&&t++<30);colsUsed.add(c);const r=Math.floor(Math.random()*3);
+ const st=STAGE,colsUsed=new Set(),RND=G.vs==='net'?MP.rng((G.seed+G.round*7919)>>>0):Math.random;
+ for(let i=0;i<st.blocks;i++){let c,t=0;do{c=Math.floor(RND()*COLS)}while((colsUsed.has(c)||(c===3&&st.blocks<3))&&t++<30);colsUsed.add(c);const r=Math.floor(RND()*3);
   G.grid[c][r]=3;G.heights[c]=r+1;G.blocks.push(makeBlock(c,r))}
  const cand=[];for(let c=0;c<COLS;c++)for(let r=G.heights[c];r<5;r++)cand.push([c,r]);
- for(let i=0;i<st.stars&&cand.length;i++){const k=Math.floor(Math.random()*cand.length),[c,r]=cand.splice(k,1)[0];G.starCells.push(makeStar(c,r));for(let j=cand.length-1;j>=0;j--)if(Math.abs(cand[j][0]-c)+Math.abs(cand[j][1]-r)<2)cand.splice(j,1)}}
+ for(let i=0;i<st.stars&&cand.length;i++){const k=Math.floor(RND()*cand.length),[c,r]=cand.splice(k,1)[0];G.starCells.push(makeStar(c,r));for(let j=cand.length-1;j>=0;j--)if(Math.abs(cand[j][0]-c)+Math.abs(cand[j][1]-r)<2)cand.splice(j,1)}}
 function starAt(c,r){return G.starCells.find(s=>s.alive&&s.c===c&&s.r===r)}
 function hitStar(c,r,p){const s=starAt(c,r);if(!s)return;s.alive=false;const x=c-3,y=r+0.5;
  if(p===1){G.rs.stars++;G.stars++;SND.star();burst(x,y,0.4,0xffe08a,26,5,0.45,0.9,1);ring(x,y,0.4,0xffe08a,0.3,2.2,0.6);popAt(x,y+0.6,0.5,'+'+Math.round(250*MULT[G.d])+' ★');updateHUD()}
@@ -685,7 +687,8 @@ function updBubbles(){const now=performance.now();for(const k in bub){const b=bu
 function popAt(x,y,z,text,bad){const [sx,sy]=proj(x,y,z);const d=document.createElement('div');d.className='pop'+(bad?' bad':'');d.textContent=text;d.style.left=sx+'px';d.style.top=sy+'px';document.body.appendChild(d);setTimeout(()=>d.remove(),1400)}
 let bnTimer=0;
 function banner(t,s,ms){$('bnT').textContent=t;$('bnS').textContent=s||'';const b=$('banner');b.classList.add('on');clearTimeout(bnTimer);bnTimer=setTimeout(()=>b.classList.remove('on'),ms||1500)}
-function setTip(m){const t=$('tip');if(!m){t.style.opacity='0';return}t.style.opacity='1';t.className=m===1?'me':'foe';t.textContent=m===1?'기둥을 눌러 결계석을 던지세요':josa(STAGE.short,'이','가')+' 주문을 외는 중…'}
+function foeShort(){return G.vs==='net'?G.opp:STAGE.short}
+function setTip(m){const t=$('tip');if(!m){t.style.opacity='0';return}t.style.opacity='1';t.className=m===1?'me':'foe';t.textContent=m===1?'기둥을 눌러 결계석을 던지세요':josa(foeShort(),'이','가')+' 주문을 외는 중…'}
 const fmt=n=>n.toLocaleString('en-US');
 const fmtT=s=>Math.floor(s/60)+'분 '+String(s%60).padStart(2,'0')+'초';
 function roundPts(r){return r.r==='W'?1000+Math.max(0,21-r.s)*60:r.r==='D'?300:0}
@@ -694,10 +697,10 @@ function calcScore(d,res,rounds,stars,think){let raw=0;for(const r of rounds)raw
 function liveScore(){let raw=G.stars*250;for(const r of G.rounds)raw+=roundPts(r);return Math.round(raw*MULT[G.d])}
 function playerName(){return($('iName').value.trim().replace(/[~\n\r]/g,'')||'무명 마법사').slice(0,12)}
 function updateHUD(){
- $('foeEmb').textContent=G.d+1;$('foeName').textContent=STAGE.foe;$('foeSub').textContent=STAGE.lv+' · '+STAGE.place+' · ×'+MULT[G.d];
+ $('foeEmb').textContent=G.d+1;$('foeName').textContent=G.vs==='net'?G.opp:STAGE.foe;$('foeSub').textContent=G.vs==='net'?'👥 친구 대전 · '+STAGE.place:STAGE.lv+' · '+STAGE.place+' · ×'+MULT[G.d];
  $('meName').textContent=playerName();$('meSub').textContent='별탑 학회 수호마법사 · 제'+Math.max(1,G.round)+'국';
  [...$('foePips').children].forEach((p,i)=>p.classList.toggle('on',i<G.wins[1]));[...$('mePips').children].forEach((p,i)=>p.classList.toggle('on',i<G.wins[0]));
- $('meScore').innerHTML=fmt(liveScore())+'<small>점수</small>'}
+ $('meScore').innerHTML=G.vs==='net'?G.wins[0]+' : '+G.wins[1]+'<small>전적</small>':fmt(liveScore())+'<small>점수</small>'}
 
 /* ---------- ghost & hover ---------- */
 const ghost=new THREE.Group();{const gm=new THREE.MeshBasicMaterial({color:P_STONE.body,transparent:true,opacity:0.45,depthWrite:false});ghost.add(new THREE.Mesh(GEO.stone,gm));ghost.add(new THREE.Mesh(GEO.coreP,new THREE.MeshBasicMaterial({color:P_STONE.core,transparent:true,opacity:0.6,depthWrite:false})));const gl=glowSprite(0xffd25a,1.3,0.4);ghost.add(gl)}
@@ -730,13 +733,13 @@ function askAI(){const cells=[];for(let c=0;c<COLS;c++)for(let r=0;r<ROWS;r++)ce
 /* ---------- turn flow ---------- */
 let menuOpen=false;
 function canPlay(){return G.phase==='play'&&G.turn===1&&!G.busy&&!menuOpen}
-function nextTurn(){if(G.phase!=='play')return;updateHUD();if(G.turn===1){G.busy=false;G.thinkStart=performance.now();setTip(1)}else aiTurn()}
+function nextTurn(){if(G.phase!=='play')return;updateHUD();if(G.turn===1){G.busy=false;G.thinkStart=performance.now();setTip(1)}else if(G.vs==='net'&&!G.sub){G.busy=true;G.waitR=true;setTip(2);procRemote()}else aiTurn()}
 async function aiTurn(){G.busy=true;setTip(2);setAnim(WA,'chant');say('A',STAGE.chant,1300,true);SND.chant(2);const t0=performance.now();
  let mv=await askAI();const el=performance.now()-t0;if(el<800)await wait(800-el);if(G.phase!=='play')return;
  if(!(mv>=0&&mv<COLS&&G.heights[mv]<ROWS)){mv=[3,2,4,1,5,0,6].find(c=>G.heights[c]<ROWS)}dropMove(mv,2)}
 function playerDrop(c){if(!canPlay())return;if(G.heights[c]>=ROWS){SND.buzz();ring(c-3,6.62,0,0xff5a5a,0.3,1,0.3,true);shake(0.1);return}
- G.think+=(performance.now()-G.thinkStart)/1000;G.busy=true;setTip(0);setHover(-1);setAnim(WP,'chant');say('P',P_CHANT,1100,true);SND.chant(1);setTimeout(()=>dropMove(c,1),380)}
-function dropMove(c,p){const r=G.heights[c];G.grid[c][r]=p;G.heights[c]++;if(p===1)G.rs.stones++;throwStone(p,c,r,()=>afterMove(c,r,p))}
+ G.think+=(performance.now()-G.thinkStart)/1000;G.busy=true;setTip(0);setHover(-1);if(G.vs==='net'&&!G.sub)MP.send({t:'mv',c,rd:G.round,n:G.mvN});setAnim(WP,'chant');say('P',P_CHANT,1100,true);SND.chant(1);setTimeout(()=>dropMove(c,1),380)}
+function dropMove(c,p){const r=G.heights[c];G.mvN++;G.log.push(c);G.grid[c][r]=p;G.heights[c]++;if(p===1)G.rs.stones++;throwStone(p,c,r,()=>afterMove(c,r,p))}
 function findLine(c,r,p){const D=[[1,0],[0,1],[1,1],[1,-1]],set=new Map();let main=null;
  for(const[dc,dr]of D){const L=[[c,r]];let cc=c+dc,rr=r+dr;while(inb(cc,rr)&&G.grid[cc][rr]===p){L.push([cc,rr]);cc+=dc;rr+=dr}cc=c-dc;rr=r-dr;while(inb(cc,rr)&&G.grid[cc][rr]===p){L.unshift([cc,rr]);cc-=dc;rr-=dr}
   if(L.length>=4){L.forEach(q=>set.set(q[0]+','+q[1],q));if(!main||L.length>main.length)main=L}}
@@ -752,7 +755,7 @@ async function roundWin(p,res){
  ws.forEach(s=>s.charge=true);const winner=p===1?WP:WA,loser=p===1?WA:WP;
  G.charging={v:C,color,len:d.length()+0.9,ws,w:null,t0:performance.now(),ct:0};
  SND.charge();ring(C.x,C.y,0.35,color,0.3,2.8,0.9);ws.forEach(s=>ring(s.g.position.x,s.g.position.y,0.35,color,0.2,1.3,0.6));
- banner('결계 완성!',p===1?'네 개의 해가 이어졌다':josa(STAGE.short,'의','의')+' 결계가 이어졌다',1800);
+ banner('결계 완성!',p===1?'네 개의 해가 이어졌다':josa(foeShort(),'의','의')+' 결계가 이어졌다',1800);
  await wait(800);
  setAnim(winner,'cast');winner.firePose=p===1?-2.3:-1.05;G.charging.w=winner;G.charging.ct=performance.now();SND.cast();
  say(p===1?'P':'A',p===1?'해의 맹약이여 · 꿰뚫어라!':STAGE.chant,1800,true);
@@ -766,7 +769,7 @@ async function roundWin(p,res){
  setAnim(loser,'hit');
  await wait(380);
  explodeBoard(C,ws,color);shake(1.1);SND.thud(1,true);
- setTimeout(()=>{say('A',p===1?STAGE.lines[2]:STAGE.lines[1],2200,false);p===1?SND.fan():SND.sad()},600);
+ setTimeout(()=>{if(G.vs!=='net')say('A',p===1?STAGE.lines[2]:STAGE.lines[1],2200,false);p===1?SND.fan():SND.sad()},600);
  await wait(2400);finishRound(p===1?'W':'L')}
 function explodeBoard(C,ws,color){
  for(const s of allStones.slice()){if(s.state!=='set')continue;const p=s.g.position;
@@ -779,33 +782,68 @@ function explodeBoard(C,ws,color){
  for(const st of G.starCells){if(st.alive)burst(st.g.position.x,st.g.position.y,0.2,0xffe08a,10,3,0.3,0.6,0);scene.remove(st.g)}G.starCells=[];
  while(sealGroup.children.length)sealGroup.remove(sealGroup.children[0]);
  ring(C.x,C.y,0.4,color,0.4,8,0.8);ring(C.x,C.y,0.4,0xffffff,0.2,4.5,0.5);burst(C.x,C.y,0.5,color,70,10,0.6,1.1,2);burst(C.x,C.y,0.5,0xffffff,24,6,0.45,0.5,0)}
-async function roundDraw(){G.phase='end';setTip(0);SND.draw();banner('균형','탑이 가득 찼습니다',1300);setAnim(WA,'shrug');setAnim(WP,'shrug');say('A','…균형이로군.',1800);
+async function roundDraw(){G.phase='end';setTip(0);SND.draw();banner('균형','탑이 가득 찼습니다',1300);setAnim(WA,'shrug');setAnim(WP,'shrug');if(G.vs!=='net')say('A','…균형이로군.',1800);
  const list=allStones.filter(s=>s.state==='set');list.forEach((s,i)=>setTimeout(()=>{const p=s.g.position;burst(p.x,p.y,0.3,s.colHex,8,2.5,0.35,0.7,-1);removeBody(s);s.state='fade';s.ft=0},300+i*45));
  await wait(300+list.length*45+1100);finishRound('D')}
 function matchOver(){const w=G.wins[0],l=G.wins[1];if(w>=2)return 'W';if(l>=2)return 'L';if(G.rounds.length>=3)return w>l?'W':w<l?'L':'D';return null}
 function finishRound(res){
- const rec={r:res,s:G.rs.stones};G.rounds.push(rec);if(res==='W')G.wins[0]++;else if(res==='L')G.wins[1]++;
+ if(G.vs==='net'&&G.netDone)return;
+ const rec={r:res,s:G.rs.stones};if(G.vs==='net'){rec.f=G.firstT;rec.m=G.log.join('');rec.st=G.rs.stars}G.rounds.push(rec);if(res==='W')G.wins[0]++;else if(res==='L')G.wins[1]++;
  const mo=matchOver();if(mo)G.tEnd=performance.now();updateHUD();
+ if(G.vs==='net'&&mo){setTimeout(()=>finishNet(mo,''),900);return}
  const pts=Math.round((roundPts(rec)+G.rs.stars*250)*MULT[G.d]);
  $('rdT').textContent='제'+G.round+'국 '+(res==='W'?'승리':res==='L'?'패배':'무승부');
- $('rdS').textContent=res==='W'?'해의 결계가 완성되었습니다':res==='L'?josa(STAGE.short,'의','의')+' 결계가 먼저 완성되었습니다':'탑이 가득 차 아무도 잇지 못했습니다';
+ $('rdS').textContent=res==='W'?'해의 결계가 완성되었습니다':res==='L'?josa(foeShort(),'의','의')+' 결계가 먼저 완성되었습니다':'탑이 가득 차 아무도 잇지 못했습니다';
  const rows=[['던진 결계석',rec.s+'개'],['맹약의 별',G.rs.stars+'개'],['이번 국 점수','+'+fmt(pts)],['전적',G.wins[0]+'승 '+G.wins[1]+'패'+(G.rounds.length-G.wins[0]-G.wins[1]?' '+(G.rounds.length-G.wins[0]-G.wins[1])+'무':'')]];
  $('rdDl').innerHTML=rows.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
  $('rdNext').textContent=mo?'대국 결과 보기':'다음 국 시작';$('rdNext').onclick=()=>{SND.click();$('sRound').classList.add('hidden');mo?endMatch(mo):startRound()};
+ if(G.vs==='net'){const id=G.netId;$('rdNext').textContent='다음 국 시작 (곧 자동 시작)';clearTimeout(G.rdT);G.rdT=setTimeout(()=>{if(G.netId===id&&G.phase==='end'&&!$('sRound').classList.contains('hidden'))$('rdNext').click()},3500)}
  $('sRound').classList.remove('hidden');setTimeout(()=>$('rdNext').focus(),50)}
 async function startRound(){
  G.round++;G.phase='intro';G.busy=true;clearBoard();G.rs={stones:0,stars:0};resetWizard(WP);resetWizard(WA);
- G.turn=G.round%2===1?1:2;updateHUD();setupGimmicks();
- banner('제'+G.round+'국',G.turn===1?'당신이 먼저 던집니다':josa(STAGE.short,'이','가')+' 먼저 던집니다',1500);
- if(G.round===1)setTimeout(()=>say('A',STAGE.lines[0],2600),500);
+ G.turn=G.round%2===1?1:2;if(G.vs==='net')G.turn=(G.round%2===1)===(G.me===1)?1:2;G.mvN=0;G.log=[];G.firstT=G.turn;updateHUD();setupGimmicks();
+ banner('제'+G.round+'국',G.turn===1?'당신이 먼저 던집니다':josa(foeShort(),'이','가')+' 먼저 던집니다',1500);
+ if(G.round===1&&G.vs!=='net')setTimeout(()=>say('A',STAGE.lines[0],2600),500);
  await wait(1500);if(G.phase!=='intro')return;G.phase='play';nextTurn()}
-function startMatch(d){
- G.d=d;STAGE=STAGES[d];LS.set('rowentower_name',$('iName').value.trim());LS.set('rowentower_last',d);
+function startMatch(d,o){
+ o=o||{};G.vs=o.vs||'ai';G.me=o.me||1;G.opp=o.oppName||'';G.seed=o.seed>>>0;G.sub=false;G.subAt='';G.rq=[];G.waitR=false;G.netDone=false;G.netId=(G.netId||0)+1;clearTimeout(G.rdT);
+ G.d=d;STAGE=STAGES[d];LS.set('rowentower_name',$('iName').value.trim());if(G.vs!=='net')LS.set('rowentower_last',d);
  document.documentElement.style.setProperty('--foe',STAGE.css);buildEnv(STAGE,d);setFoeWizard();
  G.round=0;G.wins=[0,0];G.rounds=[];G.stars=0;G.think=0;G.t0=performance.now();G.tEnd=0;
  ['sTitle','sRes','sRound','sMenu'].forEach(id=>$(id).classList.add('hidden'));$('hud').classList.remove('hidden');menuOpen=false;
  frame();startRound();cv.focus({preventScroll:true})}
 function setFoeWizard(){if(WA)scene.remove(WA.g);WA=makeWizard(STAGE.wiz);WA.g.position.set(0,6.43,-1.2);scene.add(WA.g)}
+
+/* ---------- friend match ---------- */
+function procRemote(){
+ while(G.rq.length&&G.rq[0].rd<G.round)G.rq.shift();
+ if(G.phase!=='play'||!G.waitR||!G.rq.length||G.rq[0].rd!==G.round)return;
+ const d=G.rq[0];if(d.n!==G.mvN)return;G.rq.shift();
+ const c=d.c|0;if(!(c>=0&&c<COLS&&G.heights[c]<ROWS)){MP.toast('상대 수가 이 판과 맞지 않아요');return}
+ G.waitR=false;setAnim(WA,'chant');SND.chant(2);setTimeout(()=>dropMove(c,2),300)}
+function finishNet(res,why){
+ if(G.netDone)return;G.netDone=true;G.phase='over';setTip(0);setHover(-1);clearTimeout(G.rdT);['sRound','sMenu'].forEach(id=>$(id).classList.add('hidden'));menuOpen=false;
+ const w=G.wins[0],l=G.wins[1],dr=G.rounds.length-w-l;
+ const per=G.rounds.map((r,i)=>(i+1)+'국 '+(r.r==='W'?'승':r.r==='L'?'패':'무')+' '+r.s+'수').join(' · ')||'—';
+ if(res==='W'){setAnim(WP,'cheer');SND.fan()}else if(res==='L'){setAnim(WA,'cheer');SND.sad()}
+ MP.gameOver({res,why:why||(w+'승 '+l+'패'+(dr?' '+dr+'무':'')),me:G.me,opp:G.opp,big:w+' : '+l,
+  rows:[['전장',STAGE.place],['국별',per],['맹약의 별',G.stars+'개']],
+  lines:['📜 국별: '+per,'⭐ 맹약의 별: '+G.stars+'개'],
+  stats:{w,l,dr,stars:G.stars,seed:G.seed,r:G.rounds.map(r=>({r:r.r,s:r.s,f:r.f,m:r.m,st:r.st}))},
+  sub:G.subAt})}
+MP.init({game:'tower',title:'수호탑 사성결계',emoji:'🏰',url:GAME_URL,verify:VERIFY_URL,salt:'rowentower-vs/luca/v1#e51b',codeKey:'VSTOWER',
+ name:()=>$('iName').value.trim().replace(/[~\n\r]/g,'').slice(0,12),setName:v=>{$('iName').value=v;LS.set('rowentower_name',v)},
+ sides:['선공 마법사','후공 마법사'],
+ options:[{key:'d',label:'전장',items:STAGES.map((s,i)=>({v:i,t:s.place,d:'봉인석 '+s.blocks+' · 별 '+s.stars})),def:0}],
+ notes:['3국 2선승제 — 홀수 국은 선공 마법사, 짝수 국은 후공 마법사가 먼저 던집니다.','봉인석과 맹약의 별 위치는 두 사람에게 똑같이 놓입니다.'],
+ onStart:o=>{startMatch(o.settings.d|0,{vs:'net',me:o.me,seed:o.seed,oppName:o.oppName})},
+ onMsg:d=>{if(G.vs!=='net'||G.phase==='over'||G.sub)return;
+  if(d.t==='mv'){G.rq.push({c:d.c|0,rd:d.rd|0,n:d.n|0});procRemote()}else if(d.t==='resign')finishNet('W','상대 항복')},
+ onLost:()=>{if(G.vs!=='net'||G.phase==='over'||G.netDone)return;G.sub=true;G.subAt=G.round+'국 '+(G.mvN+1)+'수째부터';G.rq=[];MP.toast('상대와 연결이 끊겼어요 — AI가 이어서 둡니다');
+  if(G.waitR){G.waitR=false;aiTurn()}},
+ onExit:()=>{G.vs='ai';G.netId=(G.netId||0)+1;toTitle()}});
+$('bNet').onclick=()=>{SND.init();SND.click();MP.open()};
+window.__TW={get G(){return G},drop:c=>playerDrop(c),canPlay:()=>canPlay()};
 
 /* ---------- record ---------- */
 const SALT='rowentower/luca/v1#4c1e-a73d';
@@ -870,7 +908,8 @@ document.addEventListener('gesturestart',e=>e.preventDefault());
 $('bSnd').onclick=()=>{SND.init();const on=SND.toggle();$('bSnd').textContent=on?'🔊':'🔇'};$('bSnd').textContent=SND.on?'🔊':'🔇';
 $('bMenu').onclick=()=>{if(G.phase==='title'||G.phase==='over')return;SND.click();menuOpen=true;if(G.phase==='play'&&G.turn===1&&!G.busy)G.think+=(performance.now()-G.thinkStart)/1000;$('sMenu').classList.remove('hidden')};
 $('mResume').onclick=()=>{menuOpen=false;G.thinkStart=performance.now();$('sMenu').classList.add('hidden')};
-$('mQuit').onclick=()=>{SND.click();toTitle()};
+$('mQuit').onclick=()=>{SND.click();if(G.vs==='net'&&G.phase!=='over'){menuOpen=false;$('sMenu').classList.add('hidden');if(!G.sub)MP.send({t:'resign'});finishNet('L','항복');return}toTitle()};
+$('bMenu').addEventListener('click',()=>{$('mQuit').textContent=G.vs==='net'?'🏳 항복하기':'대국 포기하고 나가기'});
 $('rCopy').onclick=()=>copyText($('rec').textContent);
 $('rRetry').onclick=()=>{SND.click();startMatch(G.d)};$('rBack').onclick=()=>{SND.click();toTitle()};
 $('iName').value=LS.get('rowentower_name','');

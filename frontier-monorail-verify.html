@@ -42,6 +42,172 @@ a{color:var(--red)}
  최종 현상금 = 결투 합계 × 디버프 배율 (5전 전승 ×1.2)<br>상대 기본 현상금 — Lv.1 $100 · Lv.2 $200 · Lv.3 $350 · Lv.4 $500<br>
  <a href="https://chillermaster.github.io/flashgame/frontier-monorail.html" target="_blank" rel="noopener">🚂 게임 하러 가기</a></div>
 </div></div>
+<script src="rowen-net.js"></script>
+<script>
+/*ENGINE-START*/
+var ROWS=17,COLS=18,NC=ROWS*COLS,SR=8,SC=8;
+var DR=[-1,0,1,0],DC=[0,1,0,-1],BIT=[1,2,4,8];
+var MASKS=[10,5,3,6,12,9]; // ━ ┃ ┗ ┏ ┓ ┛
+var ST1=SR*COLS+SC,ST2=ST1+1,TOTAL_TILES=16;
+var NB=new Int16Array(NC*4);
+(function(){for(var i=0;i<NC;i++){var r=(i/COLS)|0,c=i%COLS;for(var d=0;d<4;d++){var rr=r+DR[d],cc=c+DC[d];NB[i*4+d]=(rr<0||rr>=ROWS||cc<0||cc>=COLS)?-1:rr*COLS+cc;}}})();
+function man(a,b){return Math.abs(((a/COLS)|0)-((b/COLS)|0))+Math.abs(a%COLS-b%COLS);}
+function newBoard(){var m=new Uint8Array(NC);m[ST1]=10;m[ST2]=10;return m;}
+function countTiles(m){var n=0;for(var i=0;i<NC;i++)if(m[i])n++;return n;}
+function rng32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function consistent(t,e,mask){for(var k=0;k<4;k++){var q=NB[e*4+k],o=mask&BIT[k];if(q<0){if(o)return false;continue;}var w=t[q];if(w){if((o?1:0)!==((w&BIT[(k+2)&3])?1:0))return false;}}return true;}
+function analyze(m){
+  for(var i=0;i<NC;i++){var v=m[i];if(!v)continue;for(var d=0;d<4;d++){var q=NB[i*4+d],o=v&BIT[d];if(q<0){if(o)return{bad:1,why:'edge',a:i};continue;}var w=m[q];if(w&&((o?1:0)!==((w&BIT[(d+2)&3])?1:0)))return{bad:1,why:'mismatch',a:i,b:q};}}
+  var comp=new Int16Array(NC);comp.fill(-1);var chains=[],S=-1;
+  for(var i=0;i<NC;i++){if(!m[i]||comp[i]>=0)continue;var id=chains.length,stack=[i],ends=[],tiles=[],st=false;comp[i]=id;
+    while(stack.length){var x=stack.pop();tiles.push(x);if(x===ST1||x===ST2)st=true;var v=m[x];
+      for(var d=0;d<4;d++){if(!(v&BIT[d]))continue;var q=NB[x*4+d];if(m[q]){if(comp[q]<0){comp[q]=id;stack.push(q);}}else ends.push({cell:q,dir:(d+2)&3,tile:x,od:d});}}
+    if(st)S=id;chains.push({id:id,ends:ends,st:st,tiles:tiles});}
+  for(var c=0;c<chains.length;c++){if(chains[c].ends.length===0){if(chains.length===1)return{complete:1,chains:chains,S:S};return{bad:1,why:'closed',chain:c};}}
+  return{chains:chains,S:S};
+}
+function isComplete(m){return !!analyze(m).complete;}
+/* solve: does a completion exist using <=min(R,maxNew) more tiles?  returns {ok,tiles,aborted,nodes} */
+function solve(m,R,opt){
+  opt=opt||{};var A=analyze(m);
+  if(A.bad)return{ok:false,why:A.why};
+  if(A.complete)return{ok:true,tiles:[]};
+  var maxNew=Math.min(R,opt.maxNew==null?R:opt.maxNew);if(maxNew<=0)return{ok:false,why:'budget'};
+  var chains=A.chains,S=chains[A.S],nC=chains.length,endMap={},P=countTiles(m)-2;
+  for(var c=0;c<nC;c++){var E=chains[c].ends;for(var e=0;e<E.length;e++)endMap[E[e].tile*4+E[e].od]=[c,e];}
+  var t=new Uint8Array(m),vis=new Uint8Array(nC);vis[S.id]=1;var left=nC-1;
+  var flip=opt.rand&&opt.rand()<0.5?1:0,head=S.ends[flip],tail=S.ends[1-flip];
+  var nodes=0,cap=opt.cap||400000,aborted=false,path=[],rnd=opt.rand||null,found=null;
+  var pc=[],po=[],pd=[];
+  function lb(e){
+    pc.length=0;po.length=0;pd.length=0;pc.push(e);po.push(-1);pd.push(-1);
+    for(var c=0;c<nC;c++){if(vis[c])continue;var E=chains[c].ends;pc.push(E[0].cell,E[1].cell);po.push(c,c);pd.push(E[0].dir,E[1].dir);}
+    pc.push(tail.cell);po.push(-2);pd.push(tail.dir);
+    var n=pc.length,sum=0;
+    for(var a=0;a<n;a++){
+      if(a>0){var alive=false,cell=pc[a];
+        for(var k=0;k<4&&!alive;k++){if(k===pd[a])continue;var q=NB[cell*4+k];if(q<0)continue;var w=t[q];if(!w||q===e)alive=true;else if(w&BIT[(k+2)&3])alive=true;}
+        if(!alive)return 999;}
+      var md=999;
+      for(var b=0;b<n;b++){if(b===a)continue;var oa=po[a],ob=po[b];
+        if(oa>=0&&oa===ob)continue;
+        if(n>2&&((oa===-1&&ob===-2)||(oa===-2&&ob===-1)))continue;
+        var dd=man(pc[a],pc[b]);if(dd<md)md=dd;}
+      sum+=md;}
+    return Math.ceil(sum/2)+n/2;
+  }
+  function target(q){var best=999;for(var c=0;c<nC;c++){if(vis[c])continue;var E=chains[c].ends;var d0=man(q,E[0].cell),d1=man(q,E[1].cell);if(d0<best)best=d0;if(d1<best)best=d1;}if(best===999)best=man(q,tail.cell);return best;}
+  function dfs(e,inD,used){
+    if(++nodes>cap){aborted=true;return false;}
+    var L=lb(e);if(L>=999)return false;
+    if(((P+used+L)&1))L++;
+    if(used+L>maxNew)return false;
+    var ds=[],sc=[];
+    for(var d=0;d<4;d++){if(d===inD)continue;var q=NB[e*4+d];if(q<0)continue;ds.push(d);sc.push((t[q]?-1:target(q))+(rnd?rnd()*0.9:0));}
+    for(var i=1;i<ds.length;i++){for(var j=i;j>0&&sc[j]<sc[j-1];j--){var x=sc[j];sc[j]=sc[j-1];sc[j-1]=x;x=ds[j];ds[j]=ds[j-1];ds[j-1]=x;}}
+    for(var i=0;i<ds.length;i++){
+      var d=ds[i],q=NB[e*4+d],mask=BIT[inD]|BIT[d];
+      if(!consistent(t,e,mask))continue;
+      t[e]=mask;path.push(e);
+      if(t[q]){var en=endMap[q*4+((d+2)&3)];
+        if(en){
+          if(en[0]===S.id){if(left===0&&(!opt.accept||opt.accept(path,t))){found=path.map(function(x){return[x,t[x]];});return true;}}
+          else if(!vis[en[0]]){vis[en[0]]=1;left--;var oe=chains[en[0]].ends[1-en[1]];
+            if(!t[oe.cell]&&dfs(oe.cell,oe.dir,used+1))return true;
+            vis[en[0]]=0;left++;}
+        }
+      }else if(dfs(q,(d+2)&3,used+1))return true;
+      t[e]=0;path.pop();
+      if(aborted)return false;
+    }
+    return false;
+  }
+  var ok=dfs(head.cell,head.dir,0);
+  return{ok:ok,tiles:found,aborted:!ok&&aborted,nodes:nodes};
+}
+function isLine(cells){if(cells.length<=1)return true;var s=cells.slice().sort(function(a,b){return a-b;});var r0=(s[0]/COLS)|0,row=true,col=true;
+  for(var i=1;i<s.length;i++){if(((s[i]/COLS)|0)!==r0||s[i]!==s[i-1]+1)row=false;if(s[i]!==s[i-1]+COLS)col=false;}return row||col;}
+function immediateWin(m,R){if(R<=0)return null;var res=null;
+  var s=solve(m,R,{maxNew:Math.min(3,R),cap:200000,accept:function(path,t){if(isLine(path)){res=path.map(function(x){return[x,t[x]];});return true;}return false;}});
+  return s.ok?res:null;}
+function minCompletion(m,R,cap){var P=countTiles(m)-2;for(var k=((P&1)?1:2);k<=R;k+=2){var s=solve(m,R,{maxNew:k,cap:cap||150000});if(s.ok)return k;if(s.aborted)return -1;}return 99;}
+function frontier(m){var f=[];for(var i=0;i<NC;i++){if(m[i])continue;for(var d=0;d<4;d++){var q=NB[i*4+d];if(q>=0&&m[q]){f.push(i);break;}}}return f;}
+function stepN(cell,d,n){var c=cell;if(n<0){d=(d+2)&3;n=-n;}for(var i=0;i<n;i++){c=NB[c*4+d];if(c<0)return -1;}return c;}
+function genLines(m,R){var maxL=Math.min(3,R),seen={},lines=[],F=frontier(m);
+  for(var a=0;a<F.length;a++){var s=F[a];for(var ax=1;ax<=2;ax++){for(var L=1;L<=maxL;L++){if(L===1&&ax===2)continue;for(var o=0;o<L;o++){var cells=[],ok=true;
+    for(var k=0;k<L;k++){var c=stepN(s,ax,k-o);if(c<0||m[c]){ok=false;break;}cells.push(c);}
+    if(!ok)continue;cells.sort(function(x,y){return x-y;});var key=cells.join(',');if(seen[key])continue;seen[key]=1;lines.push(cells);}}}}
+  return lines;}
+function genMoves(m,R){var lines=genLines(m,R),out=[],t=new Uint8Array(m);
+  for(var li=0;li<lines.length;li++){var cells=lines[li],ks=[];
+    (function rec(j){if(j===cells.length){out.push({c:cells.slice(),k:ks.slice()});return;}
+      for(var x=0;x<6;x++){var mk=MASKS[x];if(!consistent(t,cells[j],mk))continue;t[cells[j]]=mk;ks.push(mk);rec(j+1);ks.pop();t[cells[j]]=0;}})(0);}
+  return out;}
+function applyMove(m,mv){var m2=new Uint8Array(m);for(var i=0;i<mv.c.length;i++)m2[mv.c[i]]=mv.k[i];return m2;}
+function anyLocalMove(m,R,rnd){var L=genLines(m,R);if(!L.length)return null;
+  for(var tries=0;tries<40;tries++){var cells=L[(rnd()*L.length)|0],t=new Uint8Array(m),ks=[],ok=true;
+    for(var j=0;j<cells.length;j++){var opts=[];for(var x=0;x<6;x++)if(consistent(t,cells[j],MASKS[x]))opts.push(MASKS[x]);if(!opts.length){ok=false;break;}var mk=opts[(rnd()*opts.length)|0];t[cells[j]]=mk;ks.push(mk);}
+    if(ok)return{c:cells,k:ks};}
+  var f=frontier(m);return{c:[f[0]],k:[MASKS[(rnd()*6)|0]]};}
+var AI_LV=[
+  {detect:0.45,detectObvious:0.85,seeWin:0.7,blunder:0.12,falseDecl:0.05,avoid:0,mod4:0,search:0,bluff:0,time:600},
+  {detect:1,detectObvious:1,seeWin:1,blunder:0,falseDecl:0,avoid:0.85,mod4:0.4,search:0,bluff:0,time:900},
+  {detect:1,detectObvious:1,seeWin:1,blunder:0,falseDecl:0,avoid:1,mod4:0.85,search:1,bluff:0.5,time:1500},
+  {detect:1,detectObvious:1,seeWin:1,blunder:0,falseDecl:0,avoid:1,mod4:1,search:2,bluff:0.8,time:2600}
+];
+function nowMs(){return(typeof performance!=='undefined'?performance.now():Date.now());}
+function forcedWinAfter(m2,R2,deadline,cnt){ // opponent to move at m2; true if every opponent reply loses
+  if(R2<=0)return true;var rep=genMoves(m2,R2);
+  for(var i=0;i<rep.length;i++){if(nowMs()>deadline)return null;var n=rep[i].c.length,m3=applyMove(m2,rep[i]);cnt.n++;
+    if(isComplete(m3))return false;var s=solve(m3,R2-n,{cap:40000});if(!s.ok)continue;if(!immediateWin(m3,R2-n))return false;}
+  return true;}
+function aiDecide(m,R,T,lvl,seed){
+  var p=AI_LV[lvl];if(typeof AI_TIME_SCALE!=='undefined')p=Object.assign({},p,{time:p.time*AI_TIME_SCALE});var rnd=rng32(seed),t0=nowMs(),deadline=t0+p.time,info={};
+  var A=analyze(m),base=solve(m,R,{cap:600000,rand:rnd});
+  info.solvable=base.ok||base.aborted;
+  if(!base.ok&&!base.aborted){
+    if(rnd()<(A.bad?p.detectObvious:p.detect))return{type:'declare',info:info};
+    return{type:'move',mv:anyLocalMove(m,R,rnd),note:'blind',info:info};}
+  var iw=immediateWin(m,R);
+  if(iw&&rnd()<p.seeWin){return{type:'move',mv:{c:iw.map(function(x){return x[0];}),k:iw.map(function(x){return x[1];})},note:'win',info:info};}
+  if(p.falseDecl&&T>=4&&rnd()<p.falseDecl)return{type:'declare',info:info,note:'false'};
+  if(p.blunder&&rnd()<p.blunder){var bm=anyLocalMove(m,R,rnd);if(bm)return{type:'move',mv:bm,note:'blunder',info:info};}
+  var cands=genMoves(m,R),safe=[],unsafe=[];
+  for(var i=cands.length-1;i>0;i--){var j=(rnd()*(i+1))|0,x=cands[i];cands[i]=cands[j];cands[j]=x;}
+  for(var i=0;i<cands.length;i++){var mv=cands[i],n=mv.c.length,m2=applyMove(m,mv),s=solve(m2,R-n,{cap:50000,rand:rnd});
+    if(s.ok)safe.push({mv:mv,m2:m2,R2:R-n,T2:T+n});else if(!s.aborted&&R-n>0)unsafe.push({mv:mv,m2:m2,R2:R-n});
+    if(safe.length>=260&&nowMs()>deadline)break;}
+  if(!safe.length){var tl=base.tiles[0];return{type:'move',mv:{c:[tl[0]],k:[tl[1]]},info:info};}
+  function pick(arr){return arr[(rnd()*arr.length)|0];}
+  if(lvl===0){var w=safe.filter(function(s){return s.mv.c.length<3||rnd()<0.4;});return{type:'move',mv:pick(w.length?w:safe).mv,info:info};}
+  var good=[];for(var i=0;i<safe.length;i++){var s=safe[i];s.ow=!!immediateWin(s.m2,s.R2);if(!s.ow)good.push(s);}
+  if(!good.length||rnd()>p.avoid){
+    if(!good.length&&p.bluff&&unsafe.length&&rnd()<p.bluff){
+      var subtle=unsafe.filter(function(u){var a=analyze(u.m2);if(a.bad)return false;var q=solve(u.m2,u.R2,{cap:25});return !q.ok&&q.aborted;});
+      var plain=unsafe.filter(function(u){return !analyze(u.m2).bad;});
+      var cho=subtle.length?pick(subtle):(plain.length&&rnd()<0.5?pick(plain):null);
+      if(cho)return{type:'move',mv:cho.mv,note:'bluff',info:info};}
+    return{type:'move',mv:pick(good.length?good:safe).mv,note:good.length?'':'lost',info:info};}
+  var pool=good;
+  if(p.mod4&&rnd()<p.mod4){var m4=good.filter(function(s){return s.T2%4===0;});if(m4.length)pool=m4;}
+  if(p.search){var mc=minCompletion(m,R,60000);
+    if(mc>=0&&mc<=(p.search===2?9:7)){var order=pool.concat(good.filter(function(s){return pool.indexOf(s)<0;})),cnt={n:0};
+      for(var i=0;i<order.length;i++){if(nowMs()>deadline)break;var r=forcedWinAfter(order[i].m2,order[i].R2,deadline,cnt);if(r===true)return{type:'move',mv:order[i].mv,note:'forced',info:info};}
+      if(p.search===2&&nowMs()<deadline){var safe2=[];
+        for(var i=0;i<pool.length&&nowMs()<deadline;i++){if(!oppForced(pool[i],deadline))safe2.push(pool[i]);}
+        if(safe2.length)pool=safe2;}
+    }}
+  return{type:'move',mv:pick(pool).mv,info:info};
+}
+function oppForced(s,deadline){ // does opponent have a reply that forces a win against us?
+  var rep=genMoves(s.m2,s.R2),cnt={n:0};
+  for(var i=0;i<rep.length;i++){if(nowMs()>deadline)return false;var n=rep[i].c.length,m3=applyMove(s.m2,rep[i]);
+    var q=solve(m3,s.R2-n,{cap:30000});if(!q.ok)continue;if(immediateWin(m3,s.R2-n))continue;
+    if(forcedWinAfter(m3,s.R2-n,deadline,cnt)===true)return true;}
+  return false;}
+/*ENGINE-END*/
+</script>
+<script>var RSN={C:'완성',I:'불가능 적중',P:'증명 성공',X:'상대 자멸',c:'상대 완성',i:'상대의 불가능 적중',f:'불가능 오판',x:'철로 소진',t:'시간 초과',g:'증명 포기'};</script>
 <script>
 (function(){
 const LV=[{t:'풋내기 카우보이',n:'꼬마 휘트니',b:100},{t:'보안관 대리',n:'호레이스',b:200},{t:'현상금 사냥꾼',n:'카사도르',b:350},{t:'전설의 무법자',n:'모건',b:500}];
@@ -56,6 +222,41 @@ const num=s=>parseInt(String(s).replace(/,/g,''),10);
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 function verify(){
  const txt=$('ta').value.replace(/\r/g,''),errs=[];
+ {const o=$('vsOut');if(o)o.style.display='none';}const __vs=MP.verifyVs(txt,{codeKey:'VSRAIL',salt:'frontier-rail-vs|1869|luca',game:'monorail',sides:['1판 선공','1판 후공'],
+ setRows:s=>[['판 수',s.bo===1?'단판':s.bo+'판']],
+ statRows:p=>[['전적',p.st.w+'승 '+p.st.l+'패']].concat((p.st.r||[]).map((r,i)=>[(i+1)+'판',(r.o==='F'?'선공':'후공')+' · '+(RSN[r.r]||'?')+' · '+r.mv+'수 · 철로 '+r.rails+'장'])),
+ check:p=>{const R={bad:[],good:[]},st=p.st,rs=st.r||[],bo=p.set.bo|0,W={C:1,I:1,P:1,X:1};
+  if([1,3,5].indexOf(bo)<0){R.bad.push('판 수 값이 올바르지 않습니다.');return R}
+  const parse=s=>String(s).split(',').filter(Boolean).map(x=>{const a=x.split('-');return[parseInt(a[0],36),parseInt(a[1],36)]});
+  let w=0,l=0;
+  for(let i=0;i<rs.length;i++){const r=rs[i],n=i+1,ex=((i%2===0)===(p.me===1))?'F':'S';if(!RSN[r.r]){R.bad.push(n+'판 결과 값이 올바르지 않습니다.');return R}
+   if(r.o!==ex){R.bad.push(n+'판의 선공·후공 순서가 규칙과 다릅니다.');return R}
+   const m=newBoard();let Rm=16,T=0,turn=ex==='F'?'P':'A',ply=0,end=null,proof=null;
+   for(const it of String(r.m||'').split(';').filter(Boolean)){
+    if(it[0]==='!'){proof={who:it[1],t:parse(it.slice(2))};continue}
+    if(end||proof){R.bad.push(n+'판: 결투가 끝난 뒤에 수가 더 있습니다.');return R}
+    const who=it[0],t=parse(it.slice(1)),cs=t.map(x=>x[0]);
+    if(who!==turn){R.bad.push(n+'판 '+(ply+1)+'번째 수: 차례가 맞지 않습니다.');return R}
+    let ok=t.length>=1&&t.length<=Math.min(3,Rm)&&isLine(cs)&&t.every((x,k)=>x[0]>=0&&x[0]<NC&&!m[x[0]]&&MASKS.indexOf(x[1])>=0&&cs.indexOf(x[0])===k);
+    if(ok){const s=cs.slice().sort((a,b)=>a-b),d=s.length>1?s[1]-s[0]:1;for(let q=1;q<s.length;q++)if(s[q]-s[q-1]!==d||(d!==1&&d!==COLS))ok=false;
+     const F=frontier(m);if(!cs.some(c=>F.indexOf(c)>=0))ok=false}
+    if(!ok){R.bad.push(n+'판 '+(ply+1)+'번째 수가 모노레일 규칙(1~3장 일렬, 기존 철로 옆)에 맞지 않습니다.');return R}
+    t.forEach(x=>m[x[0]]=x[1]);Rm-=t.length;T+=t.length;ply++;
+    if(isComplete(m))end=who==='P'?'C':'c';else if(Rm<=0)end=who==='P'?'x':'X';else turn=who==='P'?'A':'P'}
+   if(ply!==r.mv){R.bad.push(n+'판 수 수('+r.mv+')가 기보('+ply+')와 다릅니다.');return R}
+   const c=r.r;
+   if(end){if(end!==c){R.bad.push(n+'판 결과가 기보와 다릅니다.');return R}}
+   else if(c==='I'||c==='f'||c==='P'||c==='i'||c==='g'){
+    const decl=(c==='I'||c==='f')?'P':'A';if(turn!==decl){R.bad.push(n+'판: 불가능 선언이 선언한 사람의 차례가 아닙니다.');return R}
+    if(c==='f'||c==='P'){const pv=c==='f'?'A':'P';if(!proof||proof.who!==pv||!proof.t.length||proof.t.length>Rm||!proof.t.every(x=>x[0]>=0&&x[0]<NC&&!m[x[0]]&&MASKS.indexOf(x[1])>=0)){R.bad.push(n+'판: 증명 기록이 올바르지 않습니다.');return R}
+     proof.t.forEach(x=>m[x[0]]=x[1]);if(!isComplete(m)){R.bad.push(n+'판: 증명한 철로가 순환선을 완성하지 않습니다.');return R}T+=proof.t.length}
+    else if(proof){R.bad.push(n+'판: 증명이 있는데 결과가 맞지 않습니다.');return R}}
+   else{R.bad.push(n+'판이 끝나지 않았는데 결과가 적혀 있습니다.');return R}
+   if(T!==r.rails){R.bad.push(n+'판 철로 수가 기보와 다릅니다.');return R}
+   if(W[c])w++;else l++}
+  if(w!==st.w||l!==st.l)R.bad.push('판별 결과와 전적이 맞지 않습니다.');
+  if(!/항복/.test(p.why)){const need=Math.ceil(bo/2),ex=w>=need?'W':l>=need?'L':null;if(ex!==p.res)R.bad.push('전적으로 본 대전 결과가 기록과 다릅니다.')}
+  if(!R.bad.length)R.good.push(rs.length+'판 기보를 처음부터 다시 깔아 봤고, 모든 철로와 결과가 규칙에 맞습니다.');return R}});if(__vs){let o=$('vsOut');if(!o){o=document.createElement('div');o.id='vsOut';o.style.marginTop='12px';$('out').after(o)}$('out').style.display='none';o.innerHTML=__vs;o.style.display='block';o.scrollIntoView({behavior:'smooth',block:'start'});return}
  const mName=txt.match(/이름\s*[:：]\s*([^\n]*)/),mFoe=txt.match(/상대\s*[:：]\s*Lv\.(\d)\s+(.+?)\s*\(기본\s*\$([\d,]+)\)/),mDeb=txt.match(/디버프\s*[:：]\s*([^\n(]*?)\s*\(\s*[×xX]\s*([\d.]+)\s*\)/),
   mWL=txt.match(/전적\s*[:：]\s*(\d)승\s*(\d)패/),mSum=txt.match(/결투 합계\s*[:：]\s*\$([\d,]+)/),mTime=txt.match(/총 시간\s*[:：]\s*(\d+)분\s*(\d+)초/),mScore=txt.match(/최종 현상금\s*[:：]\s*\$([\d,]+)/),
   mDate=txt.match(/날짜\s*[:：]\s*(\d{4}-\d{2}-\d{2} \d{2}:\d{2})/),mCode=txt.match(/검증코드\s*[:：]\s*(RAIL(?:-[A-Za-z0-9]{4}){4})/);

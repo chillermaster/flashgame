@@ -44,6 +44,7 @@ a{color:#6b2a1e}
     <a href="https://chillermaster.github.io/flashgame/rowen-tower.html" target="_blank" rel="noopener">수호탑 사성결계 하러 가기</a>
   </details>
 </div></div>
+<script src="rowen-net.js"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -70,6 +71,34 @@ const fmtT=s=>Math.floor(s/60)+'분 '+String(s%60).padStart(2,'0')+'초';
 const fmtDate=d=>/^\d{8}$/.test(d)?d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6,8):d;
 function verify(text){
  const out=$('vout'),res=readCode(text);
+ const __vs=MP.verifyVs(text,{codeKey:'VSTOWER',salt:'rowentower-vs/luca/v1#e51b',game:'tower',sides:['선공 마법사','후공 마법사'],
+ setRows:s=>[['전장',['하르딘 평원','엘름 고목숲','붉은 사구','폭풍 해안','재의 산 이그니르','검은 첨탑 심연'][s.d]||'?']],
+ statRows:p=>[['전적',p.st.w+'승 '+p.st.l+'패'+(p.st.dr?' '+p.st.dr+'무':'')],['국별',(p.st.r||[]).map((r,i)=>(i+1)+'국 '+({W:'승',L:'패',D:'무'}[r.r]||'?')+' '+r.s+'수').join(' · ')||'—'],['맹약의 별',p.st.stars+'개']],
+ check:p=>{const R={bad:[],good:[]},st=p.st,d=p.set.d|0,BL=[0,0,1,2,2,3][d],SN=[2,2,3,3,3,4][d],rs=st.r||[];
+  if(BL==null){R.bad.push('전장 값이 올바르지 않습니다.');return R}
+  let w=0,l=0,dr=0,stars=0;
+  for(let i=0;i<rs.length;i++){const rd=i+1,r=rs[i],ex=(rd%2===1)===(p.me===1)?1:2;
+   if(r.f!==ex){R.bad.push(rd+'국의 선공 순서가 규칙과 다릅니다.');return R}
+   const g=[],h=new Array(7).fill(0);for(let c=0;c<7;c++)g.push(new Array(6).fill(0));
+   const RND=MP.rng(((st.seed>>>0)+rd*7919)>>>0),used=new Set();
+   for(let k=0;k<BL;k++){let c,t=0;do{c=Math.floor(RND()*7)}while((used.has(c)||(c===3&&BL<3))&&t++<30);used.add(c);const rr=Math.floor(RND()*3);g[c][rr]=3;h[c]=rr+1}
+   const cand=[],star=new Set();for(let c=0;c<7;c++)for(let rr=h[c];rr<5;rr++)cand.push([c,rr]);
+   for(let k=0;k<SN&&cand.length;k++){const q=Math.floor(RND()*cand.length),[c,rr]=cand.splice(q,1)[0];star.add(c*6+rr);for(let j=cand.length-1;j>=0;j--)if(Math.abs(cand[j][0]-c)+Math.abs(cand[j][1]-rr)<2)cand.splice(j,1)}
+   let t=r.f,end=null,mine=0,rst=0;const mv=String(r.m||'');
+   for(let k=0;k<mv.length;k++){const c=+mv[k];if(end){R.bad.push(rd+'국: 끝난 뒤에 수가 더 있습니다.');return R}
+    if(!(c>=0&&c<7)||h[c]>=6){R.bad.push(rd+'국 '+(k+1)+'번째 수가 놓일 수 없는 기둥입니다.');return R}
+    const rr=h[c]++;g[c][rr]=t;if(t===1)mine++;if(star.has(c*6+rr)){star.delete(c*6+rr);if(t===1)rst++}
+    let win=false;for(const[dc,dd]of[[1,0],[0,1],[1,1],[1,-1]]){let n=1;for(const sg of[1,-1]){let cc=c+dc*sg,r2=rr+dd*sg;while(cc>=0&&cc<7&&r2>=0&&r2<6&&g[cc][r2]===t){n++;cc+=dc*sg;r2+=dd*sg}}if(n>=4)win=true}
+    if(win)end=t===1?'W':'L';else if(h.every(x=>x>=6))end='D';else t=3-t}
+   if(mine!==r.s||rst!==r.st){R.bad.push(rd+'국의 던진 결계석·별 수가 기보와 다릅니다.');return R}
+   if(end){if(end!==r.r){R.bad.push(rd+'국 결과가 기보와 다릅니다.');return R}}
+   else if(!(i===rs.length-1&&/항복/.test(p.why))){R.bad.push(rd+'국이 끝나지 않았는데 결과가 적혀 있습니다.');return R}
+   else continue;
+   if(r.r==='W')w++;else if(r.r==='L')l++;else dr++;stars+=rst}
+  const last=rs.length&&!/항복/.test(p.why)?null:0;
+  if(w!==st.w||l!==st.l||dr!==st.dr)R.bad.push('국별 결과와 전적이 맞지 않습니다.');
+  if(!/항복/.test(p.why)){const ex=w>=2?'W':l>=2?'L':rs.length>=3?(w>l?'W':w<l?'L':'D'):null;if(ex!==p.res)R.bad.push('전적으로 본 대국 결과가 기록과 다릅니다.')}
+  if(!R.bad.length)R.good.push(rs.length+'국 기보를 봉인석·별 배치까지 똑같이 다시 두어 봤고 모두 규칙에 맞습니다.');return R}});if(__vs){out.innerHTML=__vs;return}
  if(res.err){out.innerHTML=`<div class="vres bad"><div class="verdict">확인할 수 없음</div><div>${esc(res.err)}</div></div>`;return}
  const r=res.r,bad=[],warn=[],body=text.replace(res.code,''),okD=Number.isInteger(r.d)&&r.d>=0&&r.d<6;
  if(!res.valid)bad.push('서명이 맞지 않습니다. 코드의 일부가 바뀌었거나 직접 만든 가짜 코드입니다.');

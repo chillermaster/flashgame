@@ -121,6 +121,7 @@ textarea.rec{width:100%;height:220px;margin-top:12px;border-radius:12px;backgrou
   <div id="debList"></div>
   <div id="multTxt"></div>
   <button id="bStart" class="big">✨ 정화 시작</button>
+  <button id="bNet" class="big" style="margin-top:8px;filter:hue-rotate(160deg)">👥 친구와 대전</button>
   <details>
     <summary>📖 규칙과 조작</summary>
     <ul>
@@ -154,6 +155,7 @@ textarea.rec{width:100%;height:220px;margin-top:12px;border-radius:12px;backgrou
   <button id="bQuit">🏛️ 그만두고 설정으로</button>
 </div>
 
+<script src="rowen-net.js"></script>
 <script>
 'use strict';
 (()=>{
@@ -249,6 +251,7 @@ function doPour(S,i,j){
  const a=S.F[i],b=S.F[j];const c=a.u[a.u.length-1].c;
  for(let k=0;k<n;k++){const o=a.u.pop();o.s=true;b.u.push(o)}
  S.moves++;reveal(S);
+ if(!S.ai&&NET.on&&!NET.sub)MP.send({t:'mv',i,j});
  const dur=(!S.ai&&hasDeb('heavy'))?.78:.38;
  a.anim={t:'out',c,n,t0:G.clock,d:dur};b.anim={t:'in',n,t0:G.clock,d:dur};a.busy=b.busy=G.clock+dur;
  S.streams.push({i,j,c,t0:G.clock,d:dur});
@@ -304,7 +307,7 @@ function disrupt(T,pi,power){
   finishDisrupt(T,touched,X);return true}
  return false}
 function finishDisrupt(T,touched,X){
- reveal(T);T.hist=[];T.ver++;
+ reveal(T);T.hist=[];T.ver++;if(!T.ai)netSet(T);
  for(const y of touched){const f=T.F[y];f.anim=null;f.busy=0;f.shake=.7;f.flash=1}
  T.streams=[];
  if(T.sel>=0&&touched.has(T.sel))T.sel=-1;
@@ -320,7 +323,7 @@ function doShake(S){
   if(applySwapsCheck(S,col,seal)){best=col;break}}
  if(!best)return false;
  for(const i of idx){F[i].u=best[i].map(c=>({c,s:false}));F[i].anim=null;F[i].busy=0;F[i].shake=1.2;F[i].flash=.6}
- reveal(S);S.hist=[];S.ver++;S.shakes++;S.sel=-1;S.streams=[];S.lock=G.clock+2.5;S.shakeUntil=G.clock+2.5;
+ reveal(S);S.hist=[];S.ver++;S.shakes++;if(!S.ai)netSet(S);S.sel=-1;S.streams=[];S.lock=G.clock+2.5;S.shakeUntil=G.clock+2.5;
  if(!S.ai)S.shakeCd=G.clock+15;
  sfx('shake');
  for(const i of idx){const f=F[i];for(let k=0;k<6;k++)G.parts.push({x:f.x+f.w*rnd(),y:f.y+f.h*rnd(),vx:(rnd()-.5)*80,vy:-40-rnd()*60,life:.8,max:.8,sz:2+rnd()*3,col:'#cfe3ff',g:0})}
@@ -352,8 +355,9 @@ let aiStatT=0;function setAiStat(t){$('aiStat').textContent=t;aiStatT=G.clock+1.
 
 /* ───────── 게임 흐름 ───────── */
 function startGame(){
+ if(NET.on){G.diff=NET.diff;G.deb=0;}
  const D=DIFFS[G.diff];G.nc=D.nc;G.stage=G.diff;
- G.seed=(Math.floor(rnd()*1e9)>>>0)%1000000000;
+ G.seed=NET.on?NET.seed%1000000000:(Math.floor(rnd()*1e9)>>>0)%1000000000;
  let fl=genPuzzle(G.seed,G.nc);let guard=0;while(!fl&&guard++<5){G.seed=(G.seed+7919)%1000000000;fl=genPuzzle(G.seed,G.nc)}
  G.S=[mkSide(fl,false),mkSide(fl,true)];reveal(G.S[0]);reveal(G.S[1]);
  G.spells=[];G.parts=[];G.texts=[];G.timers=[];G.time=0;G.clock=0;G.big=null;G.lastN=4;G.paused=false;G.res=null;G.rec=null;G.stuckWarned=false;
@@ -362,11 +366,12 @@ function startGame(){
  $('sTitle').classList.remove('on');$('sResult').classList.remove('on');
  $('hud').style.display='flex';$('ctrl').style.display='flex';
  $('hMe').textContent=FACS[G.fac].emoji+' '+G.name+' · '+FACS[G.fac].name;
- $('hAi').textContent=OPPS[G.diff].name+' · '+OPPS[G.diff].lv;
+ $('hAi').textContent=NET.on?'👥 '+NET.opp:OPPS[G.diff].name+' · '+OPPS[G.diff].lv;
  $('bUndo').disabled=!!hasDeb('noundo');$('aiStat').textContent='';
  initAmb();layout();sfx('start');
 }
 function endGame(res){
+ if(NET.on){if(res==='W'&&NET.myFin==null){NET.myFin=G.time;if(!NET.sub)MP.send({t:'fin',tm:G.time});}else if(res==='L'&&NET.opFin==null)NET.opFin=G.time;}
  if(G.phase==='end')return;
  G.phase='end';G.res=res;G.spells=[];
  const P=G.S[0],A=G.S[1];
@@ -413,6 +418,7 @@ function recordText(r){
  '🔐 검증코드: '+makeCode(r),
  '🔎 점수검증기: '+VERIFY_URL].join('\n')}
 function showResult(){
+ if(NET.on){finishNet('');return;}
  const r=G.rec;if(!r)return;
  const win=r.res==='W'||r.res==='w';const o=OPPS[r.diff];
  $('rHead').textContent=win?(r.res==='W'?'🏆 승리! 모든 플라스크를 정화했다':'🏆 판정승!'):r.res==='D'?'⚖️ 무승부':(r.res==='L'?'💀 패배…':'💀 판정패…');
@@ -450,14 +456,14 @@ function undo(){
  if(hasDeb('noundo')){toast('⏳ 시간의 봉인: 되돌리기를 쓸 수 없어요');return}
  if(P.lock>G.clock)return;
  if(!P.hist.length){toast('↩️ 되돌릴 수 없어요 (정화·피격 뒤에는 기록이 지워져요)');return}
- const sn=P.hist.pop();P.F.forEach((f,i)=>{f.u=sn[i].map(o=>({c:o.c,s:o.s}));f.anim=null;f.busy=0});P.streams=[];P.sel=-1;P.undos++;sfx('undo');checkStuck()}
+ const sn=P.hist.pop();P.F.forEach((f,i)=>{f.u=sn[i].map(o=>({c:o.c,s:o.s}));f.anim=null;f.busy=0});P.streams=[];P.sel=-1;P.undos++;sfx('undo');netSet(P);checkStuck()}
 function shakeBtn(){const P=G.S[0];if(G.phase!=='play'||G.paused||!P)return;
  if(P.lock>G.clock)return;if(P.shakeCd>G.clock){toast('🌀 흔들기 재사용까지 '+Math.ceil(P.shakeCd-G.clock)+'초');return}
  if(!doShake(P))toast('지금은 흔들 수 없어요');else toast('🌀 마나를 다시 섞었어요 (2.5초 경직)')}
-function setPause(on){if(G.phase!=='play'&&G.phase!=='count')return;G.paused=on;$('pause').classList.toggle('on',on)}
+function setPause(on){if(G.phase!=='play'&&G.phase!=='count')return;if(NET.on){$('pause').classList.toggle('on',on);$('bQuit').textContent='🏳 항복';return;}$('bQuit').textContent='🏛️ 그만두고 설정으로';G.paused=on;$('pause').classList.toggle('on',on)}
 $('bUndo').onclick=undo;$('bShake').onclick=shakeBtn;$('bPause').onclick=()=>setPause(true);
 $('bResume').onclick=()=>setPause(false);
-$('bQuit').onclick=()=>{setPause(false);G.phase='title';$('hud').style.display='none';$('ctrl').style.display='none';$('sTitle').classList.add('on')};
+$('bQuit').onclick=()=>{setPause(false);if(NET.on){if(!NET.done){if(!NET.sub)MP.send({t:'resign'});finishNet('항복');}return;}G.phase='title';$('hud').style.display='none';$('ctrl').style.display='none';$('sTitle').classList.add('on')};
 $('bSnd').onclick=()=>{sndOn=!sndOn;$('bSnd').textContent=sndOn?'🔊':'🔇';store('rflask_snd',sndOn?'1':'0')};
 $('bCopy').onclick=copyRec;
 $('bAgain').onclick=()=>startGame();
@@ -716,10 +722,10 @@ function update(dt){
  if(G.paused)return;
  G.clock+=dt;
  if(G.phase==='count'){G.countT-=dt;const n=Math.ceil(G.countT-.4);if(n!==G.lastN&&n>=1){G.lastN=n;sfx('tick')}if(G.countT<=0){G.phase='play';sfx('go')}}
- if(G.phase==='play'){G.time+=dt;if(G.time>=LIMIT){G.time=LIMIT;const P=G.S[0],A=G.S[1];endGame(P.sealed>A.sealed?'w':P.sealed<A.sealed?'l':'D')}}
+ if(G.phase==='play'){G.time+=dt;if(G.time>=LIMIT){G.time=LIMIT;const P=G.S[0],A=G.S[1];if(NET.on&&!NET.sub)netTimeUp();else endGame(P.sealed>A.sealed?'w':P.sealed<A.sealed?'l':'D')}}
  for(let k=G.timers.length-1;k>=0;k--){if(G.clock>=G.timers[k].at){const fn=G.timers[k].fn;G.timers.splice(k,1);fn()}}
- if(G.phase==='play')aiUpdate(G.S[1]);
- for(let k=G.spells.length-1;k>=0;k--){const sp=G.spells[k];if(G.clock-sp.t0>=sp.d){G.spells.splice(k,1);if(G.phase==='play'){impactFX(sp);sp.T.hit++;disrupt(sp.T,sp.ti,sp.power);if(!sp.T.ai)toast('💥 '+sp.name+'에 맞아 플라스크가 흐트러졌어요!')}}}
+ if(G.phase==='play'&&(!NET.on||NET.sub))aiUpdate(G.S[1]);if(G.phase==='play'&&NET.bot)aiUpdate(G.S[0]);
+ for(let k=G.spells.length-1;k>=0;k--){const sp=G.spells[k];if(G.clock-sp.t0>=sp.d){G.spells.splice(k,1);if(G.phase==='play'){impactFX(sp);sp.T.hit++;if(!(NET.on&&!NET.sub&&sp.T===G.S[1]))disrupt(sp.T,sp.ti,sp.power);if(!sp.T.ai)toast('💥 '+sp.name+'에 맞아 플라스크가 흐트러졌어요!')}}}
  for(const S of G.S){S.mage.cast=Math.max(0,S.mage.cast-dt*1.6);S.mage.hurt=Math.max(0,S.mage.hurt-dt*2.2);for(const f of S.F){f.shake=Math.max(0,f.shake-dt*1.6);f.glow=Math.max(0,f.glow-dt*.9);f.flash=Math.max(0,f.flash-dt*2.5)}}
  for(let k=G.parts.length-1;k>=0;k--){const p=G.parts[k];p.life-=dt;if(p.life<=0){G.parts.splice(k,1);continue}p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=(p.g||0)*dt;p.vx*=.98}
  for(let k=G.texts.length-1;k>=0;k--){const o=G.texts[k];o.life-=dt;o.y-=28*dt;if(o.life<=0)G.texts.splice(k,1)}
@@ -798,6 +804,42 @@ function refreshTitle(){
  document.querySelectorAll('#debList .deb').forEach(el=>el.classList.toggle('on',!!(G.deb>>+el.dataset.i&1)));
  $('multTxt').textContent='점수 배율 ×'+(multOf(G.deb)/100).toFixed(2);
 }
+const NET={on:false,me:1,opp:'',seed:1,diff:2,sub:false,subAt:'',done:false,myFin:null,opFin:null,bot:false};
+function netSet(S){if(!NET.on||NET.sub||S!==G.S[0])return;MP.send({t:'set',F:S.F.map(f=>f.u.map(o=>o.c)),seal:S.F.map(f=>f.sealed)});}
+function netApply(d){const S=G.S[1];if(!S||!Array.isArray(d.F)||d.F.length!==S.F.length)return;
+ S.F.forEach((f,i)=>{f.u=(d.F[i]||[]).slice(0,CAP).map(c=>({c:c|0,s:true}));f.sealed=!!(d.seal&&d.seal[i]);f.anim=null;f.busy=0;f.shake=.5;f.flash=.4});
+ S.sealed=S.F.filter(f=>f.sealed).length;S.streams=[];S.sel=-1;S.ver++;}
+function netMove(d){const S=G.S[1];if(!S||G.phase!=='play')return;const i=d.i|0,j=d.j|0;if(canPour(S,i,j)){S.F[i].busy=0;S.F[j].busy=0;S.sel=-1;doPour(S,i,j);}}
+function netTimeUp(){if(NET.tup)return;NET.tup=true;G.time=LIMIT;G.phase='end';G.spells=[];MP.send({t:'tup',n:G.S[0].sealed});setTimeout(()=>{if(NET.done||!NET.tup)return;if(NET.opN==null)NET.opN=G.S[1].sealed;netTup();},4000);netTup();}
+function netTup(){if(NET.done||!NET.tup)return;if(NET.opFin==null&&NET.opN==null)return;if(NET.opN!=null)G.S[1].sealed=NET.opN;finishNet('');}
+function finishNet(why){
+ if(NET.done)return;NET.done=true;$('pause').classList.remove('on');
+ const P=G.S[0],A=G.S[1];if(G.phase==='play'||G.phase==='count')G.phase='end';
+ let res,w=why;
+ if(why==='항복')res='L';else if(why==='상대 항복')res='W';
+ else if(NET.myFin!=null||NET.opFin!=null){const a=NET.myFin,b=NET.opFin;res=(a!=null&&(b==null||a<b||(a===b&&NET.me===1)))?'W':'L';w=res==='W'?'완전 정화':'상대가 먼저 정화';}
+ else{res=P.sealed>A.sealed?'W':P.sealed<A.sealed?'L':'D';w='시간 종료 판정';}
+ const t=Math.min(G.time,LIMIT);
+ MP.gameOver({res,why:w,me:NET.me,opp:NET.opp,big:P.sealed+' : '+A.sealed,
+  rows:[['플라스크',G.nc+'색'],['정화',`나 ${P.sealed} : ${A.sealed} 상대`],['시간',fmtT(t)],['이동',P.moves+'번'],['보낸 · 받은 주문',P.cast+' / '+P.hit],['흔들기 · 되돌리기',P.shakes+' / '+P.undos]],
+  lines:[`🧪 정화: 나 ${P.sealed} : ${A.sealed} 상대 (총 ${G.nc})`,`⏱️ 시간: ${fmtT(t)} · 🔄 이동 ${P.moves}`,`✨ 보낸 주문 ${P.cast} · 💥 받은 주문 ${P.hit}`],
+  stats:{nc:G.nc,my:P.sealed,op:A.sealed,t:Math.round(t*10),mv:P.moves,c:P.cast,h:P.hit,sk:P.shakes,ud:P.undos,mf:NET.myFin==null?-1:Math.round(NET.myFin*10),of:NET.opFin==null?-1:Math.round(NET.opFin*10),seed:G.seed},sub:NET.subAt});}
+MP.init({game:'flask',title:'정화의 플라스크',emoji:'🧪',url:'https://chillermaster.github.io/flashgame/rowen-flask.html',verify:VERIFY_URL,salt:'ROWEN-FLASK-VS|LUCA|2026',codeKey:'VSFLASK',
+ name:()=>$('iName').value.trim().replace(/[~\n\r]/g,'').slice(0,12),setName:v=>{$('iName').value=v;store('rflask_name',v);},
+ sides:['방장','참가자'],
+ options:[{key:'diff',label:'마나 색',items:DIFFS.map((d,i)=>({v:i,t:d.nc+'색 · '+OPPS[i].lv})),def:2}],
+ notes:['두 사람이 똑같이 섞인 플라스크를 동시에 정화합니다. 한 병을 정화하면 상대 플라스크에 주문이 날아가요.','먼저 모두 정화하면 승리, 10분이 지나면 정화한 개수로 판정합니다.'],
+ onStart:o=>{Object.assign(NET,{on:true,me:o.me,opp:o.oppName||'상대',seed:o.seed>>>0,diff:o.settings.diff|0,sub:false,subAt:'',done:false,myFin:null,opFin:null,tup:false,opN:null});
+  G.name=$('iName').value.trim().replace(/[~\n\r]/g,'').slice(0,12)||'정화술사';ac();$('pause').classList.remove('on');startGame();},
+ onMsg:d=>{if(!NET.on||NET.done||NET.sub)return;
+  if(d.t==='mv')netMove(d);else if(d.t==='set')netApply(d);
+  else if(d.t==='fin'){if(NET.opFin==null)NET.opFin=+d.tm||G.time;if(G.phase==='play'){G.S[1].sealed=G.nc;endGame('L');}netTup();}
+  else if(d.t==='tup'){NET.opN=Math.max(0,Math.min(G.nc,d.n|0));if(G.phase==='play'&&!NET.tup)netTimeUp();else netTup();}
+  else if(d.t==='resign')finishNet('상대 항복');},
+ onLost:()=>{if(!NET.on||NET.done)return;NET.sub=true;NET.subAt=fmtT(Math.min(G.time,LIMIT))+'부터';const A=G.S[1];if(A){A.plan=null;A.pend=null;A.planVer=-1;A.aiT=G.clock+1;}MP.toast('상대와 연결이 끊겼어요 — AI가 이어서 정화합니다');},
+ onExit:()=>{NET.on=false;NET.done=true;G.phase='title';$('hud').style.display='none';$('ctrl').style.display='none';$('sResult').classList.remove('on');$('sTitle').classList.add('on');}});
+$('bNet').onclick=()=>{const n=$('iName').value.trim().replace(/[~\n\r]/g,'').slice(0,12);if(n)store('rflask_name',n);ac();MP.open();};
+window.__RF={G,NET};
 $('bStart').onclick=()=>{ac();let n=$('iName').value.trim().replace(/[~\n\r]/g,'').slice(0,12);if(!n){toast('✍️ 마법사 이름을 입력해 주세요');$('iName').focus();return}G.name=n;store('rflask_name',n);startGame()};
 window.addEventListener('resize',()=>{if(G.phase==='title')requestAnimationFrame(()=>{document.querySelectorAll('#facList canvas').forEach((cv2,i)=>miniMage(cv2,FACS[i],['#2a2148','#120d22']));document.querySelectorAll('#oppList canvas').forEach((cv2,i)=>miniMage(cv2,OPPS[i],STAGE_BG[i]))})});
 
