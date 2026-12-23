@@ -43,6 +43,8 @@ details{margin-top:20px;font-size:14px;color:#e2d3b4;line-height:1.65}summary{cu
   또한 기록만으로 점수를 다시 계산해 코드 속 점수와 맞는지, 순위와 격침 수의 관계(내가 가라앉기 전에 침몰한 배보다 많이 격침할 수 없음)·제한 시간·피해량·상자·정박 횟수·바다괴물 출현 시각과 체력 같은 규칙 위반이 없는지, 본문에 적힌 점수·이름·함선·해역·난이도가 코드와 같은지 함께 확인합니다.
   </details>
 </div></div>
+<script src="rowen-net.js"></script>
+<script src="rowen-party.js"></script>
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
@@ -71,6 +73,14 @@ const fmtTime=s=>Math.floor(s/60)+'분 '+(s%60)+'초';
 const fmtDate=d=>/^\d{8}$/.test(d)?d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6,8):d;
 const isInt=v=>Number.isInteger(v)&&v>=0;
 function verify(text){
+ const __vs=PT.verify(text,{codeKey:'PTFLAG',salt:'LAST-FLAG-PARTY|LUCA|2026#7a1c',game:'flag',
+ setRows:q=>[['해역',['군도의 바다','망망대해','폭풍의 대해','암초 해협'][q.map]||'?'],['출항 시각',['정오','황혼','자정','무작위'][q.time]||'?'],['AI 함선 실력',['견습 항해사','항해사','선장','제독'][q.ai]||'?']],
+ statRows:p=>{const s=p.st;return [['함선',['갤리온','캐럭','캐러벨','갤리어스','지벡','정크','거북선','아타케부네'][s.p]||'?'],['격침',s.k+'척'],['피해량',s.m.toLocaleString('en-US')],['생존 시간',Math.floor(s.s/60)+'분 '+s.s%60+'초'],['남은 선체',s.h+'%'],['상자 / 정박',s.b+' / '+s.c],['바다괴물','토벌 '+s.o+' · 피해 '+s.q.toLocaleString('en-US')]]},
+ check:p=>{const r={bad:[],good:[]},s=p.st;if(!['p','k','m','b','c','q','o','h','s'].every(k=>Number.isInteger(s[k])&&s[k]>=0)||p.of!==8||p.rk<1||p.rk>8||s.p>7||s.h>100){r.bad.push('통계 값이 올바르지 않습니다.');return r}
+  const W=p.why;if(!['마지막 깃발','시간 종료','격침','나포'].includes(W))r.bad.push('결과 값이 올바르지 않습니다.');
+  if((W==='격침'||W==='나포')!==(s.h===0))r.bad.push('남은 선체와 결과가 맞지 않습니다.');if(W==='시간 종료'&&s.s<599)r.bad.push('시간 종료인데 제한 시간을 채우지 않았습니다.');if(s.s>603)r.bad.push('제한 시간을 넘었습니다.');if((W==='격침'||W==='나포')&&p.rk===1)r.bad.push('가라앉은 배는 1위가 될 수 없습니다.');
+  if(s.k>7)r.bad.push('격침 수가 너무 많습니다.');if(s.c*5>s.s)r.bad.push('정박 횟수가 시간에 비해 많습니다.');if(s.b>s.s+6)r.bad.push('상자 수가 시간에 비해 많습니다.');if(s.o>2)r.bad.push('괴물 토벌 수가 너무 많습니다.');if(p.o.length+1+p.ai!==8)r.bad.push('인원 수가 맞지 않습니다.');
+  if(!r.bad.length)r.good.push('순위·선체·시간이 서로 맞습니다.');return r}});if(__vs){$('vout').innerHTML=__vs;return}
  const out=$('vout'),res=readCode(text);
  if(res.err){out.innerHTML=`<div class="vres bad"><div class="verdict">확인할 수 없음</div><div>${esc(res.err)}</div></div>`;return}
  const r=res.r,bad=[],warn=[],body=text.replace(res.code,''),S=SHIPS[r.ship],M=MAPS[r.map],D=DIFFS[r.d];

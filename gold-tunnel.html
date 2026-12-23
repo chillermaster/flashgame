@@ -173,11 +173,12 @@ a.vlink{display:flex;align-items:center;justify-content:center;height:42px;margi
 
 <div id="app">
   <div id="top">
-    <div class="ttl">⛏️ 황금 갱도</div>
+    <div class="ttl" id="tTtl">⛏️ 황금 갱도</div>
     <div class="chip" id="cRound">1/3R</div>
     <div class="chip" id="cDeck">🂠 0</div>
     <div class="chip" id="cMe">🪙0 💎0</div>
     <div class="sp"></div>
+    <button class="ib" id="bOut" aria-label="방 나가기" style="display:none">🚪</button>
     <button class="ib" id="bLog" aria-label="기록">📜</button>
     <button class="ib" id="bSnd" aria-label="소리">🔊</button>
     <button class="ib" id="bHelp" aria-label="규칙">❓</button>
@@ -212,10 +213,13 @@ a.vlink{display:flex;align-items:center;justify-content:center;height:42px;margi
   <label>⏩ 진행 속도</label>
   <div class="seg" id="sSp"><button data-v="0" class="on">보통</button><button data-v="1">빠름</button></div>
   <button class="go" id="bStart">⛏️ 갱도로 내려가기</button>
+  <button class="go sub" id="bNet">👥 친구들과 대전 (2~6명)</button>
   <details><summary>📖 규칙 보기</summary><div class="rules" id="rulesA"></div></details>
 </div></div>
 <div class="modal hide" id="mGen"><div class="panel" id="pGen"></div></div>
 
+<script src="rowen-net.js"></script>
+<script src="rowen-party.js"></script>
 <script>
 (()=>{
 'use strict';
@@ -233,13 +237,16 @@ const DIFF=[
 const AIS=[{nm:'도르겐',av:'🧔',c:'#ff7b6b'},{nm:'하이네',av:'👷‍♀️',c:'#6bc8ff'},{nm:'브랑',av:'🧑‍🔧',c:'#b48cff'},{nm:'마르타',av:'👩‍🦰',c:'#7be38a'},{nm:'그림볼트',av:'🧓',c:'#ff9fd2'}];
 const PATH_DEFS=[[15,1,3,2],[N|S,1,4,2],[E|W,1,2,0],[N|E|S,1,4,1],[E|S|W,1,3,0],[N|E,1,4,1],[N|W,1,3,0],
  [N,0,1,0],[E,0,1,0],[N|S,0,1,0],[E|W,0,1,0],[15,0,1,0],[N|E|S,0,1,0],[E|S|W,0,1,0],[N|E,0,1,0],[N|W,0,1,0]];
-const ROUNDS=3;let HAND=6;
+let ROUNDS=3;let HAND=6;
+let NET=null,ME=0; /* 친구 대전: NET={nh,seq,ai,res}, ME=내 자리 번호 */
+const lr=()=>NET&&!NET.ai?PT.rand():Math.random();
+const netAI=c=>c>=NET.nh||PT.gone(c);
 const TUNE={sab1:.2,acc:1,perk:1,lurk:null,probes:5,lie:null,trim:0,xp:0,xf:0,xb:0,xs:0};
 const SALT='GOLD·TUNNEL·곡괭이와배신자·3c9';
 const VERIFY_URL='https://chillermaster.github.io/flashgame/gold-tunnel-verify.html';
 
 const $=s=>document.querySelector(s);
-const rnd=n=>Math.floor(Math.random()*n);
+const rnd=n=>Math.floor(lr()*n);
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;};
 const inb=(r,c)=>r>=0&&r<ROWS&&c>=0&&c<COLS;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -347,7 +354,7 @@ function makeClaim(p,g,gold,depth,txt){
   let caller=null;
   G.players.forEach(o=>{if(o.human||o===p)return;const k=o.know[g];if(k===undefined)return;
     if(k===gold)addSus(o,p,-.9);
-    else{addSus(o,p,4.5);if(o.role==='D'&&!caller)caller=o;}});
+    else{addSus(o,p,4.5);if(o.role==='D'&&!caller&&(!NET||G.am[o.i]))caller=o;}});
   if(caller&&!depth){const k=caller.know[g];makeClaim(caller,g,k,1,`거짓말! ${CIRC[g]}번은 ${k?'금맥':'석탄'}이야!`);}
 }
 function canAccuse(p){return !p.accused&&G.turnCount>=6&&G.players.some(t=>t!==p&&!t.revealed);}
@@ -382,7 +389,7 @@ function setupRound(){
   const gold=rnd(3);
   GOALS.forEach(([r,c],g)=>{G.B[r*COLS+c]={t:'goal',gi:g,gold:g===gold,rev:false};});
   G.goldG=gold;
-  G.sabN=Math.random()<TUNE.sab1?1:2;
+  G.sabN=lr()<TUNE.sab1?1:2;
   const roles=shuffle(Array.from({length:6},(_,i)=>i<G.sabN?'S':'D'));
   G.deck=buildDeck();
   G.players.forEach((p,i)=>Object.assign(p,{role:roles[i],hand:[],tools:[1,1,1],revealed:false,accused:false,know:[undefined,undefined,undefined],sus:[0,0,0,0,0,0],gemsR:0,hitR:0,missR:0,earn:0}));
@@ -443,7 +450,7 @@ function applyMove(p,mv){
         const liars=[];
         G.claims.forEach(c=>{if(c.g!==mv.g||c.by===p.i)return;const a=G.players[c.by];
           if(c.gold===truth)addSus(p,a,-.9);else{addSus(p,a,4.5);if(!liars.includes(a))liars.push(a);}});
-        const cl=aiClaim(p,mv.g,truth);
+        const cl=NET?(mv.cl===undefined?null:mv.cl):aiClaim(p,mv.g,truth);
         if(cl!==null)makeClaim(p,mv.g,cl,0,p.role==='D'&&liars.length?`${liars.map(a=>a.nm).join('·')}, 거짓말! ${CIRC[mv.g]}번은 ${truth?'금맥':'석탄'}이야!`:null);
       }
       break;}
@@ -495,14 +502,14 @@ function finishRound(w,conn,reason){
     if(w==='dig'&&p.role==='D')e=2+(p.i===conn?2:0);
     if(w==='sab'&&p.role==='S')e=G.sabN===1?5:3;
     p.gold+=e;p.earn=e;});
-  const h=G.players[0];
-  G.rec.push([h.role==='S'?1:0,((w==='dig')===(h.role==='D'))?1:0,G.sabN,(w==='dig'&&conn===0&&h.role==='D')?1:0,h.gemsR,h.hitR,h.missR,h.earn]);
+  const h=G.players[ME];
+  G.rec.push([h.role==='S'?1:0,((w==='dig')===(h.role==='D'))?1:0,G.sabN,(w==='dig'&&conn===ME&&h.role==='D')?1:0,h.gemsR,h.hitR,h.missR,h.earn]);
   if(reason==='dry')log('🕯️ 더미도 손패도 바닥났다 — 배신자 승리');
   if(G.headless)return;
   GOALS.forEach((_,g)=>{goalCell(g).rev=true;});
   G.showAll=true;G.sel=-1;G.mode=null;clearTargets();
   renderAll();
-  setTimeout(showRoundModal,reason==='dry'?700:1500);
+  if(!NET)setTimeout(showRoundModal,reason==='dry'?700:1500);
 }
 function pts(p){return Math.max(0,p.gold*10+p.gems*3+p.hits*5-p.misses*3);}
 
@@ -601,7 +608,7 @@ function aiDecide(p){
 }
 
 /* ================= 진행 ================= */
-function delay(){return(G.sp?420:880)+rnd(G.sp?150:400);}
+function delay(){return(G.sp?420:880)+Math.random()*(G.sp?150:400);}
 function beginTurn(){
   if(G.roundOver)return;
   if(G.deck.length===0&&G.players.every(x=>!x.hand.length)){finishRound('sab',-1,'dry');return;}
@@ -616,6 +623,7 @@ function beginTurn(){
 }
 function nextTurn(){G.cur=(G.cur+1)%6;G.turnCount++;beginTurn();}
 function execMove(p,mv){
+  if(NET){const r=NET.res;NET.res=null;G.wait=false;if(r)r(mv);return;}
   G.wait=false;G.newp=-1;
   applyMove(p,mv);
   if(G.roundOver)return;
@@ -630,20 +638,20 @@ function askClaim(p,g){
   const t=p.know[g],a=t?'금맥':'석탄',b=t?'석탄':'금맥';
   choose(`🔍 ${CIRC[g]}번 광맥은… ${t?'🪙 금맥!':'⚫ 석탄'}`,'동료들에게 알릴까요? 거짓말도 할 수 있어요.<br><small style="color:#b9a07a">같은 광맥을 엿본 AI에게 들키면 크게 의심받아요</small>',
     [{t:`💬 “${CIRC[g]}번은 ${a}이다” (사실)`,v:1},{t:`🤥 “${CIRC[g]}번은 ${b}이다” (거짓)`,v:2,c:'lie'},{t:'🤐 말하지 않기',v:0}],
-    v=>{if(v===1)makeClaim(p,g,t,0);else if(v===2)makeClaim(p,g,!t,0);renderAll();G.timer=setTimeout(nextTurn,500);});
+    v=>{if(!NET){if(v===1)makeClaim(p,g,t,0);else if(v===2)makeClaim(p,g,!t,0);renderAll();}if(NET){const r=NET.res;NET.res=null;if(r)r(v);}else G.timer=setTimeout(nextTurn,500);});
 }
 function bubble(i,text){
   if(!G||G.headless)return;
   requestAnimationFrame(()=>{
-    const el=i===0?$('#me'):document.querySelector(`.opp[data-p="${i}"]`);if(!el)return;
+    const el=i===ME?$('#me'):document.querySelector(`.opp[data-p="${i}"]`);if(!el)return;
     const old=document.querySelector(`.bub[data-b="${i}"]`);if(old)old.remove();
     const r=el.getBoundingClientRect(),b=document.createElement('div');
-    b.className='bub'+(i===0?' up':'');b.dataset.b=i;b.innerHTML=text;b.style.setProperty('--bc',G.players[i].c);
+    b.className='bub'+(i===ME?' up':'');b.dataset.b=i;b.innerHTML=text;b.style.setProperty('--bc',G.players[i].c);
     document.body.appendChild(b);
     const bw=b.offsetWidth,bh=b.offsetHeight;let x=r.left+r.width/2-bw/2;x=Math.max(4,Math.min(innerWidth-bw-4,x));
-    let top=i===0?r.top-bh-8:r.bottom+7;
+    let top=i===ME?r.top-bh-8:r.bottom+7;
     const others=[...document.querySelectorAll('.bub')].filter(o=>o!==b).map(o=>o.getBoundingClientRect());
-    for(let k=0;k<5;k++){const h=others.find(o=>x<o.right+3&&x+bw>o.left-3&&top<o.bottom+3&&top+bh>o.top-3);if(!h)break;top=i===0?h.top-bh-5:h.bottom+5;b.classList.add('na');}
+    for(let k=0;k<5;k++){const h=others.find(o=>x<o.right+3&&x+bw>o.left-3&&top<o.bottom+3&&top+bh>o.top-3);if(!h)break;top=i===ME?h.top-bh-5:h.bottom+5;b.classList.add('na');}
     b.style.left=x+'px';b.style.top=top+'px';b.style.setProperty('--ax',(r.left+r.width/2-x)+'px');
     setTimeout(()=>b.classList.add('out'),2700);setTimeout(()=>b.remove(),3100);
   });
@@ -701,7 +709,7 @@ let cellEls=[],cellKeys=[];
 function buildBoard(){const b=$('#board');b.innerHTML='';cellEls=[];cellKeys=[];
   for(let i=0;i<CN;i++){const d=document.createElement('div');d.className='cell';d.dataset.i=i;b.appendChild(d);cellEls.push(d);cellKeys.push('');}}
 function renderBoard(){
-  const B=G.B,R=G.R,fr=frontier(B,R),pk=G.players[0].know;
+  const B=G.B,R=G.R,fr=frontier(B,R),pk=G.players[ME].know;
   for(let i=0;i<CN;i++){
     const cl=B[i],el=cellEls[i];
     const key=cl?[cl.t,cl.e,cl.th,cl.gem,cl.rf,cl.by,cl.rev,cl.gold,cl.t==='goal'?pk[cl.gi]+G.claims.filter(c=>c.g===cl.gi).map(c=>c.by+(c.gold?'g':'c')).join(''):''].join('|'):'';
@@ -720,11 +728,11 @@ function renderBoard(){
 }
 function toolsHTML(p){return p.tools.map((ok,t)=>`<span class="tl${ok?'':' x'}">${TOOLS[t].ic}</span>`).join('');}
 function renderOpps(){
-  $('#opps').innerHTML=G.players.slice(1).map(p=>{
+  $('#opps').innerHTML=[1,2,3,4,5].map(d=>G.players[(ME+d)%6]).map(p=>{
     const cls=['opp'];if(G.cur===p.i&&!G.roundOver)cls.push('turn');if(G.tg.chips.has(p.i))cls.push('tg');if(p.revealed&&p.role==='S')cls.push('sab');
     if(G.flash&&G.flash.i===p.i)cls.push(G.flash.c);
     const rb=G.showAll?(p.role==='S'?'🗡️':'⛏️'):p.revealed?(p.role==='S'?'🗡️':'✅'):'❔';
-    return `<div class="${cls.join(' ')}" data-p="${p.i}" style="--pc:${p.c}"><div class="rb">${rb}</div><div class="av">${p.av}</div><div class="nm">${esc(p.nm)}</div><div class="tools">${toolsHTML(p)}</div><div class="meta">🂠${p.hand.length} · 🪙${p.gold}</div></div>`;
+    return `<div class="${cls.join(' ')}" data-p="${p.i}" style="--pc:${p.c}"><div class="rb">${rb}</div><div class="av">${p.av}</div><div class="nm">${esc(p.nm)}${NET&&netAI(p.i)?'🤖':''}</div><div class="tools">${toolsHTML(p)}</div><div class="meta">🂠${p.hand.length} · 🪙${p.gold}</div></div>`;
   }).join('');
 }
 function actInfo(cd){switch(cd.k){
@@ -734,7 +742,7 @@ function actInfo(cd){switch(cd.k){
   case'blast':return{cls:'bls',ic:'🧨',nm:'발파',sub:'갱도 1칸 제거'};
   case'prop':return{cls:'prp',ic:'🪵',nm:'버팀목',sub:'발파 방지'};}}
 function renderHand(){
-  const p=G.players[0],my=G.cur===0&&G.wait;
+  const p=G.players[ME],my=G.cur===ME&&G.wait;
   $('#hand').innerHTML=p.hand.map((cd,k)=>{
     const cls=['card'];if(G.sel===k)cls.push('sel');if(!my)cls.push('wait');
     if(cd.k==='path'){if(!p.tools.every(Boolean))cls.push('off');
@@ -745,11 +753,11 @@ function renderHand(){
   }).join('');
 }
 function renderMe(){
-  const p=G.players[0];
+  const p=G.players[ME];
   const r=$('#myRole');r.className='myrole '+p.role;r.textContent=p.role==='S'?(p.revealed?'🗡️ 배신자(발각)':'🗡️ 배신자'):(p.revealed?'⛏️ 광부(결백)':'⛏️ 광부');
   $('#myTools').innerHTML=toolsHTML(p);
-  const me=$('#me');me.className=(G.cur===0&&!G.roundOver?'turn':'')+(G.tg.self?' tg':'')+(G.flash&&G.flash.i===0?' '+G.flash.c:'');
-  const my=G.cur===0&&G.wait;
+  const me=$('#me');me.className=(G.cur===ME&&!G.roundOver?'turn':'')+(G.tg.self?' tg':'')+(G.flash&&G.flash.i===ME?' '+G.flash.c:'');
+  const my=G.cur===ME&&G.wait;
   const ba=$('#bAcc');ba.disabled=!(my&&canAccuse(p));ba.classList.toggle('on',G.mode==='accuse');ba.textContent=p.accused?'🎯 고발완료':'🎯 고발';
   $('#bDis').disabled=!(my&&G.sel>=0);
   $('#cRound').textContent=`${G.round}/${ROUNDS}R`;
@@ -760,14 +768,14 @@ function renderAll(){if(G.headless)return;renderBoard();renderOpps();renderHand(
 function fit(){
   const w=$('#boardWrap'),cs=Math.max(20,Math.floor(Math.min((w.clientWidth-8)/COLS,(w.clientHeight-8)/ROWS)));
   $('#board').style.setProperty('--cs',cs+'px');
-  const hw=$('#hand').clientWidth||innerWidth,n=Math.max(5,G?G.players[0].hand.length:5);
+  const hw=$('#hand').clientWidth||innerWidth,n=Math.max(5,G?G.players[ME].hand.length:5);
   const cw=Math.min(70,Math.floor((hw-6*(n-1)-4)/n)),ch=Math.min(Math.round(cw*1.36),Math.max(70,Math.round(innerHeight*.13)));
   document.documentElement.style.setProperty('--cw',cw+'px');document.documentElement.style.setProperty('--ch',ch+'px');
 }
 function setMsg(h){$('#msg').innerHTML=h;}
 let toastT=0;
 function toast(h,ms){const t=$('#toast');t.innerHTML=h;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),ms||1600);}
-function log(h,k,c){G.log.push({h,k,c});if(G.headless)return;if(G.cur!==0||!G.wait)setMsg(h);renderLog();renderSide();}
+function log(h,k,c){G.log.push({h,k,c});if(G.headless)return;if(G.cur!==ME||!G.wait)setMsg(h);renderLog();renderSide();}
 function logHTML(x){return x.r?`<div class="rd">${x.h}</div>`:x.k==='chat'?`<div class="ch" style="--sc:${x.c}">${x.h}</div>`:`<div class="li">${x.h}</div>`;}
 const MQ=window.matchMedia('(min-width:780px)');
 function renderSide(){
@@ -775,7 +783,7 @@ function renderSide(){
   const sl=$('#sideLog'),stick=sl.scrollHeight-sl.scrollTop-sl.clientHeight<60;
   sl.innerHTML=G.log.slice(-160).map(logHTML).join('');
   if(stick)sl.scrollTop=sl.scrollHeight;
-  const pk=G.players[0].know;
+  const pk=G.players[ME].know;
   $('#rumor').innerHTML=[0,1,2].map(g=>{const cs=(G.claims||[]).filter(c=>c.g===g);
     return `<div class="gr"><span class="gn">${CIRC[g]}</span>${pk[g]!==undefined?`<span class="mine">내 탐침 ${pk[g]?'🪙금맥':'⚫석탄'}</span>`:''}${cs.length?cs.map(c=>{const pl=G.players[c.by];return `<span><b style="color:${pl.c}">${esc(pl.nm)}</b> ${c.gold?'🪙':'⚫'}</span>`;}).join(''):(pk[g]===undefined?'<span class="nn">아직 소문 없음</span>':'')}</div>`;}).join('');
 }
@@ -803,7 +811,7 @@ function fxAtCell(i,kind){if(G.headless)return;requestAnimationFrame(()=>{const 
   else if(kind==='blast'){burst(x,y,46,['#ff9a3c','#ffd27a','#6a6058','#3b3430'],5,46,.1,3.4);shake();}
   else if(kind==='gold')burst(x,y,90,['#ffcf4a','#fff3b0','#ffffff','#e0a92a'],6,80,.05,3);
   else if(kind==='coal')burst(x,y,24,['#2a2a30','#555','#888'],3,40,.1,2.6);});}
-function fxAtChip(i,kind){if(G.headless)return;requestAnimationFrame(()=>{const el=i===0?$('#me'):document.querySelector(`.opp[data-p="${i}"]`);if(!el)return;const[x,y]=centerOf(el);
+function fxAtChip(i,kind){if(G.headless)return;requestAnimationFrame(()=>{const el=i===ME?$('#me'):document.querySelector(`.opp[data-p="${i}"]`);if(!el)return;const[x,y]=centerOf(el);
   burst(x,y,20,kind==='red'?['#ff6b5e','#ffb3a8','#ffd27a']:['#7be38a','#d6ffd0','#ffffff'],3,34,.05,2.4);});}
 function shake(){const a=$('#board');a.animate([{transform:'translate(0,0)'},{transform:'translate(-5px,3px)'},{transform:'translate(5px,-3px)'},{transform:'translate(-3px,2px)'},{transform:'translate(0,0)'}],{duration:380});}
 let AC=null,muted=false;
@@ -822,9 +830,9 @@ function sfx(type){if(muted||!G||G.headless)return;try{
 
 /* ================= 사람 입력 ================= */
 function clearTargets(){if(G)G.tg={cells:new Set(),gcells:new Set(),chips:new Set(),self:false};}
-function myTurn(){return G&&!G.roundOver&&G.cur===0&&G.wait;}
+function myTurn(){return G&&!G.roundOver&&G.cur===ME&&G.wait;}
 function computeTargets(){
-  clearTargets();const p=G.players[0];
+  clearTargets();const p=G.players[ME];
   if(G.mode==='accuse'){G.players.forEach(t=>{if(t!==p&&!t.revealed)G.tg.chips.add(t.i);});setMsg('🎯 배신자로 의심되는 광부를 누르세요');return;}
   if(G.sel<0)return;
   const cd=p.hand[G.sel];
@@ -846,7 +854,7 @@ function computeTargets(){
   }
 }
 function onCard(k){
-  if(!myTurn())return;const p=G.players[0],cd=p.hand[k];if(!cd)return;
+  if(!myTurn())return;const p=G.players[ME],cd=p.hand[k];if(!cd)return;
   G.mode=null;
   if(G.sel===k){if(cd.k==='path'&&rot180(cd.e)!==cd.e){cd.rot^=1;sfx('rot');}else{G.sel=-1;}}
   else{G.sel=k;sfx('sel');}
@@ -855,7 +863,7 @@ function onCard(k){
 function onCell(i){
   if(!G)return;const c0=G.B[i];
   if(!(myTurn()&&G.tg.cells.has(i))){if(c0&&c0.t==='goal'&&!c0.rev)showRumor(c0.gi);return;}
-  const p=G.players[0],k=G.sel,cd=p.hand[k];
+  const p=G.players[ME],k=G.sel,cd=p.hand[k];
   if(cd.k==='path'){const m=cd.rot?rot180(cd.e):cd.e;
     if(G.tg.gcells.has(i)){const cg=withTile(i,{t:'path',e:m,th:cd.th,gem:cd.gem,rf:false,by:0},R=>connectedGoals(G.B,R));
       choose(`⚠️ ${cg.map(g=>CIRC[g]).join('·')}번 광맥이 열립니다!`,'처음 열리는 광맥이 <b style="color:#ffcf4a">금맥</b>이면 광부 승리,<br><b>석탄</b>이면 배신자 승리!',[{t:'⛏️ 연다!',v:1},{t:'취소',v:0}],v=>{if(v)execMove(p,{type:'place',k,i,m});});return;}
@@ -865,23 +873,23 @@ function onCell(i){
   else if(cd.k==='prop')execMove(p,{type:'prop',k,i});
 }
 function showRumor(g){
-  const cs=G.claims.filter(c=>c.g===g),pk=G.players[0].know[g];
+  const cs=G.claims.filter(c=>c.g===g),pk=G.players[ME].know[g];
   toast(`<b>${CIRC[g]}번 광맥 소문</b>${pk!==undefined?`<br><small>내가 엿봄: ${pk?'🪙 금맥':'⚫ 석탄'}</small>`:''}<br>${cs.length?cs.map(c=>`${NM(G.players[c.by])}: ${c.gold?'🪙 금맥':'⚫ 석탄'}`).join('<br>'):'<small>아직 아무도 말하지 않았어요</small>'}`,2600);
 }
 function onChip(ti){
-  if(!myTurn())return;const p=G.players[0];
+  if(!myTurn())return;const p=G.players[ME];
   if(G.mode==='accuse'){if(!G.tg.chips.has(ti))return;const t=G.players[ti];
     choose(`🎯 ${NJ(t,'을','를')} 배신자로 고발할까요?`,'적중하면 정체가 드러나고 +5점.<br>빗나가면 내 도구 하나가 부서지고 −3점.',[{t:'🎯 고발한다',v:1},{t:'취소',v:0}],v=>{if(v)execMove(p,{type:'accuse',t:ti});});return;}
   if(G.sel<0)return;const cd=p.hand[G.sel],k=G.sel;
-  if(ti===0){if(!G.tg.self)return;}else if(!G.tg.chips.has(ti))return;
+  if(ti===ME){if(!G.tg.self)return;}else if(!G.tg.chips.has(ti))return;
   const t=G.players[ti];
   if(cd.k==='break')execMove(p,{type:'break',k,t:ti});
   else if(cd.k==='fix'){const br=cd.tools.filter(x=>!t.tools[x]);
     if(br.length===1)execMove(p,{type:'fix',k,t:ti,tool:br[0]});
     else choose('🔧 어떤 도구를 고칠까요?','',br.map(x=>({t:`${TOOLS[x].ic} ${TOOLS[x].nm}`,v:x})).concat([{t:'취소',v:-1}]),v=>{if(v>=0)execMove(p,{type:'fix',k,t:ti,tool:v});});}
 }
-function onDiscard(){if(!myTurn()||G.sel<0)return;execMove(G.players[0],{type:'discard',k:G.sel});}
-function onAccuseBtn(){if(!myTurn()||!canAccuse(G.players[0]))return;G.sel=-1;G.mode=G.mode==='accuse'?null:'accuse';computeTargets();if(!G.mode)setMsg('⛏️ <b>당신의 차례</b> — 카드를 골라 쓰거나 버리세요');renderAll();}
+function onDiscard(){if(!myTurn()||G.sel<0)return;execMove(G.players[ME],{type:'discard',k:G.sel});}
+function onAccuseBtn(){if(!myTurn()||!canAccuse(G.players[ME]))return;G.sel=-1;G.mode=G.mode==='accuse'?null:'accuse';computeTargets();if(!G.mode)setMsg('⛏️ <b>당신의 차례</b> — 카드를 골라 쓰거나 버리세요');renderAll();}
 
 /* ================= 모달 ================= */
 function showModal(h){$('#toast').classList.remove('on');$('#pGen').innerHTML=h;$('#mGen').classList.remove('hide');$('#pGen').scrollTop=0;}
@@ -891,7 +899,7 @@ function choose(title,sub,opts,cb){
   $('#pGen').querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{hideModal();cb(opts[+b.dataset.j].v);});
 }
 function showRoleIntro(){
-  const p=G.players[0],S=p.role==='S';
+  const p=G.players[ME],S=p.role==='S';
   showModal(`<h2>⛏️ ${G.round}라운드</h2><div class="rolecard ${p.role}"><div class="e">${S?'🗡️':'⛏️'}</div><div class="t">${S?'배신자':'광부'}</div></div>
   <p style="text-align:center">${S?'정체를 숨긴 채 <b>금맥으로 가는 길을 막으세요.</b><br>더미와 모든 손패가 바닥나면 승리!':'갱구에서 <b>진짜 금맥까지 갱도를 이으세요.</b><br>세 광맥 중 금맥은 하나뿐!'}</p>
   <p style="text-align:center;font-size:12px;color:#b9a07a;margin-top:6px">이번 판 배신자는 1~2명 · 고발은 첫 바퀴 이후 1회</p>
@@ -899,8 +907,8 @@ function showRoleIntro(){
   $('#bGo').onclick=()=>{hideModal();beginTurn();};
 }
 function showRoundModal(){
-  const w=G.winner,h=G.players[0],last=G.round>=ROUNDS;
-  const rows=G.players.map(p=>`<tr class="${p.human?'mine':''}"><td>${p.av} ${NM(p)}</td><td>${p.role==='S'?'🗡️ 배신자':'⛏️ 광부'}${p.i===G.conn?(G.reason==='gold'?' 🪙':' ⚫'):''}</td><td class="r">${p.earn?'+'+p.earn:'·'}</td><td class="r">🪙${p.gold}</td></tr>`).join('');
+  const w=G.winner,h=G.players[ME],last=G.round>=ROUNDS;
+  const rows=G.players.map(p=>`<tr class="${p.i===ME?'mine':''}"><td>${p.av} ${NM(p)}</td><td>${p.role==='S'?'🗡️ 배신자':'⛏️ 광부'}${p.i===G.conn?(G.reason==='gold'?' 🪙':' ⚫'):''}</td><td class="r">${p.earn?'+'+p.earn:'·'}</td><td class="r">🪙${p.gold}</td></tr>`).join('');
   const won=(w==='dig')===(h.role==='D');
   const ttl=G.reason==='gold'?'🪙 금맥 발견! 광부 승리':G.reason==='coal'?'⚫ 석탄이었다… 배신자 승리':'🕯️ 갱도가 말라붙었다… 배신자 승리';
   const sub=(G.reason==='coal'?`${NJ(G.players[G.conn],'이','가')} 연 광맥은 석탄! `:'')+`금맥은 <b>${CIRC[G.goldG]}번</b> · 이번 판 배신자 <b>${G.sabN}명</b>`;
@@ -951,6 +959,54 @@ function copyText(txt){
   if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(txt).then(done,fb);else fb();
 }
 
+/* ================= 친구 대전 =================
+   모두가 같은 씨앗으로 같은 판을 굴리고, 사람과 AI의 선택만 방장을 거쳐 같은 순서로 받습니다. */
+const CANCEL={};
+async function netDecide(k,owner,o){const g=G,v=await PT.decide(k+(NET.seq++),owner>=NET.nh?-1:owner,o);if(g!==G||!NET)throw CANCEL;return v;}
+function nwait(ms){const g=G;return new Promise((res,rej)=>setTimeout(()=>g===G&&NET?res():rej(CANCEL),ms/(PT.behind()>1?5:1)));}
+function netThink(p){NET.ai=true;try{const mv=aiDecide(p);if(mv.type==='probe')mv.cl=aiClaim(p,mv.g,goalCell(mv.g).gold);mv.ac=1;return mv;}finally{NET.ai=false;}}
+async function netRound(){
+  G.last=null;$('#logBox').classList.add('hide');setupRound();buildBoard();renderAll();showRoleIntro();const gb=$('#bGo');gb.textContent='곧 시작합니다…';gb.onclick=null;gb.disabled=true;
+  await netDecide('go',-1,{ai:()=>new Promise(r=>setTimeout(()=>r(1),6000)),ms:20000,quiet:true});hideModal();
+  while(!G.roundOver){
+    if(G.deck.length===0&&G.players.every(x=>!x.hand.length)){finishRound('sab',-1,'dry');break;}
+    const p=G.players[G.cur];if(!p.hand.length){G.cur=(G.cur+1)%6;G.turnCount++;continue;}
+    G.am=await netDecide('am',-1,{ai:()=>G.players.map(x=>netAI(x.i)?1:0),quiet:true});
+    clearTargets();const mine=p.i===ME;G.wait=mine;G.sel=-1;G.mode=null;renderAll();
+    if(mine)setMsg(p.tools.every(Boolean)?'⛏️ <b>당신의 차례</b> — 카드를 골라 쓰거나 버리세요':'🔧 <b>당신의 차례</b> — 도구가 부서져 갱도는 못 파요');else setMsg(`${NM(p)}의 차례… 🤔`);
+    if(mine){sfx('sel');if(navigator.vibrate)try{navigator.vibrate(30)}catch(e){}}
+    if(netAI(p.i))await nwait(delay());
+    const mv=await netDecide('t',p.i,{local:()=>new Promise(r=>{NET.res=r;}),cancel:()=>{NET.res=null;G.wait=false;hideModal();},ai:()=>netThink(p),ms:60000});
+    if(window.__D)window.__D.push(JSON.stringify([G.round,p.i,mv.type,mv.k,mv.i,mv.m,mv.t,mv.g,p.hand.length,G.deck.length]));
+    G.wait=false;G.newp=-1;applyMove(p,mv);if(G.roundOver)break;
+    if(mv.say){bubble(p.i,mv.say);log(`💬 ${NM(p)}: “${mv.say}”`,'chat',p.c);}
+    draw(p);G.sel=-1;G.mode=null;clearTargets();renderAll();
+    if(mv.type==='probe'&&!mv.ac){const g=mv.g,t=p.know[g];
+      const v=await netDecide('cl',p.i,{local:()=>new Promise(r=>{NET.res=r;askClaim(p,g);}),cancel:()=>{NET.res=null;hideModal();},ai:()=>{const c=aiClaim(p,g,t);return c===null?0:c===t?1:2;},ms:25000});
+      if(v===1)makeClaim(p,g,t,0);else if(v===2)makeClaim(p,g,!t,0);renderAll();}
+    await nwait(320);G.cur=(G.cur+1)%6;G.turnCount++;
+  }
+  await nwait(G.reason==='dry'?900:1700);showRoundModal();const nb=$('#bNext'),last=G.round>=ROUNDS;nb.onclick=null;nb.disabled=true;let s=last?8:10;const f=()=>{nb.textContent=(last?'최종 결과까지 ':'다음 라운드까지 ')+Math.max(0,s--)+'초';};f();const iv=setInterval(f,1000);
+  try{await netDecide('nx',-1,{ai:()=>new Promise(r=>setTimeout(()=>r(1),(last?8:10)*1000)),ms:25000,quiet:true});}finally{clearInterval(iv);}
+  hideModal();
+}
+async function netGame(o){
+  clearTimeout(G&&G.timer);NET={nh:o.seats.length,seq:0,ai:false,res:null};ME=o.me;ROUNDS=o.settings.rd||2;
+  G=freshState(o.seats[o.me].name,o.settings.ai|0,0);
+  G.players.forEach((p,i)=>{p.human=false;if(i<NET.nh)p.nm=o.seats[i].name;});G.am=[0,0,0,0,0,0];
+  $('#mStart').classList.add('hide');hideModal();$('#bOut').style.display='';$('#tTtl').textContent='⛏️';sfx('sel');
+  try{for(let r=0;r<ROUNDS;r++)await netRound();netFinal();}catch(e){if(e!==CANCEL)console.error(e);}
+}
+function netFinal(){
+  const h=G.players[ME],t=Math.round((Date.now()-G.startT)/1000),base=pts(h),rk=p=>1+G.players.filter(q=>pts(q)>pts(p)).length,od=G.players.slice().sort((a,b)=>pts(b)-pts(a)||a.i-b.i);
+  const rl=G.rec.map((x,j)=>`${j+1}R ${x[0]?'배신자':'광부'} ${x[1]?'승':'패'} +${x[7]}`);
+  PT.gameOver({rk:rk(h),of:6,ai:6-NET.nh,big:'🏆 '+base+'점',table:od.map(p=>[rk(p)+'위',p.av+' '+p.nm+(p.i<NET.nh?'':' 🤖')+' · 🪙'+p.gold+' 💎'+p.gems+(p.hits?' 🎯'+p.hits:''),pts(p)+'점',p.i===ME]),
+    rows:G.rec.map((x,j)=>[j+1+'라운드',`${x[0]?'🗡️ 배신자':'⛏️ 광부'} · ${x[1]?'승리':'패배'} · 금 +${x[7]}`]).concat([['고발',`적중 ${h.hits} / 오발 ${h.misses}`],['플레이 시간',fmtT(t)]]),
+    lines:['🏆 점수: '+base+'점',`🪙 금괴: ${h.gold} · 💎 원석: ${h.gems} · 🎯 고발: 적중 ${h.hits} / 오발 ${h.misses}`,'📜 라운드: '+rl.join(' / '),'⏱️ 플레이 시간: '+fmtT(t)],
+    stats:{r:G.rec,g:h.gold,e:h.gems,h:h.hits,x:h.misses,b:base,o:G.players.filter(p=>p!==h).map(pts),t}});
+}
+function netHome(){NET=null;ME=0;ROUNDS=3;G=null;hideModal();$('#bOut').style.display='none';$('#tTtl').textContent='⛏️ 황금 갱도';$('#logBox').classList.add('hide');$('#mStart').classList.remove('hide');}
+
 /* ================= 규칙 ================= */
 const RULES=`<h4>👥 역할</h4><ul><li>나 + AI 5명, 총 6명. 매 라운드 비밀 역할: <b>⛏️ 광부</b> 또는 <b>🗡️ 배신자</b>(1~2명, 정확한 수는 비밀).</li><li><b>처음 열리는 광맥이 승부를 가릅니다.</b> 🪙 금맥이면 광부 승리, ⚫ 석탄이면 배신자 승리!</li><li>더미와 모든 손패가 바닥날 때까지 아무 광맥도 열리지 않아도 배신자 승리.</li><li>그러니 광부는 <b>금맥 위치를 확신한 뒤</b> 길을 열어야 하고, 배신자는 석탄 쪽으로 길을 유도해요.</li></ul>
 <h4>🔄 차례</h4><ul><li>카드 1장을 쓰거나 1장을 버리고, 더미에서 1장 뽑아요 (손패 6장).</li><li><b>갱도 카드</b>: 이웃 갱도와 벽·통로가 모두 맞아야 하고, 갱구에서 이어진 통로에 닿아야 해요. 고른 카드를 한 번 더 누르면 <b>180° 회전</b>.</li><li>초록 칸 = 놓을 수 있는 곳, <b>금빛 칸 = 놓으면 광맥이 열리는 곳</b>.</li><li>🪨 <b>막힌 갱도</b>는 통로가 가운데서 끊겨 있어요. 석탄 쪽 길을 막을 때도 써요.</li><li>각 갱도 왼쪽 위 <b>색 점</b> = 놓은 사람.</li></ul>
@@ -979,7 +1035,7 @@ function initStart(){
 }
 $('#board').addEventListener('click',e=>{const c=e.target.closest('.cell');if(c)onCell(+c.dataset.i);});
 $('#opps').addEventListener('click',e=>{const c=e.target.closest('.opp');if(c)onChip(+c.dataset.p);});
-$('#me').addEventListener('click',e=>{if(e.target.closest('button'))return;if(G&&G.tg.self)onChip(0);});
+$('#me').addEventListener('click',e=>{if(e.target.closest('button'))return;if(G&&G.tg.self)onChip(ME);});
 $('#hand').addEventListener('click',e=>{const c=e.target.closest('.card');if(c)onCard(+c.dataset.k);});
 $('#bDis').onclick=onDiscard;
 $('#bAcc').onclick=onAccuseBtn;
@@ -994,6 +1050,14 @@ document.addEventListener('touchend',e=>{const now=Date.now();if(now-lastTouch<3
 document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
 document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
 fxSize();initStart();
+$('#bNet').onclick=()=>PT.open();$('#bOut').onclick=()=>PT.askLeave();
+PT.init({game:'goldtunnel',title:'황금 갱도',emoji:'⛏️',url:'https://chillermaster.github.io/flashgame/gold-tunnel.html',verify:VERIFY_URL,salt:'GOLD-TUNNEL-PARTY|LUCA|2026#d1f7',codeKey:'PTGOLD',max:6,
+  name:()=>$('#iName').value,setName:v=>{$('#iName').value=v;try{localStorage.setItem('gtn_name',v);}catch(e){}},
+  options:[{key:'rd',label:'라운드',items:[{v:1,t:'1라운드'},{v:2,t:'2라운드'},{v:3,t:'3라운드'}],def:2},{key:'ai',label:'AI 실력',items:DIFF.map((d,i)=>({v:i,t:d.nm})),def:1}],
+  fill:n=>n>=6?'여섯 명이 모두 사람입니다':'사람 '+n+'명 + AI '+(6-n)+'명이 갱도에 내려갑니다',
+  notes:['배신자는 사람과 AI를 가리지 않고 1~2명이 무작위로 뽑힙니다. 화면을 서로 보여 주지 마세요!','내 차례는 60초입니다. 넘기면 AI가 대신 합니다.','난이도 배율은 쓰지 않습니다.'],
+  onStart:o=>{netGame(o);},onLeave:()=>{if(NET&&G&&!G.roundOver)renderOpps();},onSolo:()=>{if(NET&&G&&!G.roundOver)renderOpps();},onExit:netHome});
+window.__GT={get G(){return G},get NET(){return NET},get ME(){return ME},netThink,execMove,myTurn};
 
 /* 밸런스 점검용 (#sim) */
 if(location.hash==='#sim')window.__sim=(n,lv,o)=>{Object.assign(TUNE,o||{});HAND=(o&&o.hand)||6;const st={dig:0,sab:0,turns:0,acc:0,hit:0,s1:0,s1dig:0,gold:0,coal:0,dry:0,claims:0,lies:0,mv:{}};

@@ -184,6 +184,7 @@ summary{cursor:pointer;color:var(--brass);font-weight:700}
     <h3>🎖️ 난이도</h3><div id="diffSel" class="chips"></div><div id="diffDesc" class="desc"></div>
     <h3>🕰️ 출항 시각</h3><div id="timeSel" class="chips"></div><div class="desc">낮 110초 → 황혼 → 밤 110초 → 새벽 순으로 시간이 흐릅니다.</div>
     <button id="bStart" class="big">⚓ 출항</button>
+    <button id="bNet" class="btn2" style="display:block;margin:10px auto 6px">👥 친구들과 해전 (2~8명)</button>
     <div id="best" class="desc" style="text-align:center"></div>
     <details><summary>📜 조작법 · 규칙</summary><div class="howto">
       <b>PC</b> — W/S 돛 올림·내림 · A/D 좌우 선회 · Space 발포(누르고 있으면 장전되는 대로 발사) · Q/E 고유 스킬 · Shift 회피기 · F 정박 · R 랜턴 켜기/끄기 · P 일시정지 · 마우스 휠 확대/축소<br>
@@ -223,6 +224,8 @@ summary{cursor:pointer;color:var(--brass);font-weight:700}
   <div class="desc" style="text-align:center"><a id="vLink" target="_blank" rel="noopener">🔎 점수검증기에서 확인하기</a></div>
 </div></div>
 
+<script src="rowen-net.js"></script>
+<script src="rowen-party.js"></script>
 <script>
 (()=>{'use strict';
 const VERIFY_URL='https://chillermaster.github.io/flashgame/last-flag-verify.html';
@@ -366,7 +369,7 @@ function genMap(g,M){
 
 /* ================= SHIPS ================= */
 function makeShip(ti,id,isP,name,col){const d=SHIPS[ti];return{id,def:d,isP,name,col,x:0,y:0,a:0,v:d.spd*.5,thr:isP?2/3:1,tgtA:null,turnIn:0,hp:d.hp,crew:d.crew,sup:d.sup,reload:rnd(.3,1.2),cd:[2,2,0],dead:false,sinkT:0,deathT:0,how:'',evade:0,stealth:0,dash:null,dvx:0,dvy:0,burn:0,slow:0,dr:{t:0,h:0,c:0},buff:{full:0,chain:0,rapid:0,gust:0,tack:0,charge:0,shell:0},rep:0,tri:null,lantern:0,lantOff:false,lanternOn:false,scope:0,chart:0,powder:0,muzT:0,docking:null,portCD:{},lastHit:null,lastHitT:-99,hurtT:-99,know:[],fans:[],visMul:1,collT:0,onReef:false,reefMsg:-9,kills:0,wakeT:0,fxT:0,dAcc:0,dAccT:0,grab:null,swT:rnd(2,5),waveMsg:-99,mkill:0,
- ai:{mode:'roam',dT:rnd(0,.5),avT:0,avA:0,skT:1,evT:0,target:null,tx:0,ty:0,wp:null,box:null,port:null,kite:Math.random()<.5?1:-1,stT:0,sx:0,sy:0,unstuck:0,mst:null,mstT:0,greed:Math.random()}}}
+ ai:{mode:'roam',dT:rnd(0,.5),avT:0,avA:0,skT:1,evT:0,target:null,tx:0,ty:0,wp:null,box:null,port:null,kite:Math.random()<.5?1:-1,stT:0,sx:0,sy:0,unstuck:0,mst:null,mstT:0,greed:Math.random()},st:{kills:0,dmg:0,boxes:0,docks:0,mdmg:0,mkill:0},in:{jo:0,ja:0,jm:0,tn:0,fr:0,th:2/3},rank:0,dV:null}}
 function windFactor(rig,rel,ws){const R=RIG[rig],c=Math.cos(rel);const f=R[0]+R[1]*(c+1)/2+R[2]*(1-Math.abs(c));return f*(1-R[3]*(1-(.8+.3*ws)))}
 function firePow(s){if(s.sup<=0)return .4;return .5+.5*Math.min(1,s.sup/s.def.sup*1.4)}
 function reloadMul(s){return(1+.9*(1-Math.min(1,Math.max(0,s.crew)/s.def.crew)))*(s.sup<=0?1.4:1)*WEATHER[G.weather].re*(s.buff.rapid>0?1/3:1)}
@@ -380,7 +383,7 @@ function boxVis(o,b){if(!o||o.dead)return true;if(G.dark<.5&&G.weather!=='fog')r
 function updKnow(dt){const g=G,D=DIFFS[g.cfg.diff],fog=g.weather==='fog';
  const dayClear=g.dark<.5&&!fog&&!D.ghost, ghostDay=g.dark<.5&&(D.ghost||fog), late=g.el>=LATE;
  g.snapT-=dt;if(g.snapT<=0){g.snapT+=5;for(const s of g.ships)if(!s.dead)g.snap[s.id]={x:s.x,y:s.y,a:s.a};if(dt>0&&ghostMode()&&g.player&&!g.player.dead){g.ping=1;sfx('ping')}}
- for(const o of g.ships){if(o.dead)continue;for(const s of g.ships){if(s===o)continue;const k=o.know[s.id];
+ for(const o of g.ships){if(o.dead||NET.g&&o!==g.player)continue;for(const s of g.ships){if(s===o)continue;const k=o.know[s.id];
   if(s.dead){if(k.vis!==2)k.vis=0;continue}
   if(s.stealth>0){k.vis=0;continue}
   if(dayClear||lit(o,s)){k.vis=2;k.x=s.x;k.y=s.y;k.t=g.t;continue}
@@ -389,17 +392,44 @@ function updKnow(dt){const g=G,D=DIFFS[g.cfg.diff],fog=g.weather==='fog';
 const ghostMode=()=>{const g=G,D=DIFFS[g.cfg.diff];return g.el>=LATE||(g.dark<.5&&(D.ghost||g.weather==='fog'))};
 const visToP=s=>{const P=G.player;return !P||s===P||P.know[s.id].vis===2};
 
+/* 친구 대전: 방장이 바다 전체를 계산하고, 알림·효과는 받을 배(시점)별로 나눠 보낸다. NET.g = 손님 화면 */
+const NET={on:false,g:false,rec:false,ev:[],me:0,nh:0,at:0};
+const REC=e=>{if(NET.rec)NET.ev.push(e)},rn=Math.round;
+function F(s,msg,cls){if(NET.g)return;if(s===G.player)feed(msg,cls);if(s.isP)REC(['f',s.id,msg,cls||''])}
+function FE(fn){for(const q of G.ships)if(q.isP){const r=fn(q);if(r)F(q,r[0],r[1])}}
+function BN(s,t,u){if(NET.g)return;if(s===G.player)banner(t,u);if(s.isP)REC(['n',s.id,t,u||''])}
+function BA(t,u){for(const q of G.ships)if(q.isP)BN(q,t,u)}
+function SP(s,k){if(NET.g)return;if(s===G.player)sfx(k);if(s.isP)REC(['s',s.id,k])}
+function SA(k,x,y){if(NET.g)return;sfx(k,x,y);REC(x==null?['S',k]:['S',k,rn(x),rn(y)])}
+function PV(s,dy,txt,col){if(NET.g)return;if(visToP(s))popTxt(s.x,s.y+dy,txt,col);REC(['v',s.id,rn(dy),txt,col])}
+function TP(v,s,dy,txt,col){if(NET.g||!v)return;if(v===G.player)popTxt(s.x,s.y+dy,txt,col);if(v.isP)REC(['T',v.id,s.mon?-1:s.id,rn(dy),txt,col])}
+function SHK(s,a){if(NET.g)return;if(s===G.player)G.shake=Math.min(14,G.shake+a);if(s.isP)REC(['k',s.id,rn(a*10)/10])}
+function dv(t,id,v){const o=t.dV||(t.dV={});o[id]=(o[id]||0)+v}
+const FXF={
+ sink(x,y){for(let i=0;i<18;i++)P('debris',x+rnd(-20,20),y+rnd(-10,10),rnd(-80,80),rnd(-80,80),rnd(.8,1.6),rnd(3,6));for(let i=0;i<6;i++)P('smoke',x+rnd(-25,25),y+rnd(-15,15),rnd(-10,10),rnd(-10,10),rnd(1.5,2.5),rnd(12,20),'70,65,60');P('splash',x,y,0,0,1.2,40)},
+ spl(x,y,T,r){P('splash',x,y,0,0,T,r)},
+ board(x,y,u,v){for(let i=0;i<12;i++)P('spark',lerp(x,u,Math.random()),lerp(y,v,Math.random()),rnd(-60,60),rnd(-60,60),.5,3)},
+ drp(x,y){for(let k=0;k<10;k++)P('drop',x,y,rnd(-90,90),rnd(-90,90),.6,3)},
+ smk(x,y,d){for(let k=0;k<14;k++)P('smoke',x+rnd(-30,30),y+rnd(-20,20),rnd(-15,15),rnd(-15,15),rnd(2.4,3.4),rnd(16,26),d?'225,215,150':'205,205,205')},
+ deb(x,y){for(let k=0;k<8;k++)P('debris',x,y,rnd(-60,60),rnd(-60,60),.7,3)},
+ mdie(x,y,R,d){for(let i=0;i<26;i++)P('smoke',x+rnd(-60,60),y+rnd(-60,60),rnd(-20,20),rnd(-20,20),rnd(2,3.2),rnd(14,26),d?'40,20,40':'120,40,40');P('splash',x,y,0,0,1.6,R*2.2)},
+ rise(x,y,R){P('splash',x,y,0,0,1.4,R*2);for(let i=0;i<24;i++)P('drop',x,y,rnd(-160,160),rnd(-160,160),.9,3)},
+ bolt(x,y){for(let i=0;i<10;i++)P('spark',x,y,rnd(-90,90),rnd(-90,90),.5,3)}};
+function FX(k,...a){if(NET.g)return;FXF[k](...a);REC(['x',k,...a.map(v=>rn(v*10)/10)])}
+const inp=s=>s===G.mine?{jo:JOY.on,ja:JOY.a,jm:JOY.m,tn:K.right-K.left,fr:K.fire||BTN.fire}:s.in;
+function boxAdd(b){b.id=++G.bid;G.boxes.push(b)}
+
 /* ================= MATCH ================= */
 function newMatch(cfg){
  const M=MAPS[cfg.map];
- const g={cfg,M,W:M.W,H:M.H,t:0,el:0,isl:[],reefs:[],ports:[],lhs:[],boxes:[],ships:[],balls:[],parts:[],fx:[],snap:[],snapT:5,flash:0,bolt:null,ph0:0,ph:0,dark:0,wvar:M.weather==='var',weather:'clear',wT:rnd(50,80),wind:{a:rnd(0,TAU),s:.6,ta:0,ts:.6,tT:rnd(15,30)},lT:rnd(3,7),fogV:0,rainV:0,player:null,over:false,endT:-1,endRes:0,alive:8,stats:{kills:0,dmg:0,boxes:0,docks:0,mdmg:0,mkill:0},sea:0,acc:{},accMul:1,accWv:0,mon:null,monRoll:12,ms:{tele:0,hit:0,dodge:0,hitM:0,dmgM:0},monN:0,monCD:0,tele:[],mfx:[],ping:0,collCD:{},boxT:3,clouds:[],rain:[],shake:0,cam:{x:M.W/2,y:M.H/2,s:1},demo:!!cfg.demo,lateMsg:false,warnMsg:false,playerRank:0,specT:0,specIdx:0,demoReset:0,ptg:[],view:null};
+ const g={cfg,M,W:M.W,H:M.H,t:0,el:0,isl:[],reefs:[],ports:[],lhs:[],boxes:[],ships:[],balls:[],parts:[],fx:[],snap:[],snapT:5,flash:0,bolt:null,ph0:0,ph:0,dark:0,wvar:M.weather==='var',weather:'clear',wT:rnd(50,80),wind:{a:rnd(0,TAU),s:.6,ta:0,ts:.6,tT:rnd(15,30)},lT:rnd(3,7),fogV:0,rainV:0,player:null,over:false,endT:-1,endRes:0,alive:8,stats:null,mine:null,bid:0,sea:0,acc:{},accMul:1,accWv:0,mon:null,monRoll:12,ms:{tele:0,hit:0,dodge:0,hitM:0,dmgM:0},monN:0,monCD:0,tele:[],mfx:[],ping:0,collCD:{},boxT:3,clouds:[],rain:[],shake:0,cam:{x:M.W/2,y:M.H/2,s:1},demo:!!cfg.demo,lateMsg:false,warnMsg:false,playerRank:0,specT:0,specIdx:0,demoReset:0,ptg:[],view:null};
  G=g;
  const T=TIMES[cfg.time];g.ph0=T&&T.p>=0?T.p:rnd(0,CYC);
  g.weather=M.weather==='storm'?'storm':(Math.random()<.55?'clear':pickW(WVAR));
  const wr=WEATHER[g.weather].ws;g.wind.s=g.wind.ts=rnd(wr[0],wr[1]);g.wind.ta=g.wind.a;
  genMap(g,M);
- let order=shuffle([0,1,2,3,4,5,6,7]);if(!g.demo)order=[cfg.ship,...order.filter(t=>t!==cfg.ship)];
- order.forEach((ti,i)=>{const isP=!g.demo&&i===0;const s=makeShip(ti,i,isP,isP?cfg.name:SNAME[SHIPS[ti].key],TEAMC[i]);const p=g.spawn[i];s.x=p.x;s.y=p.y;s.a=Math.atan2(g.H/2-p.y,g.W/2-p.x)+rnd(-.5,.5);g.ships.push(s);if(isP)g.player=s});
+ let order=shuffle([0,1,2,3,4,5,6,7]);if(NET.on&&!g.demo)order=[...cfg.picks,...order.filter(t=>!cfg.picks.includes(t)),...order].slice(0,8);else if(!g.demo)order=[cfg.ship,...order.filter(t=>t!==cfg.ship)];
+ order.forEach((ti,i)=>{const isP=!g.demo&&(NET.on?i<NET.nh:i===0);const s=makeShip(ti,i,isP,isP?(NET.on?cfg.names[i]:cfg.name):SNAME[SHIPS[ti].key],TEAMC[i]);const p=g.spawn[i];s.x=p.x;s.y=p.y;s.a=Math.atan2(g.H/2-p.y,g.W/2-p.x)+rnd(-.5,.5);g.ships.push(s);if(isP&&(!NET.on||i===NET.me))g.player=g.mine=s});g.stats=g.mine?g.mine.st:{};
  for(const s of g.ships){s.know=g.ships.map(()=>({vis:0,x:0,y:0,t:-99}));g.snap[s.id]={x:s.x,y:s.y,a:s.a};s.ai.sx=s.x;s.ai.sy=s.y}
  for(let i=0;i<M.boxes;i++)spawnRandomBox();
  for(let i=0;i<10;i++)g.clouds.push({x:rnd(0,g.W),y:rnd(0,g.H),r:rnd(240,460)});
@@ -408,36 +438,37 @@ function newMatch(cfg){
  envUpdate(0);g.fogV=g.weather==='fog'?1:0;g.rainV=(g.weather==='rain'||g.weather==='storm')?1:0;
  for(const s of g.ships)updFans(s);updKnow(0);
  return g}
-function spawnRandomBox(){const g=G;for(let t=0;t<30;t++){const x=rnd(150,g.W-150),y=rnd(150,g.H-150);if(landAtS(x,y,40))continue;if(g.reefs.some(R=>hyp(R.x-x,R.y-y)<R.r+40))continue;if(g.ships.some(s=>!s.dead&&hyp(s.x-x,s.y-y)<200))continue;g.boxes.push({x,y,type:pickW(g.M.bw),a:rnd(0,TAU),b:rnd(0,TAU)});return}}
+function spawnRandomBox(){const g=G;for(let t=0;t<30;t++){const x=rnd(150,g.W-150),y=rnd(150,g.H-150);if(landAtS(x,y,40))continue;if(g.reefs.some(R=>hyp(R.x-x,R.y-y)<R.r+40))continue;if(g.ships.some(s=>!s.dead&&hyp(s.x-x,s.y-y)<200))continue;boxAdd({x,y,type:pickW(g.M.bw),a:rnd(0,TAU),b:rnd(0,TAU)});return}}
 
 /* ================= ENV ================= */
 function envUpdate(dt){const g=G;
  const ph=(g.ph0+g.el)%CYC;g.ph=ph;let dk;if(ph<110)dk=0;else if(ph<132)dk=sstep((ph-110)/22);else if(ph<242)dk=1;else dk=1-sstep((ph-242)/22);
  if(dt>0&&g.player){if(g.dark<=.5&&dk>.5)banner('🌙 밤이 찾아왔다','등대·랜턴·포격의 섬광만이 적을 드러낸다 · 🎯 명중률 -12%');else if(g.dark>.5&&dk<=.5)banner('🌅 동이 튼다','바다가 다시 드러난다')}
  g.dark=dk;
- if(g.wvar){g.wT-=dt;if(g.wT<=0){g.wT=rnd(55,85);const nw=pickW(WVAR);if(nw!==g.weather){g.weather=nw;feed(`${WEATHER[nw].ic} 날씨가 바뀌었다 — ${WEATHER[nw].n}`,'tip')}}}
+ if(g.wvar&&!NET.g){g.wT-=dt;if(g.wT<=0){g.wT=rnd(55,85);const nw=pickW(WVAR);if(nw!==g.weather){g.weather=nw;FE(()=>[`${WEATHER[nw].ic} 날씨가 바뀌었다 — ${WEATHER[nw].n}`,'tip'])}}}
  g.fogV=lerp(g.fogV,g.weather==='fog'?1:0,Math.min(1,dt*.5));g.rainV=lerp(g.rainV,(g.weather==='rain'||g.weather==='storm')?1:0,Math.min(1,dt*.6));
  const W=g.wind,st=g.weather==='storm';W.tT-=dt;
- if(W.tT<=0){W.tT=st?rnd(7,13):rnd(18,35);W.ta=W.a+rnd(-1,1)*(st?1.6:.9);const r=WEATHER[g.weather].ws;W.ts=rnd(r[0],r[1])}
+ if(W.tT<=0&&!NET.g){W.tT=st?rnd(7,13):rnd(18,35);W.ta=W.a+rnd(-1,1)*(st?1.6:.9);const r=WEATHER[g.weather].ws;W.ts=rnd(r[0],r[1])}
  const wr=(st?.35:.12)*dt;W.a=wrapA(W.a+clamp(adiff(W.a,W.ta),-wr,wr));W.s=lerp(W.s,W.ts,Math.min(1,dt*.4));
- for(const L of g.lhs)L.rot=wrapA(L.rot+L.sp*dt);
+ for(const L of g.lhs){if(L.r0==null)L.r0=L.rot;L.rot=wrapA(L.r0+L.sp*g.el)}
  const seaT=clamp(WEATHER[g.weather].sea*(.6+.5*W.s)*(g.M.wave||1),0,1);g.sea=dt>0?lerp(g.sea,seaT,Math.min(1,dt*.12)):seaT;
  let wv=g.sea>=.8?2:g.sea>=.55?1:0;if(g.accWv===2&&g.sea>.75)wv=2;else if(g.accWv>=1&&wv<1&&g.sea>.5)wv=1;g.accWv=wv;
  const ev={};if(g.weather==='storm')ev.storm=1;else if(g.weather==='rain')ev.rain=1;if(wv===2)ev.wave2=1;else if(wv===1)ev.wave=1;if(g.dark>.5)ev.night=1;
  if(dt>0&&g.player&&!g.player.dead){for(const k in ev)if(!g.acc[k]&&k!=='night'){const sib=(k==='wave'&&g.acc.wave2);feed(sib?`🌊 파도가 잦아든다 — 명중률 -${ACCE[k].m*100}% 유지`:`🎯 명중률 하락! ${ACCE[k].ic} ${ACCE[k].n} -${Math.round(ACCE[k].m*100)}% (전 해역)`,sib?'tip':'bad')}
   for(const k in g.acc)if(!ev[k]&&!(k==='wave'&&ev.wave2)&&!(k==='wave2'&&ev.wave)&&!(k==='rain'&&ev.storm)&&!(k==='storm'&&ev.rain))feed(`🎯 ${ACCE[k].ic} ${ACCE[k].n} 해제 — 명중률 회복`,'tip')}
  g.acc=ev;let am=1;for(const k in ev)am*=1-ACCE[k].m;g.accMul=am;
- if(st&&dt>0){g.lT-=dt;if(g.lT<=0){g.lT=rnd(5,12);lightning()}}
+ if(st&&dt>0&&!NET.g){g.lT-=dt;if(g.lT<=0){g.lT=rnd(5,12);lightning()}}
  g.flash=Math.max(0,g.flash-dt*2.2);
  for(const c of g.clouds){c.x+=Math.cos(W.a)*W.s*22*dt;c.y+=Math.sin(W.a)*W.s*22*dt;if(c.x<-500)c.x+=g.W+1000;if(c.x>g.W+500)c.x-=g.W+1000;if(c.y<-500)c.y+=g.H+1000;if(c.y>g.H+500)c.y-=g.H+1000}
  for(const r of g.rain){r.y+=dt*1.5*r.s;r.x+=dt*Math.cos(W.a)*.3*r.s;if(r.y>1)r.y-=1;if(r.x>1)r.x-=1;if(r.x<0)r.x+=1}
  if(!g.demo&&g.player&&dt>0){
   if(!g.lateMsg&&g.el>=LATE){g.lateMsg=true;banner('🔥 봉화가 올랐다','이제 모든 함선의 위치가 5초마다 드러난다')}
   if(!g.warnMsg&&g.el>=TLIM-60){g.warnMsg=true;feed('⏳ 제한 시간 1분 남음!','bad')}
-  if(!g.over&&g.endT<0&&!g.player.dead&&g.el>=TLIM){g.endT=.01;g.endRes=3}}
+  if(!g.over&&g.endT<0&&(NET.on?!NET.g:!g.player.dead)&&g.el>=TLIM){g.endT=.01;g.endRes=3}}
 }
-function lightning(){const g=G;g.flash=1;const pts=[];let x=rnd(.1,.9),y=0;const yl=rnd(.45,.8);while(y<yl){pts.push([x,y]);x+=rnd(-.045,.045);y+=rnd(.04,.09)}pts.push([x,y]);g.bolt=pts;sfx('thunder');
- if(Math.random()<.3){const al=g.ships.filter(s=>!s.dead);if(al.length){const s=al[rint(0,al.length-1)];hurt(s,16,4,null,'bolt');for(let i=0;i<10;i++)P('spark',s.x,s.y,rnd(-90,90),rnd(-90,90),.5,3);if(s.isP)toast('⚡ 벼락이 내 배에 떨어졌다!')}}}
+function lightning(){const g=G;boltFx();REC(['L']);
+ if(Math.random()<.3){const al=g.ships.filter(s=>!s.dead);if(al.length){const s=al[rint(0,al.length-1)];hurt(s,16,4,null,'bolt');FX('bolt',s.x,s.y);F(s,'⚡ 벼락이 내 배에 떨어졌다!','tip')}}}
+function boltFx(){const g=G;g.flash=1;const pts=[];let x=rnd(.1,.9),y=0;const yl=rnd(.45,.8);while(y<yl){pts.push([x,y]);x+=rnd(-.045,.045);y+=rnd(.04,.09)}pts.push([x,y]);g.bolt=pts;sfx('thunder')}
 
 /* ================= COMBAT ================= */
 function los(x0,y0,x1,y1){const d=hyp(x1-x0,y1-y0),n=Math.ceil(d/40);for(let i=1;i<n;i++){const t=i/n;if(landAt(x0+(x1-x0)*t,y0+(y1-y0)*t,0))return false}return true}
@@ -453,11 +484,13 @@ function fire(s,mode){if(s.dead)return false;const w=s.def.wpn,lm=mode==='heavy'
  if(any){fans.forEach((f,i)=>{if(tg[i]){volley(s,f,tg[i],null,Pm);used++}})}
  else{for(const f of fans){const ring=f.h>=PI-.01,ang=ring?s.a:f.a,L=f.len*lm*.85;volley(s,f,null,{x:s.x+Math.cos(ang)*L,y:s.y+Math.sin(ang)*L},Pm);used++;if(ring)break}}
  s.sup=Math.max(0,s.sup-w.cost*used*(mode&&mode!=='triple'?1.3:1));s.muzT=1.1;
- sfx(kind==='shot'||kind==='grape'?'shot':kind==='rocket'?'rocket':'cannon',s.x,s.y);return true}
+ fireSnd(s,kind);REC(['b',s.id,KINDS.indexOf(kind)]);return true}
+const KINDS=['ball','grape','rocket','shot','heavy'];
+function fireSnd(s,kind){sfx(kind==='shot'||kind==='grape'?'shot':kind==='rocket'?'rocket':'cannon',s.x,s.y)}
 function volley(s,f,t,pt,Pm){const ai=!s.isP,D=DIFFS[G.cfg.diff],cR=Math.min(1,Math.max(0,s.crew)/s.def.crew);
  const acc=WEATHER[G.weather].spr*(1+.6*(1-cR))*(ai?D.spr:1),fm=firePow(s)*(s.powder>0?1.35:1)*(ai?D.dmg:1)*DMGK;
  const ring=f.h>=PI-.01,ca=Math.cos(s.a),sa=Math.sin(s.a),aimX=t?t.x:pt.x,aimY=t?t.y:pt.y,rel=adiff(s.a,Math.atan2(aimY-s.y,aimX-s.x));
- const broad=!ring&&Math.abs(adiff(s.a,f.a))>1,side=Math.sign(adiff(s.a,f.a))||1;
+ const out=NET.rec?[]:null,broad=!ring&&Math.abs(adiff(s.a,f.a))>1,side=Math.sign(adiff(s.a,f.a))||1;
  for(let i=0;i<Pm.n;i++){let lx,ly;
   if(broad){lx=lerp(-s.def.L*.3,s.def.L*.3,Pm.n>1?(i%4)/Math.min(3,Pm.n-1):.5);ly=side*s.def.B*.47}
   else if(ring){lx=Math.cos(rel)*s.def.L*.36+rnd(-6,6);ly=Math.sin(rel)*s.def.B*.46}
@@ -466,39 +499,39 @@ function volley(s,f,t,pt,Pm){const ai=!s.isP,D=DIFFS[G.cfg.diff],cR=Math.min(1,M
   if(t){const T0=hyp(t.x-ox,t.y-oy)/Pm.vel,ld=ai?D.lead:1;tx+=(Math.cos(t.a)*t.v+t.dvx)*T0*ld;ty+=(Math.sin(t.a)*t.v+t.dvy)*T0*ld}
   const dist=hyp(tx-ox,ty-oy),sp=Pm.spr*acc*(.4+.6*Math.min(1.3,dist/(f.len*Pm.lm))),th=Math.random()*TAU;let rr=Math.sqrt(Math.random())*sp;if(Math.random()>G.accMul)rr=sp*.8+rnd(30,80);
   tx+=Math.cos(th)*rr;ty+=Math.sin(th)*rr;const T=Math.max(.2,hyp(tx-ox,ty-oy)/Pm.vel)*rnd(.92,1.08);
-  G.balls.push({sx:ox,sy:oy,x:ox,y:oy,tx,ty,t:0,T,delay:i*(Pm.kind==='shot'?.025:Pm.kind==='grape'?.012:Pm.kind==='rocket'?.05:.07),own:s,hd:Pm.hd*fm,cd:Pm.cd*fm,kind:Pm.kind,burn:Pm.burn,chain:Pm.chain,arc:Pm.kind==='shot'||Pm.kind==='grape'?4:Pm.kind==='rocket'?22:14+dist*.06,launched:false,lx,ly})}}
-function hurt(t,hd,cd,src,kind){if(t.dead)return;const ar=t.def.armor,dr=t.dr.t>0?t.dr:null;
+  G.balls.push({sx:ox,sy:oy,x:ox,y:oy,tx,ty,t:0,T,delay:i*(Pm.kind==='shot'?.025:Pm.kind==='grape'?.012:Pm.kind==='rocket'?.05:.07),own:s,hd:Pm.hd*fm,cd:Pm.cd*fm,kind:Pm.kind,burn:Pm.burn,chain:Pm.chain,arc:Pm.kind==='shot'||Pm.kind==='grape'?4:Pm.kind==='rocket'?22:14+dist*.06,launched:false,lx,ly});
+  if(out){const b=G.balls[G.balls.length-1];out.push(rn(lx),rn(ly),rn(tx),rn(ty),rn(b.T*100),rn(b.delay*100))}}
+ if(out)REC(['B',s.id,KINDS.indexOf(Pm.kind),out])}
+function hurt(t,hd,cd,src,kind){if(t.dead||NET.g)return;const ar=t.def.armor,dr=t.dr.t>0?t.dr:null;
  const h=hd*(1-ar)*(dr?1-dr.h:1),c=cd*(1-ar*.5)*(dr?1-dr.c:1);t.hp-=h;t.crew-=c;
- if(src&&src!==t){t.lastHit=src;t.lastHitT=G.t;if(src.isP&&!src.dead)G.stats.dmg+=h+c}
+ if(src&&src!==t){t.lastHit=src;t.lastHitT=G.t;if(src.isP&&!src.dead)src.st.dmg+=h+c}
  if(kind!=='burn'&&kind!=='reef'&&kind!=='starve')t.hurtT=G.t;
- if(G.player&&(t.isP||(src&&src.isP))){t.dAcc+=h+c;t.dAccP=true}
- if(t.isP&&h>2)G.shake=Math.min(12,G.shake+h*.35);
+ if(G.player){if(t.isP)dv(t,t.id,h+c);if(src&&src!==t&&src.isP)dv(t,src.id,h+c)}
+ if(t.isP&&h>2)SHK(t,Math.min(12,h*.35));
  if(t.hp<=0||t.crew<=0)sink(t,src,t.hp>0?'cap':'sink')}
 function sink(s,src,how){if(s.dead)return;const g=G;s.dead=true;s.sinkT=0;s.deathT=g.el;s.how=how;s.docking=null;s.hp=Math.max(0,s.hp);s.crew=Math.max(0,s.crew);
  const killer=src&&src!==s?src:(g.t-s.lastHitT<12?s.lastHit:null);
- if(killer){killer.kills++;if(killer.isP&&!killer.dead)g.stats.kills++}
+ if(killer){killer.kills++;if(killer.isP&&!killer.dead)killer.st.kills++}
  g.alive--;
- for(let i=0;i<18;i++)P('debris',s.x+rnd(-20,20),s.y+rnd(-10,10),rnd(-80,80),rnd(-80,80),rnd(.8,1.6),rnd(3,6));
- for(let i=0;i<6;i++)P('smoke',s.x+rnd(-25,25),s.y+rnd(-15,15),rnd(-10,10),rnd(-10,10),rnd(1.5,2.5),rnd(12,20),'70,65,60');
- P('splash',s.x,s.y,0,0,1.2,40);
- g.boxes.push({x:s.x+rnd(-20,20),y:s.y+rnd(-20,20),type:'wreck',a:0,b:rnd(0,TAU)});
- feed(`☠️ ${killer?killer.name:'바다'} ▶ ${s.name} ${how==='cap'?'나포':'격침'}`,killer&&killer.isP?'me':s.isP?'bad':'');sfx('sink',s.x,s.y);
+ FX('sink',s.x,s.y);
+ boxAdd({x:s.x+rnd(-20,20),y:s.y+rnd(-20,20),type:'wreck',a:0,b:rnd(0,TAU)});
+ FE(q=>[`☠️ ${killer?killer.name:'바다'} ▶ ${s.name} ${how==='cap'?'나포':'격침'}`,killer===q?'me':s===q?'bad':'']);SA('sink',s.x,s.y);
  if(g.demo){if(g.alive<=1&&g.demoReset<=0)g.demoReset=4;return}
+ if(NET.on){s.rank=g.alive+1;BN(s,how==='cap'?'🏴 배를 빼앗겼다':'🌊 바다에 잠들다',`${s.rank}위 / 8척`);netSunk();return}
  if(s.isP){if(g.endRes===1)return;g.playerRank=g.alive+1;g.endT=2.6;g.endRes=2;banner(how==='cap'?'🏴 배를 빼앗겼다':'🌊 바다에 잠들다',`${g.playerRank}위 / 8척`)}
  else if(g.player&&!g.player.dead&&g.alive===1&&g.endT<0){g.endT=2.4;g.endRes=1;banner('🏁 마지막 깃발!','모든 적함을 물리쳤다')}}
 function setDR(s,t,h,c){s.dr={t,h,c}}
-function evDir(s){if(s.isP){const k=K.right-K.left;if(k)return k;if(JOY.on){const d=adiff(s.a,JOY.a);if(Math.abs(d)>.15)return Math.sign(d)}return 1}return s.ai.kite||1}
+function evDir(s){if(s.isP){const I=inp(s),k=I.tn;if(k)return k;if(I.jo){const d=adiff(s.a,I.ja);if(Math.abs(d)>.15)return Math.sign(d)}return 1}return s.ai.kite||1}
 function board(s,range,fx){let best=null,bd=range;for(const o of G.ships){if(o===s||o.dead||o.stealth>0)continue;const d=hyp(o.x-s.x,o.y-s.y)-(o.def.B+s.def.B)*.25;if(d<bd){bd=d;best=o}}
  if(!best)return false;
  if(fx==='board'){const st=Math.min(30,Math.max(0,best.sup));best.sup-=st;s.sup=Math.min(s.def.sup,s.sup+st);s.crew=Math.min(s.def.crew,s.crew+8);hurt(best,6,Math.max(10,best.crew*.15),s,'board')}
  else{const k=Math.max(15,s.crew*.16);s.crew*=.95;hurt(best,4,k,s,'board')}
- for(let i=0;i<12;i++)P('spark',lerp(s.x,best.x,Math.random()),lerp(s.y,best.y,Math.random()),rnd(-60,60),rnd(-60,60),.5,3);
- if(s.isP||best.isP)feed(s.isP?`⚔️ 등선 성공! ${best.name}의 선원을 제압했다`:`⚔️ ${s.name}이(가) 내 배에 올라탔다!`,s.isP?'me':'bad');
- sfx('ram',s.x,s.y);return true}
+ FX('board',s.x,s.y,best.x,best.y);F(s,`⚔️ 등선 성공! ${best.name}의 선원을 제압했다`,'me');F(best,`⚔️ ${s.name}이(가) 내 배에 올라탔다!`,'bad');
+ SA('ram',s.x,s.y);return true}
 function useSkill(s,i){if(s.dead||s.cd[i]>0)return false;const sk=i<2?s.def.sk[i]:s.def.ev;
- if(i===2&&s.docking){if(s.isP)toast('정박 중에는 회피할 수 없다');return false}
+ if(i===2&&s.docking){F(s,'정박 중에는 회피할 수 없다','tip');return false}
  let ok=true,msg='';
- if(i===2&&s.grab){s.grab=null;for(let k=0;k<10;k++)P('drop',s.x,s.y,rnd(-90,90),rnd(-90,90),.6,3);if(s.isP)toast('💨 촉수를 뿌리쳤다!')}
+ if(i===2&&s.grab){s.grab=null;FX('drp',s.x,s.y);F(s,'💨 촉수를 뿌리쳤다!','tip')}
  switch(sk.fx){
   case 'fullBroad':s.reload=0;s.buff.full=8;break;
   case 'dr45':setDR(s,6,.45,.45);break;
@@ -521,17 +554,17 @@ function useSkill(s,i){if(s.dead||s.cd[i]>0)return false;const sk=i<2?s.def.sk[i
   case 'tack':s.buff.tack=2;s.evade=1.2;break;
   case 'backOar':s.dash={vx:-Math.cos(s.a)*150,vy:-Math.sin(s.a)*150,t:1.4};s.v=0;s.evade=1.1;break;
   case 'dashFwd':s.dash={vx:Math.cos(s.a)*330,vy:Math.sin(s.a)*330,t:.45};s.evade=1;break;
-  case 'smoke':s.stealth=3;s.evade=1;for(let k=0;k<14;k++)P('smoke',s.x+rnd(-30,30),s.y+rnd(-20,20),rnd(-15,15),rnd(-15,15),rnd(2.4,3.4),rnd(16,26),sk.n==='용두 연기'?'225,215,150':'205,205,205');break;
+  case 'smoke':s.stealth=3;s.evade=1;FX('smk',s.x,s.y,sk.n==='용두 연기'?1:0);break;
   case 'sideOar':{const d=evDir(s);s.dash={vx:-Math.sin(s.a)*d*230,vy:Math.cos(s.a)*d*230,t:.65};s.evade=1;break}
  }
- if(!ok){if(s.isP)toast(msg);s.cd[i]=1.2;return false}
- s.cd[i]=sk.cd;if(G.player&&visToP(s))popTxt(s.x,s.y-s.def.L*.5,sk.n,i===2?'#b8f5b0':sk.t==='A'?'#ffb08a':'#a8d8ff');
- if(s.isP)sfx('skill');return true}
-function startDock(s,p){if(s.docking||s.portCD[p.id]>0)return;s.docking={p,t:5};s.v=0;s.dash=null;s.buff.charge=0;s.buff.gust=0;s.buff.tack=0;if(s.isP){feed(`⚓ ${PORTLV[p.lv].n}(Lv${p.lv})에 정박 — 5초간 이동 불가`,'tip');sfx('pick')}}
+ if(!ok){F(s,msg,'tip');s.cd[i]=1.2;return false}
+ s.cd[i]=sk.cd;if(G.player)PV(s,-s.def.L*.5,sk.n,i===2?'#b8f5b0':sk.t==='A'?'#ffb08a':'#a8d8ff');
+ SP(s,'skill');return true}
+function startDock(s,p){if(s.docking||s.portCD[p.id]>0)return;s.docking={p,t:5};s.v=0;s.dash=null;s.buff.charge=0;s.buff.gust=0;s.buff.tack=0;F(s,`⚓ ${PORTLV[p.lv].n}(Lv${p.lv})에 정박 — 5초간 이동 불가`,'tip');SP(s,'pick')}
 function finishDock(s){const p=s.docking.p,L=PORTLV[p.lv],d=s.def;s.crew=Math.min(d.crew,s.crew+d.crew*L.c);s.sup=Math.min(d.sup,s.sup+d.sup*L.s);if(L.h)s.hp=Math.min(d.hp,s.hp+d.hp*L.h);s.portCD[p.id]=45;s.docking=null;
- if(s.isP){G.stats.docks++;feed(`✅ 보급 완료 — 선원 +${Math.round(L.c*100)}% · 물자 +${Math.round(L.s*100)}%${L.h?' · 선체 +'+Math.round(L.h*100)+'%':''}`,'me');sfx('pick')}else s.ai.mode='roam'}
+ if(s.isP){s.st.docks++;F(s,`✅ 보급 완료 — 선원 +${Math.round(L.c*100)}% · 물자 +${Math.round(L.s*100)}%${L.h?' · 선체 +'+Math.round(L.h*100)+'%':''}`,'me');SP(s,'pick')}else s.ai.mode='roam'}
 function nearPort(s){let b=null,bd=95;for(const p of G.ports){const d=hyp(s.x-p.dx,s.y-p.dy);if(d<bd){bd=d;b=p}}return b}
-function tryDock(p){if(!p||p.dead||p.docking)return;const np=nearPort(p);if(!np){toast('근처에 정박할 항구가 없다');return}const cd=p.portCD[np.id]||0;if(cd>0){toast(`이 항구는 ${Math.ceil(cd)}초 뒤에 다시 보급할 수 있다`);return}startDock(p,np)}
+function tryDock(p){if(!p||p.dead||p.docking)return;const np=nearPort(p);if(!np){F(p,'근처에 정박할 항구가 없다','tip');return}const cd=p.portCD[np.id]||0;if(cd>0){F(p,`이 항구는 ${Math.ceil(cd)}초 뒤에 다시 보급할 수 있다`,'tip');return}startDock(p,np)}
 function applyBox(s,b){const d=s.def;let m='';
  switch(b.type){
   case 'sup':s.sup=Math.min(d.sup,s.sup+d.sup*.3);m='📦 물자 보충 +30%';break;
@@ -542,7 +575,7 @@ function applyBox(s,b){const d=s.def;let m='';
   case 'scope':s.scope=30;m='🔭 망원경 — 30초간 시야 +35%';break;
   case 'chart':s.chart=8;m='🗺️ 해도 — 8초간 모든 함선 위치 파악';break;
   case 'wreck':s.sup=Math.min(d.sup,s.sup+d.sup*.25);s.crew=Math.min(d.crew,s.crew+d.crew*.1);s.hp=Math.min(d.hp,s.hp+d.hp*.08);m='🧰 난파선 잔해 인양 — 물자·선원·선체 보충';break}
- if(s.isP){G.stats.boxes++;toast(m);sfx('pick')}}
+ if(s.isP){s.st.boxes++;F(s,m,'tip');SP(s,'pick')}}
 
 /* ================= SEA MONSTER ================= */
 const monTgt=()=>{const m=G.mon;return m&&m.ph==='live'&&m.dive<=0?m:null};
@@ -551,29 +584,30 @@ function spawnMon(force){const g=G,M=MONS[g.cfg.map],al=g.ships.filter(s=>!s.dea
  let cx=0,cy=0;for(const s of al){cx+=s.x;cy+=s.y}cx/=al.length;cy/=al.length;if(M.key==='scylla'){cx=g.W/2;cy=g.H/2}
  for(let i=0;i<90;i++){const a=rnd(0,TAU),r=i<60?rnd(200,750):rnd(0,1500),x=clamp(cx+Math.cos(a)*r,320,g.W-320),y=clamp(cy+Math.sin(a)*r,320,g.H-320);
   if(landAtS(x,y,M.R+(M.key==='scylla'?170:90)))continue;if(g.reefs.some(R=>hyp(R.x-x,R.y-y)<R.r+M.R+50))continue;if(!force&&al.some(s=>hyp(s.x-x,s.y-y)<420))continue;
-  const m={M,mon:true,name:M.n,isP:false,dead:false,kills:0,stealth:0,x,y,a:rnd(0,TAU),v:0,dvx:0,dvy:0,def:{B:M.R*1.6,L:M.R*2},hp:M.hp,hpM:M.hp,ph:'warn',t:0,life:MON_LIFE,aT:2.5,sT:rnd(6,9),aggro:{},dmg:{},hT:-9,dive:0,burn:0,whirl:0,dAcc:0,dAccT:0,seg:[],heads:[],bite:0,ccd:{},anim:rnd(0,9),tg:null,retT:0,turnDir:1,warn10:false,br:null,dtg:null};
+  const m=mkMon(M,x,y,rnd(0,TAU));
+  g.mon=m;g.monN++;BA('🌊 수면 아래에서 거대한 그림자가…',`${M.ic} ${M.n} 출현 임박 — ${MON_LIFE}초 동안 머문다 · 토벌하면 큰 보상`);SA('roar');return true}
+ return false}
+function mkMon(M,x,y,a){const m={M,mon:true,name:M.n,isP:false,dead:false,kills:0,stealth:0,x,y,a,v:0,dvx:0,dvy:0,def:{B:M.R*1.6,L:M.R*2},hp:M.hp,hpM:M.hp,ph:'warn',t:0,life:MON_LIFE,aT:2.5,sT:rnd(6,9),aggro:{},dmg:{},hT:-9,dive:0,burn:0,whirl:0,dAcc:0,dAccT:0,seg:[],heads:[],bite:0,ccd:{},anim:rnd(0,9),tg:null,retT:0,turnDir:1,warn10:false,br:null,dtg:null};
   if(M.key==='serpent')for(let k=0;k<11;k++)m.seg.push({x:x-Math.cos(m.a)*k*24,y:y-Math.sin(m.a)*k*24});
   if(M.key==='scylla')for(let k=0;k<4;k++)m.heads.push({a:k/4*TAU+rnd(-.3,.3),t:rnd(1.2,3.2),st:0,tx:x,ty:y});
-  g.mon=m;g.monN++;banner('🌊 수면 아래에서 거대한 그림자가…',`${M.ic} ${M.n} 출현 임박 — ${MON_LIFE}초 동안 머문다 · 토벌하면 큰 보상`);sfx('roar');return true}
- return false}
+  return m}
 function monCircles(m){const M=m.M;if(M.key==='levi'){const c=Math.cos(m.a),s=Math.sin(m.a);return[[m.x+c*58,m.y+s*58,40],[m.x,m.y,46],[m.x-c*58,m.y-s*58,36]]}
  if(M.key==='serpent')return m.seg.map((p,i)=>[p.x,p.y,i===0?27:Math.max(12,21-i*.6)]);return[[m.x,m.y,M.R]]}
 function monHitTest(m,x,y,pad){for(const c of monCircles(m)){const dx=x-c[0],dy=y-c[1],r=c[2]+pad;if(dx*dx+dy*dy<r*r)return true}return false}
-function monHurt(m,dmg,src){if(m.ph!=='live'||m.dive>0)return;m.hp-=dmg;m.hT=G.t;
- if(src&&!src.mon){m.dmg[src.id]=(m.dmg[src.id]||0)+dmg;m.aggro[src.id]=(m.aggro[src.id]||0)+dmg;if(src.isP&&!src.dead){G.stats.mdmg+=dmg;m.dAcc+=dmg}}
+function monHurt(m,dmg,src){if(NET.g||m.ph!=='live'||m.dive>0)return;m.hp-=dmg;m.hT=G.t;
+ if(src&&!src.mon){m.dmg[src.id]=(m.dmg[src.id]||0)+dmg;m.aggro[src.id]=(m.aggro[src.id]||0)+dmg;if(src.isP&&!src.dead){src.st.mdmg+=dmg;dv(m,src.id,dmg)}}
  if(m.hp<=0)monDie(m,src)}
 function relGrab(m){for(const s of G.ships)if(s.grab&&s.grab.m===m)s.grab=null}
 function monDie(m,src){const g=G,M=m.M;m.hp=0;m.ph='die';m.t=0;g.tele.length=0;relGrab(m);m.whirl=0;
  const k=src&&!src.dead&&!src.mon?src:null;
  if(k){const d=k.def;k.hp=Math.min(d.hp,k.hp+d.hp*.4);k.crew=Math.min(d.crew,k.crew+d.crew*.4);k.sup=d.sup;k.powder=Math.max(k.powder,30);k.scope=Math.max(k.scope,30);k.burn=0;k.mkill++;
-  if(k.isP){g.stats.mkill++;banner(`🏆 ${M.n} 토벌!`,'선체·선원 +40% · 물자 가득 · 🧨화약·🔭망원경 30초 · 전리품 상자 6개');sfx('fanfare')}
-  feed(`🏆 ${k.name}이(가) ${M.ic} ${M.n}을(를) 토벌했다!`,k.isP?'me':'bad')}else feed(`🌊 ${M.ic} ${M.n}이(가) 쓰러졌다`,'tip');
- const tp=['repair','sup','crew','powder','wreck','repair'];for(let i=0;i<6;i++){const a=i/6*TAU+rnd(-.3,.3),r=rnd(50,120),x=m.x+Math.cos(a)*r,y=m.y+Math.sin(a)*r;if(!landAtS(x,y,20))g.boxes.push({x,y,type:tp[i],a:rnd(0,TAU),b:rnd(0,TAU)})}
- for(let i=0;i<26;i++)P('smoke',m.x+rnd(-60,60),m.y+rnd(-60,60),rnd(-20,20),rnd(-20,20),rnd(2,3.2),rnd(14,26),M.key==='kraken'||M.key==='scylla'?'40,20,40':'120,40,40');
- P('splash',m.x,m.y,0,0,1.6,M.R*2.2);sfx('sink',m.x,m.y)}
+  if(k.isP){k.st.mkill++;BN(k,`🏆 ${M.n} 토벌!`,'선체·선원 +40% · 물자 가득 · 🧨화약·🔭망원경 30초 · 전리품 상자 6개');SP(k,'fanfare')}
+  FE(q=>[`🏆 ${k.name}이(가) ${M.ic} ${M.n}을(를) 토벌했다!`,k===q?'me':'bad'])}else FE(()=>[`🌊 ${M.ic} ${M.n}이(가) 쓰러졌다`,'tip']);
+ const tp=['repair','sup','crew','powder','wreck','repair'];for(let i=0;i<6;i++){const a=i/6*TAU+rnd(-.3,.3),r=rnd(50,120),x=m.x+Math.cos(a)*r,y=m.y+Math.sin(a)*r;if(!landAtS(x,y,20))boxAdd({x,y,type:tp[i],a:rnd(0,TAU),b:rnd(0,TAU)})}
+ FX('mdie',m.x,m.y,M.R,M.key==='kraken'||M.key==='scylla'?1:0);SA('sink',m.x,m.y)}
 function monPick(m,range,excl){let best=null,bs=1e9;for(const s of G.ships){if(s.dead||s.stealth>0||s===excl)continue;const d=hyp(s.x-m.x,s.y-m.y);if(d>range)continue;const sc=d-(m.aggro[s.id]||0)*4+rnd(0,120);if(sc<bs){bs=sc;best=s}}return best}
 function predPos(s,t){return[s.x+(Math.cos(s.a)*s.v+s.dvx)*t,s.y+(Math.sin(s.a)*s.v+s.dvy)*t]}
-function tele(m,x,y,r,T,hd,cd,kind,kb){G.tele.push({m,x,y,r,t:0,T,hd,cd,kind,kb:kb||0})}
+function tele(m,x,y,r,T,hd,cd,kind,kb){G.tele.push({m,x,y,r,t:0,T,hd,cd,kind,kb:kb||0});REC(['M',rn(x),rn(y),r,rn(T*100),kind])}
 function monSteer(m,ang,sp,dt,tr){tr=tr||1.2;m.a=wrapA(m.a+clamp(adiff(m.a,ang),-tr*dt,tr*dt));m.v=lerp(m.v,sp,Math.min(1,dt*1.5));
  const nx=m.x+Math.cos(m.a)*m.v*dt,ny=m.y+Math.sin(m.a)*m.v*dt,g=G;
  if(landAtS(nx,ny,m.M.R*.7)||nx<220||ny<220||nx>g.W-220||ny>g.H-220||g.reefs.some(R=>hyp(R.x-nx,R.y-ny)<R.r+m.M.R*.5)){m.a=wrapA(m.a+1.8*dt*m.turnDir);m.v*=.9;if(Math.random()<dt*.4)m.turnDir=-m.turnDir}else{m.x=nx;m.y=ny}}
@@ -582,23 +616,23 @@ function monUpdate(dt){const g=G;
  const m=g.mon,M=m.M;m.t+=dt;m.anim+=dt;
  for(let i=g.mfx.length-1;i>=0;i--){g.mfx[i].t+=dt;if(g.mfx[i].t>=g.mfx[i].T)g.mfx.splice(i,1)}
  if(m.ph==='warn'){if(Math.random()<dt*6)P('bubble',m.x+rnd(-M.R,M.R),m.y+rnd(-M.R,M.R),0,0,1,rnd(3,7));
-  if(m.t>=4){m.ph='rise';m.t=0;P('splash',m.x,m.y,0,0,1.4,M.R*2);for(let i=0;i<24;i++)P('drop',m.x,m.y,rnd(-160,160),rnd(-160,160),.9,3);sfx('roar');
+  if(m.t>=4){m.ph='rise';m.t=0;FX('rise',m.x,m.y,M.R);SA('roar');
    const c={hunt:0,opp:0,avoid:0};for(const s of g.ships){if(s.dead||s.isP)continue;aiStance(s);c[s.ai.mst]++}
-   feed(`${M.ic} ${M.n} 출현! — 토벌 ${c.hunt}척 · 틈 노리기 ${c.opp}척 · 회피 ${c.avoid}척`,'bad')}return}
+   FE(()=>[`${M.ic} ${M.n} 출현! — 토벌 ${c.hunt}척 · 틈 노리기 ${c.opp}척 · 회피 ${c.avoid}척`,'bad'])}return}
  if(m.ph==='rise'){if(m.t>=2){m.ph='live';m.t=0}return}
  if(m.ph==='sink'||m.ph==='die'){if(m.t>=2.6){g.mon=null;g.monCD=100;g.tele.length=0;g.mfx.length=0}return}
- m.life-=dt;if(m.life<=10&&!m.warn10){m.warn10=true;feed(`${M.ic} ${M.n}이(가) 깊은 바다로 돌아가려 한다! (10초)`,'tip')}
- if(m.life<=0){m.ph='sink';m.t=0;m.dive=0;relGrab(m);g.tele.length=0;m.whirl=0;feed(`🌊 ${M.ic} ${M.n}이(가) 깊은 바다로 사라졌다`,'tip');return}
+ m.life-=dt;if(m.life<=10&&!m.warn10){m.warn10=true;FE(()=>[`${M.ic} ${M.n}이(가) 깊은 바다로 돌아가려 한다! (10초)`,'tip'])}
+ if(m.life<=0){m.ph='sink';m.t=0;m.dive=0;relGrab(m);g.tele.length=0;m.whirl=0;FE(()=>[`🌊 ${M.ic} ${M.n}이(가) 깊은 바다로 사라졌다`,'tip']);return}
  for(const k in m.aggro)m.aggro[k]*=Math.pow(.92,dt);
  if(m.burn>0){m.burn-=dt;monHurt(m,4*dt,null);if(Math.random()<dt*14)P('fire',m.x+rnd(-M.R,M.R)*.7,m.y+rnd(-M.R,M.R)*.7,0,0,.5,rnd(5,9));if(m.ph!=='live')return}
- if(m.dAcc>0){m.dAccT+=dt;if(m.dAccT>.35){popTxt(m.x+rnd(-20,20),m.y-M.R,'-'+Math.round(m.dAcc),'#ffe08a');m.dAcc=0;m.dAccT=0}}
+ if(m.dV){m.dAccT+=dt;if(m.dAccT>.35){for(const k in m.dV)TP(g.ships[k],m,-M.R,'-'+rn(m.dV[k]),'#ffe08a');m.dV=null;m.dAccT=0}}
  const dm=MDM[g.cfg.diff];
  if(M.key==='kraken'){
   if(!m.tg||m.tg.dead||m.retT<=0){m.retT=3;m.tg=monPick(m,1400)}m.retT-=dt;
   const tx=m.tg?m.tg.x:g.W/2,ty=m.tg?m.tg.y:g.H/2,d=hyp(tx-m.x,ty-m.y);monSteer(m,Math.atan2(ty-m.y,tx-m.x),d>210?M.spd:0,dt);
   m.aT-=dt;if(m.aT<=0){const a=monPick(m,M.rng),b=a?monPick(m,M.rng,a):null;if(!a)m.aT=.5;else{m.aT=3;for(const s of[a,b]){if(!s)continue;const p=predPos(s,.45);tele(m,p[0],p[1],62,1.25,36,12,'tent')}}}
   m.sT-=dt;if(m.sT<=0){let s=null,bd=250;for(const o of g.ships){if(o.dead||o.grab||o.stealth>0||o.evade>0)continue;const dd=hyp(o.x-m.x,o.y-m.y)-o.def.L*.3;if(dd<bd){bd=dd;s=o}}
-   if(s){m.sT=rnd(10,13);s.grab={t:3.5,m};s.docking=null;if(s.isP)banner('🦑 촉수에 붙잡혔다!','회피기로 뿌리치지 않으면 3.5초 동안 조여 온다');else if(visToP(s))feed(`🦑 크라켄이 ${s.name}을(를) 휘감았다!`,'')}else m.sT=1.5}
+   if(s){m.sT=rnd(10,13);s.grab={t:3.5,m};s.docking=null;BN(s,'🦑 촉수에 붙잡혔다!','회피기로 뿌리치지 않으면 3.5초 동안 조여 온다');FE(q=>q!==s&&!q.dead&&q.know[s.id].vis===2?[`🦑 크라켄이 ${s.name}을(를) 휘감았다!`,'']:null)}else m.sT=1.5}
   for(const s of g.ships){if(!s.grab||s.grab.m!==m)continue;if(s.dead){s.grab=null;continue}s.grab.t-=dt;hurt(s,8*dt*dm,4*dt*dm,m,'mon');if(s.grab&&s.grab.t<=0)s.grab=null}}
  else if(M.key==='levi'){
   if(m.dive>0){m.dive-=dt;const T=m.dtg;
@@ -609,7 +643,7 @@ function monUpdate(dt){const g=G;
   else{if(!m.tg||m.tg.dead||m.retT<=0){m.retT=4;m.tg=monPick(m,1600)}m.retT-=dt;const T=m.tg;let ang=T?Math.atan2(T.y-m.y,T.x-m.x):m.a+.3;if(T&&hyp(T.x-m.x,T.y-m.y)<170)ang+=.9*m.turnDir;monSteer(m,ang,M.spd,dt,1.1);
    if(Math.random()<dt*.35){for(let i=0;i<6;i++)P('drop',m.x+Math.cos(m.a)*30,m.y+Math.sin(m.a)*30,rnd(-25,25),rnd(-25,25),1,3)}
    m.aT-=dt;if(m.aT<=0){const s=monPick(m,270);if(s){m.aT=3.4;const p=predPos(s,.45);tele(m,p[0],p[1],90,1.1,44,10,'tail',140)}else m.aT=.5}
-   m.sT-=dt;if(m.sT<=0){const s=monPick(m,1100);if(s){m.sT=rnd(12,15);m.dive=3.4;m.dtg=s;m.br=null;P('splash',m.x,m.y,0,0,1.1,M.R*1.6);if(g.player&&hyp(g.player.x-m.x,g.player.y-m.y)<1600)feed('🐋 레비아탄이 잠수했다 — 어디서 솟구칠지 모른다!','bad')}else m.sT=2}}}
+   m.sT-=dt;if(m.sT<=0){const s=monPick(m,1100);if(s){m.sT=rnd(12,15);m.dive=3.4;m.dtg=s;m.br=null;FX('spl',m.x,m.y,1.1,M.R*1.6);FE(q=>hyp(q.x-m.x,q.y-m.y)<1600?['🐋 레비아탄이 잠수했다 — 어디서 솟구칠지 모른다!','bad']:null)}else m.sT=2}}}
  else if(M.key==='serpent'){
   if(!m.tg||m.tg.dead||m.retT<=0){m.retT=3.5;m.tg=monPick(m,1500)}m.retT-=dt;const T=m.tg,d=T?hyp(T.x-m.x,T.y-m.y):999;
   monSteer(m,(T?Math.atan2(T.y-m.y,T.x-m.x):m.a)+Math.sin(m.anim*2.2)*.55,d<120?M.spd*.5:M.spd,dt,1.6);
@@ -619,22 +653,23 @@ function monUpdate(dt){const g=G;
   m.sT-=dt;if(m.sT<=0){if(g.ships.some(s=>!s.dead&&hyp(s.x-m.x,s.y-m.y)<380)){m.sT=rnd(13,16);tele(m,m.x,m.y,340,1.6,20,10,'tidal',240)}else m.sT=2}}
  else{m.v=0;
   for(const h of m.heads){h.st=Math.max(0,h.st-dt);h.t-=dt;if(h.t<=0){const s=monPick(m,M.rng);if(s){h.t=rnd(3.2,4.2);const p=predPos(s,.45);h.tx=p[0];h.ty=p[1];h.st=1.5;tele(m,p[0],p[1],58,1,32,10,'head',60)}else h.t=.6}}
-  m.whirl=Math.max(0,m.whirl-dt);m.sT-=dt;if(m.sT<=0){m.sT=rnd(14,17);m.whirl=6;if(g.player&&hyp(g.player.x-m.x,g.player.y-m.y)<1300)feed('🌀 스킬라가 소용돌이를 일으켰다 — 배가 빨려 들어간다!','bad')}}
+  m.whirl=Math.max(0,m.whirl-dt);m.sT-=dt;if(m.sT<=0){m.sT=rnd(14,17);m.whirl=6;FE(q=>hyp(q.x-m.x,q.y-m.y)<1300?['🌀 스킬라가 소용돌이를 일으켰다 — 배가 빨려 들어간다!','bad']:null)}}
  // body collisions
  if(m.dive<=0)for(const s of g.ships){if(s.dead)continue;const dd0=hyp(s.x-m.x,s.y-m.y);if(dd0>M.R*2+320)continue;
   for(const c of monCircles(m))for(const p of shipPts(s)){const dx=p[0]-c[0],dy=p[1]-c[1],d=Math.sqrt(dx*dx+dy*dy),r=c[2]+s.def.B*.5;if(d>=r||d<.01)continue;const nx=dx/d,ny=dy/d,o=r-d;s.x+=nx*o;s.y+=ny*o;
    const cd=m.ccd[s.id]||0;if(g.t<cd)continue;
-   if(s.buff.charge>0){s.buff.charge=0;monHurt(m,45,s);s.dvx+=nx*150;s.dvy+=ny*150;m.ccd[s.id]=g.t+.9;if(s.isP)feed(`🐢 충파! ${M.n}을(를) 들이받았다`,'me');sfx('ram',s.x,s.y)}
-   else if(M.key==='levi'&&m.v>30){hurt(s,16*dm,4*dm,m,'mon');s.dvx+=nx*170;s.dvy+=ny*170;m.ccd[s.id]=g.t+2;sfx('ram',s.x,s.y);if(s.isP)G.shake=Math.min(14,G.shake+8)}
+   if(s.buff.charge>0){s.buff.charge=0;monHurt(m,45,s);s.dvx+=nx*150;s.dvy+=ny*150;m.ccd[s.id]=g.t+.9;F(s,`🐢 충파! ${M.n}을(를) 들이받았다`,'me');SA('ram',s.x,s.y)}
+   else if(M.key==='levi'&&m.v>30){hurt(s,16*dm,4*dm,m,'mon');s.dvx+=nx*170;s.dvy+=ny*170;m.ccd[s.id]=g.t+2;SA('ram',s.x,s.y);SHK(s,8)}
    else if(M.key==='serpent'){hurt(s,6*dm,2*dm,m,'mon');m.ccd[s.id]=g.t+.8}
    else m.ccd[s.id]=g.t+.5}}}
 function teleUpdate(dt){const g=G,dm=MDM[g.cfg.diff];for(let i=g.tele.length-1;i>=0;i--){const te=g.tele[i];te.t+=dt;if(te.t<te.T)continue;g.tele.splice(i,1);g.ms.tele++;
  for(const s of g.ships){if(s.dead)continue;const d=hyp(s.x-te.x,s.y-te.y);if(d>te.r+s.def.B*.45)continue;
-  if(s.evade>0){g.ms.dodge++;if(s.isP||visToP(s))popTxt(s.x,s.y-20,'회피!','#9ff0ff');continue}
+  if(s.evade>0){g.ms.dodge++;PV(s,-20,'회피!','#9ff0ff');continue}
   g.ms.hit++;hurt(s,te.hd*dm,te.cd*dm,te.m,'mon');if(te.kb&&!s.docking&&!s.dead){const nx=d>1?(s.x-te.x)/d:Math.cos(s.a),ny=d>1?(s.y-te.y)/d:Math.sin(s.a);s.dvx+=nx*te.kb;s.dvy+=ny*te.kb}
-  if(te.kind==='tent')s.slow=Math.max(s.slow,2);if(s.isP)g.shake=Math.min(14,g.shake+8)}
- g.mfx.push({x:te.x,y:te.y,r:te.r,kind:te.kind,t:0,T:te.kind==='tidal'?.9:.7});P('splash',te.x,te.y,0,0,.9,te.r*.8);for(let k=0;k<10;k++)P('drop',te.x,te.y,rnd(-110,110),rnd(-110,110),.7,3);
- if(te.kind==='breach'&&te.m===g.mon){g.mon.x=te.x;g.mon.y=te.y}sfx('slam',te.x,te.y)}}
+  if(te.kind==='tent')s.slow=Math.max(s.slow,2);SHK(s,8)}
+ teleHit(te);
+ if(te.kind==='breach'&&te.m===g.mon){g.mon.x=te.x;g.mon.y=te.y}}}
+function teleHit(te){const g=G;g.mfx.push({x:te.x,y:te.y,r:te.r,kind:te.kind,t:0,T:te.kind==='tidal'?.9:.7});P('splash',te.x,te.y,0,0,.9,te.r*.8);for(let k=0;k<10;k++)P('drop',te.x,te.y,rnd(-110,110),rnd(-110,110),.7,3);sfx('slam',te.x,te.y)}
 
 /* ================= AI ================= */
 function blockedAt(x,y,s){if(x<130||y<130||x>G.W-130||y>G.H-130)return true;if(landAtS(x,y,s.def.B*.6+18))return true;for(const R of G.reefs){const dx=x-R.x,dy=y-R.y,r=R.r+s.def.B*.5+18;if(dx*dx+dy*dy<r*r)return true}return false}
@@ -715,8 +750,8 @@ function aiThink(s,dt){const A=s.ai,D=DIFFS[G.cfg.diff];A.dT-=dt;A.avT-=dt;A.skT
 
 /* ================= UPDATE ================= */
 const K={left:0,right:0,fire:0},BTN={fire:0},JOY={on:false,a:0,m:0};
-function playerCtl(p){if(JOY.on){p.tgtA=JOY.a;p.thr=JOY.m;p.turnIn=0}else{p.tgtA=null;p.turnIn=K.right-K.left}
- if((K.fire||BTN.fire)&&p.reload<=0){fire(p);p.reload=reloadTime(p)}}
+function playerCtl(p){const I=inp(p);if(I.jo){p.tgtA=I.ja;p.thr=I.jm;p.turnIn=0}else{p.tgtA=null;p.turnIn=I.tn;if(p!==G.mine)p.thr=I.th}
+ if(I.fr&&p.reload<=0){fire(p);p.reload=reloadTime(p)}}
 function shipTick(s,dt){const d=s.def,g=G;
  s.reload-=dt;for(let i=0;i<3;i++)s.cd[i]=Math.max(0,s.cd[i]-dt);
  s.evade=Math.max(0,s.evade-dt);s.stealth=Math.max(0,s.stealth-dt);s.slow=Math.max(0,s.slow-dt);s.scope=Math.max(0,s.scope-dt);s.chart=Math.max(0,s.chart-dt);s.powder=Math.max(0,s.powder-dt);s.muzT=Math.max(0,s.muzT-dt);s.dr.t=Math.max(0,s.dr.t-dt);
@@ -734,7 +769,7 @@ function shipTick(s,dt){const d=s.def,g=G;
  if(s.docking){s.docking.t-=dt;if(s.docking.t<=0)finishDock(s)}
  if(near&&s.hp/d.hp<.4){s.fxT-=dt;if(s.fxT<=0){s.fxT=.22;P('smoke',s.x+rnd(-10,10),s.y+rnd(-6,6),rnd(-6,6),rnd(-6,6),1.6,7,'55,50,45')}}
  if(s.stealth>0&&near&&Math.random()<dt*12)P('smoke',s.x+rnd(-30,30),s.y+rnd(-20,20),rnd(-10,10),rnd(-10,10),2.4,rnd(14,22),s.def.key==='turtle'?'225,215,150':'205,205,205');
- if(s.dAcc>0){s.dAccT+=dt;if(s.dAccT>.3){if(s.dAcc>=1)popTxt(s.x,s.y-s.def.B,'-'+Math.round(s.dAcc),s.isP?'#ff8a7a':'#ffe08a');s.dAcc=0;s.dAccT=0}}}
+ if(s.dV){s.dAccT+=dt;if(s.dAccT>.3){for(const k in s.dV){const v=g.ships[k];if(s.dV[k]>=1)TP(v,s,-s.def.B,'-'+rn(s.dV[k]),v===s?'#ff8a7a':'#ffe08a')}s.dV=null;s.dAccT=0}}}
 function shipMove(s,dt){const d=s.def,g=G;
  if(s.docking){s.v=0;s.dvx*=.5;s.dvy*=.5;return}
  if(s.grab){s.v*=Math.pow(.02,dt);s.dash=null;s.dvx*=.5;s.dvy*=.5;const m=s.grab.m,dx=m.x-s.x,dy=m.y-s.y,dd=hyp(dx,dy)||1,want=m.M.R+d.B*.6+14;if(dd>want){const k=Math.min(dd-want,60*dt);s.x+=dx/dd*k;s.y+=dy/dd*k}s.a=wrapA(s.a+Math.sin(g.t*9+s.id)*.6*dt);return}
@@ -746,7 +781,7 @@ function shipMove(s,dt){const d=s.def,g=G;
  if(seaE>0){s.a+=(Math.sin(g.t*1.7+s.id*3)*.6+Math.sin(g.t*.63+s.id*1.3)*.4)*.42*seaE*szF*dt;
   s.swT-=dt;if(s.swT<=0){s.swT=rnd(2.6,5.2)/(.5+seaE);if(g.sea>.5){const k=(25+70*seaE)*szF,wa=g.wind.a+rnd(-.7,.7);s.dvx+=Math.cos(wa)*k;s.dvy+=Math.sin(wa)*k;s.a+=rnd(-1,1)*.3*seaE*szF;
    if(hyp(s.x-g.cam.x,s.y-g.cam.y)<1300&&visToP(s))for(let i=0;i<7;i++)P('foam',s.x+rnd(-d.L*.4,d.L*.4),s.y+rnd(-d.B*.6,d.B*.6),Math.cos(wa)*rnd(20,50),Math.sin(wa)*rnd(20,50),1.2,rnd(4,8));
-   if(s.isP&&seaE>.55&&g.t-s.waveMsg>14){s.waveMsg=g.t;toast('🌊 큰 파도가 배를 덮쳤다! 키가 흔들린다')}}}}
+   if(s.isP&&seaE>.55&&g.t-s.waveMsg>14){s.waveMsg=g.t;F(s,'🌊 큰 파도가 배를 덮쳤다! 키가 흔들린다','tip')}}}}
  s.a=wrapA(s.a);
  const wf=s.buff.tack>0?1.15:windFactor(d.rig,adiff(s.a,g.wind.a),g.wind.s);
  let tgt=d.spd*s.thr*wf*speedMul(s);
@@ -767,10 +802,10 @@ function collideLand(s,dt){const g=G,d=s.def;s.collT-=dt;const ca=Math.cos(s.a),
  for(let q=-1;q<=1;q++){let px=s.x+ca*h*q,py=s.y+sa*h*q;
   for(const I of g.isl){const dx=px-I.x,dy=py-I.y,l=I.maxR+d.B;if(dx*dx+dy*dy>l*l)continue;const dd=Math.sqrt(dx*dx+dy*dy)||1,r=islR(I,Math.atan2(dy,dx))+I.sand*.55+d.B*.35;
    if(dd<r){const pen=r-dd,nx=dx/dd,ny=dy/dd;s.x+=nx*pen;s.y+=ny*pen;px+=nx*pen;py+=ny*pen;
-    if(s.v>42&&s.collT<=0){hurt(s,(s.v-42)*.2,0,null,'reef');s.collT=.8;dustFx(px-nx*d.B*.3,py-ny*d.B*.3);if(s.isP)toast('💥 좌초! 모래톱에 부딪혔다')}
+    if(s.v>42&&s.collT<=0){hurt(s,(s.v-42)*.2,0,null,'reef');s.collT=.8;dustFx(px-nx*d.B*.3,py-ny*d.B*.3);F(s,'💥 좌초! 모래톱에 부딪혔다','tip')}
     s.v*=.9;s.dash=null;s.dvx*=.5;s.dvy*=.5}}}
  let on=false;for(const R of g.reefs){const dx=s.x-R.x,dy=s.y-R.y,r=R.r+d.B*.3;if(dx*dx+dy*dy<r*r){on=true;break}}s.onReef=on;
- if(on){hurt(s,7*dt,.4*dt,null,'reef');if(Math.random()<dt*8)P('foam',s.x+rnd(-15,15),s.y+rnd(-15,15),0,0,1,6);if(s.isP&&g.t-s.reefMsg>4){s.reefMsg=g.t;toast('🪨 암초에 선체가 긁히고 있다!')}}
+ if(on){hurt(s,7*dt,.4*dt,null,'reef');if(Math.random()<dt*8)P('foam',s.x+rnd(-15,15),s.y+rnd(-15,15),0,0,1,6);if(s.isP&&g.t-s.reefMsg>4){s.reefMsg=g.t;F(s,'🪨 암초에 선체가 긁히고 있다!','tip')}}
  const m=40;if(s.x<m){s.x=m;s.dvx=Math.abs(s.dvx)*.5}if(s.y<m){s.y=m;s.dvy=Math.abs(s.dvy)*.5}if(s.x>g.W-m){s.x=g.W-m;s.dvx=-Math.abs(s.dvx)*.5}if(s.y>g.H-m){s.y=g.H-m;s.dvy=-Math.abs(s.dvy)*.5}}
 function shipPts(s){const c=Math.cos(s.a),sn=Math.sin(s.a),h=s.def.L*.32;return[[s.x+c*h,s.y+sn*h],[s.x,s.y],[s.x-c*h,s.y-sn*h]]}
 function collideShips(){const sh=G.ships;
@@ -782,10 +817,10 @@ function collideShips(){const sh=G.ships;
      a.x-=nx*o*wa;a.y-=ny*o*wa;b.x+=nx*o*wb;b.y+=ny*o*wb;
      const rel=(Math.cos(a.a)*a.v+a.dvx-Math.cos(b.a)*b.v-b.dvx)*nx+(Math.sin(a.a)*a.v+a.dvy-Math.sin(b.a)*b.v-b.dvy)*ny;const key=a.id*8+b.id;
      if(rel>28&&(G.collCD[key]||0)<=0){G.collCD[key]=.9;const dmg=(rel-28)*.08,cx=(pa[p][0]+pb[q][0])/2,cy=(pa[p][1]+pb[q][1])/2;
-      if(a.buff.charge>0){a.buff.charge=0;b.dvx+=nx*170;b.dvy+=ny*170;hurt(b,dmg+40,10,a,'ram');hurt(a,dmg*.3,0,b,'ram');if(a.isP||b.isP)feed(a.isP?`🐢 충파! ${b.name}을(를) 들이받았다`:`🐢 ${a.name}의 충파에 들이받혔다!`,a.isP?'me':'bad')}
-      else if(b.buff.charge>0){b.buff.charge=0;a.dvx-=nx*170;a.dvy-=ny*170;hurt(a,dmg+40,10,b,'ram');hurt(b,dmg*.3,0,a,'ram');if(a.isP||b.isP)feed(b.isP?`🐢 충파! ${a.name}을(를) 들이받았다`:`🐢 ${b.name}의 충파에 들이받혔다!`,b.isP?'me':'bad')}
+      if(a.buff.charge>0){a.buff.charge=0;b.dvx+=nx*170;b.dvy+=ny*170;hurt(b,dmg+40,10,a,'ram');hurt(a,dmg*.3,0,b,'ram');F(a,`🐢 충파! ${b.name}을(를) 들이받았다`,'me');F(b,`🐢 ${a.name}의 충파에 들이받혔다!`,'bad')}
+      else if(b.buff.charge>0){b.buff.charge=0;a.dvx-=nx*170;a.dvy-=ny*170;hurt(a,dmg+40,10,b,'ram');hurt(b,dmg*.3,0,a,'ram');F(b,`🐢 충파! ${a.name}을(를) 들이받았다`,'me');F(a,`🐢 ${b.name}의 충파에 들이받혔다!`,'bad')}
       else{hurt(a,dmg,0,b,'ram');hurt(b,dmg,0,a,'ram')}
-      for(let k=0;k<8;k++)P('debris',cx,cy,rnd(-60,60),rnd(-60,60),.7,3);sfx('ram',cx,cy)}
+      FX('deb',cx,cy);SA('ram',cx,cy)}
      a.v*=.94;b.v*=.94}}}}}
 function updBalls(dt){const g=G;for(let i=g.balls.length-1;i>=0;i--){const b=g.balls[i];if(b.delay>0){b.delay-=dt;if(b.delay>0)continue}
  if(!b.launched){b.launched=true;const s=b.own;if(!s.dead){const ca=Math.cos(s.a),sa=Math.sin(s.a);b.sx=s.x+ca*b.lx-sa*b.ly;b.sy=s.y+sa*b.lx+ca*b.ly}launchFx(b)}
@@ -794,9 +829,9 @@ function updBalls(dt){const g=G;for(let i=g.balls.length-1;i>=0;i--){const b=g.b
  if(k>=1){landBall(b);g.balls.splice(i,1)}}}
 function landBall(b){const g=G;let hit=null;
  for(const s of g.ships){if(s.dead||s===b.own)continue;const dx=b.tx-s.x,dy=b.ty-s.y;if(dx*dx+dy*dy>(s.def.L*.6+8)**2)continue;const ca=Math.cos(s.a),sa=Math.sin(s.a),lx=dx*ca+dy*sa,ly=-dx*sa+dy*ca,ax=s.def.L/2+5,ay=s.def.B/2+5;if(lx*lx/(ax*ax)+ly*ly/(ay*ay)<=1){hit=s;break}}
- if(hit){if(hit.evade>0){splashFx(b.tx,b.ty,b.kind);if(hit.isP||b.own.isP)popTxt(hit.x,hit.y-20,'회피!','#9ff0ff');return}
+ if(hit){if(hit.evade>0){splashFx(b.tx,b.ty,b.kind);TP(hit,hit,-20,'회피!','#9ff0ff');if(b.own!==hit)TP(b.own,hit,-20,'회피!','#9ff0ff');return}
   hurt(hit,b.hd,b.cd,b.own,b.kind);if(b.burn&&hit.buff.shell<=0&&!hit.dead)hit.burn=Math.max(hit.burn,b.burn);
-  if(b.chain&&!hit.dead){hit.slow=5;if(hit.isP||b.own.isP)popTxt(hit.x,hit.y-26,'돛 파손!','#ffd27a')}
+  if(b.chain&&!hit.dead){hit.slow=5;TP(hit,hit,-26,'돛 파손!','#ffd27a');TP(b.own,hit,-26,'돛 파손!','#ffd27a')}
   hitFx(b.tx,b.ty,b.kind);if(b.kind!=='shot'&&b.kind!=='grape')sfx('hit',b.tx,b.ty)}
  else{const m=monTgt();if(m&&monHitTest(m,b.tx,b.ty,6)){monHurt(m,(b.hd+b.cd*.4)*MONK,b.own);g.ms.hitM++;if(b.burn)m.burn=Math.max(m.burn,b.burn);hitFx(b.tx,b.ty,b.kind);P('splash',b.tx,b.ty,0,0,.4,7);if(b.kind!=='shot'&&b.kind!=='grape')sfx('hit',b.tx,b.ty);return}
  if(landAt(b.tx,b.ty,0))dustFx(b.tx,b.ty);
@@ -1053,7 +1088,7 @@ function render(){const g=G,c=ctx,W=cv.width,H=cv.height,S=g.cam.s*DPR;let ox=W/
 function screenUI(c,S,ox,oy,ghosts){const g=G,Pl=g.player,sx=x=>x*S+ox,sy=y=>y*S+oy;c.textAlign='center';c.textBaseline='bottom';
  c.font=`700 ${Math.round(11.5*DPR)}px "Gowun Batang",serif`;
  if(!g.demo){for(const s of g.ships){if(s.dead||s===Pl)continue;if(Pl&&Pl.know[s.id].vis!==2)continue;const x=sx(s.x),y=sy(s.y)-s.def.L*.42*S-8*DPR;if(x<-80||y<-60||x>cv.width+80||y>cv.height+80)continue;
-  c.lineWidth=3*DPR;c.strokeStyle='rgba(0,0,0,.75)';c.strokeText(s.name,x,y-7*DPR);c.fillStyle=s.col;c.fillText(s.name,x,y-7*DPR);
+  c.lineWidth=3*DPR;c.strokeStyle='rgba(0,0,0,.75)';const nm=(NET.on&&s.isP?'👤':'')+s.name;c.strokeText(nm,x,y-7*DPR);c.fillStyle=s.col;c.fillText(nm,x,y-7*DPR);
   const w=46*DPR;c.fillStyle='rgba(0,0,0,.65)';c.fillRect(x-w/2-1,y-5*DPR,w+2,7*DPR);c.fillStyle='#e0523e';c.fillRect(x-w/2,y-4*DPR,w*clamp(s.hp/s.def.hp,0,1),3*DPR);c.fillStyle='#6fb6e6';c.fillRect(x-w/2,y-.6*DPR,w*clamp(s.crew/s.def.crew,0,1),1.6*DPR)}
   c.font=`700 ${Math.round(10.5*DPR)}px "Gowun Batang",serif`;
   for(const s of ghosts){const sn=g.snap[s.id],x=sx(sn.x),y=sy(sn.y)-s.def.L*.42*S-8*DPR;if(x<-80||y<-60||x>cv.width+80||y>cv.height+80)continue;c.lineWidth=3*DPR;c.strokeStyle='rgba(0,0,0,.7)';c.strokeText(s.name+' ?',x,y);c.fillStyle='rgba(230,230,230,.75)';c.fillText(s.name+' ?',x,y)}
@@ -1091,7 +1126,7 @@ function hud(dt){hudT-=dt;if(hudT>0)return;hudT=.1;const g=G,p=g.player;if(!p)re
  $('buffs').textContent=bf.join(' ');
  const lb=$('lantB');if(p.lantern>0){lb.classList.remove('hide');lb.classList.toggle('on',!p.lantOff);lb.textContent=p.lantOff?'🏮 랜턴 끔':'🏮 랜턴 켬'}else lb.classList.add('hide');
  const W=WEATHER[g.weather],gh=ghostMode();
- $('envtx').innerHTML=`${phIcon(g.ph)} ${clockStr(g.ph)} · ${W.ic}${W.n}<br>바람 <span class="wnd" style="transform:rotate(${g.wind.a.toFixed(2)}rad)">➤</span> ${g.wind.s>.8?'강풍':g.wind.s>.55?'보통':'약풍'}<br>🌊 ${SEAN[seaLv(g.sea)]}${g.accMul<.995?`<span class="accd"><b class="sep"> · </b>🎯-${Math.round((1-g.accMul)*100)}%</span>`:''}<br>⏳ ${mmss(TLIM-g.el)}<br>⛵ ${g.alive}/8 · ☠️ ${g.stats.kills}${gh?`<br>📡 갱신 ${Math.ceil(g.snapT)}초`:''}`;
+ $('envtx').innerHTML=`${phIcon(g.ph)} ${clockStr(g.ph)} · ${W.ic}${W.n}<br>바람 <span class="wnd" style="transform:rotate(${g.wind.a.toFixed(2)}rad)">➤</span> ${g.wind.s>.8?'강풍':g.wind.s>.55?'보통':'약풍'}<br>🌊 ${SEAN[seaLv(g.sea)]}${g.accMul<.995?`<span class="accd"><b class="sep"> · </b>🎯-${Math.round((1-g.accMul)*100)}%</span>`:''}<br>⏳ ${mmss(TLIM-g.el)}<br>⛵ ${g.alive}/8 · ☠️ ${p.st.kills}${gh?`<br>📡 갱신 ${Math.ceil(g.snapT)}초`:''}`;
  const mo=g.mon,bo=$('boss');if(mo&&mo.ph!=='warn'){bo.classList.remove('hide');$('hud').classList.add('bossOn');$('bossN').textContent=`${mo.M.ic} ${mo.M.n}${mo.dive>0?' (잠수 중)':mo.whirl>0?' 🌀':''}${mo.ph==='die'?' — 토벌됨':mo.ph==='sink'?' — 사라지는 중':''}`;$('bossT').textContent=(mo.ph==='live'?'⏳'+mmss(mo.life)+' · ':'')+'내 피해 '+Math.round(mo.dmg[p.id]||0);$('bossHp').style.width=clamp(mo.hp/mo.hpM*100,0,100)+'%'}else if(!bo.classList.contains('hide')){bo.classList.add('hide');$('hud').classList.remove('bossOn')}
  setCd('bS1',p.cd[0],d.sk[0].cd);setCd('bS2',p.cd[1],d.sk[1].cd);setCd('bEv',p.cd[2],d.ev.cd);setCd('bFire',Math.max(0,p.reload),reloadTime(p));
  const np=nearPort(p),dp=$('dockp'),db=$('bDock');
@@ -1120,7 +1155,7 @@ function b64e(str){const b=new TextEncoder().encode(str);let s='';for(let i=0;i<
 function calcScore(r){const base=RANKP[r.rank]+r.kills*450+r.dmg*2+r.secs*2+r.boxes*25+r.docks*40+(r.mdmg||0)*1.5+(r.mkill||0)*2000+(r.res===1?1500+r.hullPct*10:0);return Math.round(base*DIFFS[r.d].M*MAPS[r.map].M)}
 const RESN=['','승리 — 마지막 깃발','격침','시간 종료','기권'];
 let lastR=null;
-function endMatch(res){const g=G;if(g.over)return;g.over=true;const p=g.player;let rank;
+function endMatch(res){const g=G;if(g.over)return;if(NET.on){netEnd(res);return}g.over=true;const p=g.player;let rank;
  if(res===1)rank=1;else if(res===2)rank=g.playerRank;else if(res===3){const pr=p.hp/p.def.hp;rank=1+g.ships.filter(o=>o!==p&&!o.dead&&o.hp/o.def.hp>pr).length}else rank=Math.max(1,g.alive);
  const now=new Date(),date=now.getFullYear()+String(now.getMonth()+1).padStart(2,'0')+String(now.getDate()).padStart(2,'0');
  const R={name:g.cfg.name,ship:g.cfg.ship,map:g.cfg.map,d:g.cfg.diff,rank,kills:g.stats.kills,dmg:Math.floor(g.stats.dmg),secs:Math.floor(p.dead?p.deathT:g.el),boxes:g.stats.boxes,docks:g.stats.docks,res,hullPct:p.dead?0:clamp(Math.round(p.hp/p.def.hp*100),0,100),mdmg:Math.floor(g.stats.mdmg),mkill:g.stats.mkill,date,nonce:Math.random().toString(36).slice(2,8)};
@@ -1171,37 +1206,41 @@ function refreshMenu(){SEL.ship=clamp(SEL.ship|0,0,7);SEL.map=clamp(SEL.map|0,0,
 function startDemo(){newMatch({ship:0,map:rint(0,3),diff:1,time:rint(0,3),name:'',demo:true})}
 function showMenu(){mode='menu';paused=false;['hud','ctl','pause','result'].forEach(id=>$(id).classList.add('hide'));$('menu').classList.remove('hide');refreshMenu();startDemo()}
 function setBtns(p){const d=p.def,sk=[d.sk[0],d.sk[1],d.ev];['bS1','bS2','bEv'].forEach((id,i)=>{const b=$(id),s=sk[i];b.className='sb t'+(i===2?'E':s.t);b.querySelector('.ic').textContent=i===2?'💨':s.t==='A'?'⚔️':'🛡️';b.querySelector('.lb').textContent=s.n})}
-function startGame(){au();const name=($('iName').value||'').replace(/[~\n\r\t]/g,'').trim().slice(0,12)||'무명 선장';try{localStorage.setItem('lf_name',name==='무명 선장'?'':name)}catch(e){}
+function startGame(){if(NET.on||PT.shown)return;au();const name=($('iName').value||'').replace(/[~\n\r\t]/g,'').trim().slice(0,12)||'무명 선장';try{localStorage.setItem('lf_name',name==='무명 선장'?'':name)}catch(e){}
  ['menu','pause','result'].forEach(id=>$(id).classList.add('hide'));$('hud').classList.remove('hide');$('ctl').classList.remove('hide');mode='play';paused=false;K.left=K.right=K.fire=0;BTN.fire=0;JOY.on=false;
  newMatch({ship:SEL.ship,map:SEL.map,diff:SEL.diff,time:SEL.time,name,demo:false});resize();
  const p=G.player;$('hName').textContent=p.def.n;$('hNat').textContent=p.def.nat+' · '+name;setBtns(p);$('feed').innerHTML='';
  $('boss').classList.add('hide');$('hud').classList.remove('bossOn');
  banner('⚓ 출항!',`${MAPS[SEL.map].n} · ${DIFFS[SEL.diff].n} — 마지막 깃발을 지켜라`);
  const ak=Object.keys(G.acc);if(ak.length)feed(`🎯 명중률 하락 중: ${ak.map(k=>ACCE[k].ic+ACCE[k].n+' -'+Math.round(ACCE[k].m*100)+'%').join(' · ')}`,'bad')}
-function togglePause(force){if(mode!=='play'||!G||G.over)return;paused=force!=null?force:!paused;$('pause').classList.toggle('hide',!paused);K.left=K.right=K.fire=0;BTN.fire=0}
+function togglePause(force){if(mode!=='play'||!G||G.over)return;if(NET.on){if(force==null)PT.askLeave();return}paused=force!=null?force:!paused;$('pause').classList.toggle('hide',!paused);K.left=K.right=K.fire=0;BTN.fire=0}
 
 /* ================= INPUT ================= */
 addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT'){if(e.key==='Enter'&&mode==='menu')startGame();return}
  const k=e.code;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(k))e.preventDefault();
- if(mode==='menu'){if(k==='Enter')startGame();return}
+ if(PT.shown)return;if(mode==='menu'){if(k==='Enter')startGame();return}
  if(mode!=='play'||!G||G.over)return;
- if(k==='KeyP'||k==='Escape'){togglePause();return}if(paused)return;const p=G.player;if(!p||p.dead)return;
+ if(k==='KeyP'||k==='Escape'){togglePause();return}if(paused)return;const p=G.player;if(!p||p.dead||p!==G.mine)return;
  if(e.repeat&&k!=='Space'&&k!=='KeyJ')return;
  switch(k){case 'KeyW':case 'ArrowUp':p.thr=Math.min(1,(Math.round(p.thr*3)+1)/3);break;case 'KeyS':case 'ArrowDown':p.thr=Math.max(0,(Math.round(p.thr*3)-1)/3);break;
   case 'KeyA':case 'ArrowLeft':K.left=1;break;case 'KeyD':case 'ArrowRight':K.right=1;break;case 'Space':case 'KeyJ':K.fire=1;break;
-  case 'KeyQ':case 'KeyK':useSkill(p,0);break;case 'KeyE':case 'KeyL':useSkill(p,1);break;case 'ShiftLeft':case 'ShiftRight':case 'KeyI':useSkill(p,2);break;
-  case 'KeyF':tryDock(p);break;case 'KeyR':toggleLantern();break;case 'KeyM':toggleMute();break}});
+  case 'KeyQ':case 'KeyK':act('s0');break;case 'KeyE':case 'KeyL':act('s1');break;case 'ShiftLeft':case 'ShiftRight':case 'KeyI':act('s2');break;
+  case 'KeyF':act('dk');break;case 'KeyR':toggleLantern();break;case 'KeyM':toggleMute();break}});
 addEventListener('keyup',e=>{switch(e.code){case 'KeyA':case 'ArrowLeft':K.left=0;break;case 'KeyD':case 'ArrowRight':K.right=0;break;case 'Space':case 'KeyJ':K.fire=0;break}});
 addEventListener('blur',()=>{K.left=K.right=K.fire=0;BTN.fire=0});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)togglePause(true)});
 addEventListener('wheel',e=>{if(mode!=='play')return;ZOOM=clamp(ZOOM*(e.deltaY>0?.9:1.1),.65,1.5)},{passive:true});
-function toggleLantern(){const p=G&&G.player;if(!p||p.dead||p.lantern<=0)return;p.lantOff=!p.lantOff;toast(p.lantOff?'🏮 랜턴을 껐다 — 어둠 속에 숨는다':'🏮 랜턴을 켰다 — 시야가 넓어지지만 멀리서도 보인다')}
+/* 내 배 명령 — 친구 대전 손님이면 방장에게 보낸다 */
+function act(k){if(!pOK())return;if(NET.g){PT.sendHost({t:'a',k});return}NET.rec=NET.on&&!PT.solo;try{doAct(G.mine,k)}finally{NET.rec=false}}
+function doAct(s,k){if(!s||s.dead||G.over)return;if(k==='dk')tryDock(s);else if(k==='ln')lampAct(s);else if(k[0]==='s')useSkill(s,+k[1])}
+function toggleLantern(){act('ln')}
+function lampAct(p){if(p.lantern<=0)return;p.lantOff=!p.lantOff;F(p,p.lantOff?'🏮 랜턴을 껐다 — 어둠 속에 숨는다':'🏮 랜턴을 켰다 — 시야가 넓어지지만 멀리서도 보인다','tip')}
 function toggleMute(){muted=!muted;try{localStorage.setItem('lf_mute',muted?'1':'0')}catch(e){}$('bMute').textContent=muted?'🔇':'🔊'}
 $('bMute').textContent=muted?'🔇':'🔊';
 function bindBtn(id,down,up){const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();if(!TOUCH&&e.pointerType==='touch'){TOUCH=true;document.body.classList.add('touch')}try{b.setPointerCapture(e.pointerId)}catch(_){}down()});if(up)['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,up))}
-const pOK=()=>mode==='play'&&G&&G.player&&!G.player.dead&&!paused&&!G.over;
+const pOK=()=>mode==='play'&&G&&G.player&&G.player===G.mine&&!G.player.dead&&!paused&&!G.over;
 bindBtn('bFire',()=>{if(pOK())BTN.fire=1},()=>BTN.fire=0);
-bindBtn('bS1',()=>pOK()&&useSkill(G.player,0));bindBtn('bS2',()=>pOK()&&useSkill(G.player,1));bindBtn('bEv',()=>pOK()&&useSkill(G.player,2));bindBtn('bDock',()=>pOK()&&tryDock(G.player));
+bindBtn('bS1',()=>act('s0'));bindBtn('bS2',()=>act('s1'));bindBtn('bEv',()=>act('s2'));bindBtn('bDock',()=>act('dk'));
 $('lantB').addEventListener('click',toggleLantern);$('bPause').addEventListener('click',()=>togglePause());$('bMute').addEventListener('click',toggleMute);
 $('bFull').addEventListener('click',()=>{const d=document,el=d.documentElement;try{if(d.fullscreenElement||d.webkitFullscreenElement)(d.exitFullscreen||d.webkitExitFullscreen).call(d);else(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}catch(e){}});
 const joy=$('joy'),knob=$('knob');let jid=null;
@@ -1217,10 +1256,105 @@ let lastTE=0;document.addEventListener('touchend',e=>{if(e.target.closest&&e.tar
 document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('dblclick',e=>e.preventDefault());document.addEventListener('contextmenu',e=>{if(mode==='play')e.preventDefault()});
 document.addEventListener('touchstart',()=>{if(!TOUCH){TOUCH=true;document.body.classList.add('touch')}},{passive:true,once:true});
 
+/* ================= 친구 대전 ================= */
+const PHS=['warn','rise','live','sink','die'],WKS=Object.keys(WEATHER),BKS=Object.keys(BOXT),r1=v=>rn(v*10)/10,r2=v=>rn(v*100)/100;
+function netTick(raw){const g=G;if(PT.now()<NET.at)return;
+ if(NET.g){netGuest(Math.min(raw,.2));return}
+ let t=Math.min(raw,.25);const n=Math.ceil(t/.05);NET.rec=!PT.solo;try{for(let i=0;i<n&&G===g&&!g.over;i++)update(t/n)}finally{NET.rec=false}
+ if(G!==g||g.over)return;spectate();if(PT.solo){NET.ev=[];return}netSend(t)}
+function spectate(){const g=G,p=g.player;if(!p.dead||p.sinkT<3.2)return;const q=g.ships.find(s=>s.isP&&!s.dead);if(!q)return;g.player=q;$('ctl').classList.add('hide');$('hName').textContent=q.def.n;$('hNat').textContent='👁 '+q.name+' 관전';feed(`👁 ${q.name} 선장의 배를 지켜봅니다`,'tip')}
+function netSunk(){const g=G,al=g.ships.filter(s=>!s.dead),hu=al.filter(s=>s.isP);if(g.endT>0||g.over)return;
+ if(al.length<=1||!hu.length){g.endT=2.8;g.endRes=1;if(al.length===1&&hu.length)BN(hu[0],'🏁 마지막 깃발!','모든 적함을 물리쳤다')}}
+function shipSt(s){const t=s.st;return[t.kills,Math.floor(t.dmg),t.boxes,t.docks,Math.floor(t.mdmg),t.mkill]}
+function setSt(s,a){const t=s.st;[t.kills,t.dmg,t.boxes,t.docks,t.mdmg,t.mkill]=a}
+/* 방장 → 모두: 배 위치 초당 12회, 세부 수치 4회, 바다·상자는 바뀔 때 */
+function netSend(dt){const g=G;NET.sT-=dt;NET.dT-=dt;NET.eT-=dt;NET.bT-=dt;if(NET.sT>0)return;NET.sT=.08;
+ const m={t:'s',e:r2(g.el),p:g.ships.map(s=>s.dead?0:[rn(s.x),rn(s.y),rn(s.a*100),rn(s.v),Math.ceil(s.hp),Math.ceil(s.crew),(s.stealth>0?1:0)|(s.lanternOn?2:0)|(s.burn>0?4:0)|(s.muzT>0?8:0)|(s.docking?16:0)|(s.slow>0?32:0)|(s.onReef?64:0)|(s.evade>0?128:0)|(s.dash?256:0),rn(s.thr*10)])};
+ if(NET.dT<=0){NET.dT=.25;m.d=g.ships.filter(s=>s.isP&&!s.dead).map(s=>[s.id,r1(s.sup),r1(Math.max(0,s.reload)),r1(s.cd[0]),r1(s.cd[1]),r1(s.cd[2]),r1(s.lantern),s.lantOff?1:0,r1(s.scope),r1(s.powder),r1(s.chart),r1(s.dr.t),r1(s.slow),r1(s.stealth),r1(s.buff.full),r1(s.buff.chain),r1(s.buff.rapid),r1(s.buff.tack),s.docking?r1(s.docking.t):0,s.docking?s.docking.p.id:-1,s.grab?r1(s.grab.t):0,Object.keys(s.portCD).filter(k=>s.portCD[k]>0).map(k=>[+k,rn(s.portCD[k])]),shipSt(s)]);
+  if(g.mon){m.md=g.ships.filter(s=>s.isP).map(s=>rn(g.mon.dmg[s.id]||0))}}
+ const q=g.mon;m.m=q?[PHS.indexOf(q.ph),rn(q.x),rn(q.y),rn(q.a*100),rn(q.v),Math.ceil(q.hp),r1(q.t),r1(q.life),r1(q.dive),r1(q.whirl),r1(q.bite),q.burn>0?1:0,q.heads.map(h=>[rn(h.a*100),rn(h.tx),rn(h.ty),r2(h.st)])]:0;
+ if(NET.eT<=0||NET.wk!==g.weather){NET.eT=1;NET.wk=g.weather;m.w=[WKS.indexOf(g.weather),r2(g.wind.a),r2(g.wind.s),r2(g.wind.ta),r2(g.wind.ts),rn(g.sea*1000)/1000,r1(g.snapT)]}
+ const bk=g.boxes.map(b=>b.id).join();if(bk!==NET.bk||NET.bT<=0){NET.bk=bk;NET.bT=2.5;m.b=g.boxes.map(b=>[b.id,rn(b.x),rn(b.y),BKS.indexOf(b.type)])}
+ if(NET.ev.length){m.v=NET.ev;NET.ev=[]}
+ PT.send(m)}
+function netRecv(m){const g=G;if(!g||g.over||!NET.g)return;const now=performance.now(),dt=clamp((now-NET.rT)/1000,.04,.4);NET.rT=now;if(Math.abs(m.e-g.el)>.25)g.el=m.e;
+ g.alive=0;m.p.forEach((r,i)=>{const s=g.ships[i];if(!r){if(!s.dead){s.dead=true;s.sinkT=0;s.deathT=g.el;s.hp=0;s.docking=null;s.grab=null}return}g.alive++;const f=r[6];
+  const jump=!s.net||hyp(r[0]-s.nx,r[1]-s.ny)>160;s.vx=jump?0:s.vx*.45+(r[0]-s.nx)/dt*.55;s.vy=jump?0:s.vy*.45+(r[1]-s.ny)/dt*.55;s.va=jump?0:(s.va||0)*.45+adiff(s.nr,r[2]/100)/dt*.55;s.nx=r[0];s.ny=r[1];s.nr=r[2]/100;s.na=0;if(jump){s.x=s.nx;s.y=s.ny;s.a=s.nr}s.net=1;
+  s.v=r[3];s.hp=r[4];s.crew=r[5];s.stealth=f&1?Math.max(s.stealth,.3):0;s.lanternOn=!!(f&2);s.burn=f&4?.5:0;s.muzT=f&8?.9:0;if(!(f&16))s.docking=null;s.slow=f&32?Math.max(s.slow,.3):0;s.onReef=!!(f&64);s.evade=f&128?.3:0;s.dash=f&256?{vx:0,vy:0,t:1}:null;if(s!==g.mine)s.thr=r[7]/10});
+ if(m.d)for(const d of m.d){const s=g.ships[d[0]];[,s.sup,s.reload,s.cd[0],s.cd[1],s.cd[2],s.lantern,,s.scope,s.powder,s.chart,s.dr.t,s.slow,s.stealth,s.buff.full,s.buff.chain,s.buff.rapid,s.buff.tack]=d;s.lantOff=!!d[7];s.docking=d[18]>0?{t:d[18],p:g.ports[d[19]]}:null;s.grab=d[20]>0&&g.mon?{t:d[20],m:g.mon}:null;s.portCD={};for(const[k,v]of d[21])s.portCD[k]=v;setSt(s,d[22])}
+ if(m.m){const a=m.m;let q=g.mon;if(!q){q=g.mon=mkMon(MONS[g.cfg.map],a[1],a[2],a[3]/100);g.monN++}const ph=PHS[a[0]];if(ph!==q.ph&&(ph==='sink'||ph==='die'))g.tele.length=0;q.ph=ph;q.nx=a[1];q.ny=a[2];q.na=a[3]/100;q.v=a[4];if(a[5]<q.hp)q.hT=g.t;q.hp=a[5];q.t=a[6];q.life=a[7];q.dive=a[8];q.whirl=a[9];q.bite=a[10];q.burn=a[11];if(hyp(q.nx-q.x,q.ny-q.y)>150){q.x=q.nx;q.y=q.ny}
+  a[12].forEach((h,i)=>{const o=q.heads[i];if(o){o.a=h[0]/100;o.tx=h[1];o.ty=h[2];o.st=h[3]}});if(m.md){let i=0;for(const s of g.ships)if(s.isP)q.dmg[s.id]=m.md[i++]||0}}
+ else if(g.mon){g.mon=null;g.tele.length=0;g.mfx.length=0}
+ if(m.w){const w=m.w,W=g.wind;g.weather=WKS[w[0]];W.a=w[1];W.s=w[2];W.ta=w[3];W.ts=w[4];g.sea=w[5];if(Math.abs(w[6]-g.snapT)<2.4)g.snapT=w[6]}
+ if(m.b){const o={};for(const b of g.boxes)o[b.id]=b;g.boxes=m.b.map(([id,x,y,t])=>{const b=o[id]||{id,a:rnd(0,TAU),b:rnd(0,TAU)};b.x=x;b.y=y;b.type=BKS[t];return b});g.bid=Math.max(g.bid,...g.boxes.map(b=>b.id))}
+ if(m.v)for(const e of m.v)netFx(e)}
+function netFx(e){const g=G,me=g.player.id;switch(e[0]){
+ case 'f':if(e[1]===me)feed(e[2],e[3]);break;case 'n':if(e[1]===me)banner(e[2],e[3]);break;case 's':if(e[1]===me)sfx(e[2]);break;case 'S':sfx(e[1],e[2],e[3]);break;
+ case 'k':if(e[1]===me)g.shake=Math.min(14,g.shake+e[2]);break;case 'x':FXF[e[1]](...e.slice(2));break;case 'L':boltFx();break;
+ case 'v':{const s=g.ships[e[1]];if(visToP(s))popTxt(s.x,s.y+e[2],e[3],e[4]);break}
+ case 'T':if(e[1]===me){const s=e[2]<0?g.mon:g.ships[e[2]];if(s)popTxt(s.x+rnd(-8,8),s.y+e[3],e[4],e[5])}break;
+ case 'b':fireSnd(g.ships[e[1]],KINDS[e[2]]);break;
+ case 'M':g.tele.push({m:g.mon,x:e[1],y:e[2],r:e[3],t:0,T:e[4]/100,hd:0,cd:0,kind:e[5],kb:0});if(e[5]==='bite'&&g.mon)g.mon.bite=1.1;break;
+ case 'B':{const s=g.ships[e[1]],kind=KINDS[e[2]],a=e[3],c=Math.cos(s.a),n=Math.sin(s.a);for(let i=0;i<a.length;i+=6){const sx=s.x+c*a[i]-n*a[i+1],sy=s.y+n*a[i]+c*a[i+1],dist=hyp(a[i+2]-sx,a[i+3]-sy);g.balls.push({sx,sy,x:sx,y:sy,tx:a[i+2],ty:a[i+3],t:0,T:a[i+4]/100,delay:a[i+5]/100,own:s,hd:0,cd:0,kind,burn:0,chain:false,arc:kind==='shot'||kind==='grape'?4:kind==='rocket'?22:14+dist*.06,launched:false,lx:a[i],ly:a[i+1]})}break}}}
+/* 손님 화면: 받은 위치를 부드럽게 잇고, 시야·포탄·파도 같은 겉모습은 직접 계산 */
+function netGuest(dt){const g=G;NET.wt-=dt;if(performance.now()-NET.rT>3000){if(!(NET.wt>0)){NET.wt=4;feed('📡 방장의 신호를 기다리는 중…','bad')}return}g.t+=dt;g.el+=dt;envUpdate(dt);const me=g.mine,near=(s,r)=>hyp(s.x-g.cam.x,s.y-g.cam.y)<r;
+ if(!me.dead&&JOY.on)me.thr=JOY.m;
+ for(const s of g.ships){if(s.dead){s.sinkT+=dt;if(s.sinkT<2.2&&Math.random()<dt*10)P('bubble',s.x+rnd(-20,20),s.y+rnd(-12,12),0,0,.8,3);continue}
+  if(s.net){s.na+=dt;const e=Math.min(s.na,.25),k=Math.min(1,dt*12);s.x+=(s.nx+s.vx*e-s.x)*k;s.y+=(s.ny+s.vy*e-s.y)*k;s.a=wrapA(s.a+adiff(s.a,s.nr+clamp(s.va,-2,2)*e)*k)}
+  s.reload-=dt;for(let i=0;i<3;i++)s.cd[i]=Math.max(0,s.cd[i]-dt);for(const k of['stealth','slow','scope','chart','powder'])s[k]=Math.max(0,s[k]-dt);s.dr.t=Math.max(0,s.dr.t-dt);for(const k in s.buff)s.buff[k]=Math.max(0,s.buff[k]-dt);if(s.lanternOn&&s.lantern>0)s.lantern=Math.max(.05,s.lantern-dt);if(s.docking)s.docking.t=Math.max(.05,s.docking.t-dt);if(s.grab)s.grab.t=Math.max(.05,s.grab.t-dt);for(const k in s.portCD)s.portCD[k]=Math.max(0,s.portCD[k]-dt);
+  if(near(s,1500)){const d=s.def;if(s.burn>0&&Math.random()<dt*20)P('fire',s.x+rnd(-d.L*.35,d.L*.35),s.y+rnd(-8,8),rnd(-10,10),rnd(-10,10),.55,rnd(4,8));
+   if(s.hp/d.hp<.4){s.fxT-=dt;if(s.fxT<=0){s.fxT=.22;P('smoke',s.x+rnd(-10,10),s.y+rnd(-6,6),rnd(-6,6),rnd(-6,6),1.6,7,'55,50,45')}}
+   if(s.stealth>0&&Math.random()<dt*12)P('smoke',s.x+rnd(-30,30),s.y+rnd(-20,20),rnd(-10,10),rnd(-10,10),2.4,rnd(14,22),d.key==='turtle'?'225,215,150':'205,205,205');
+   s.wakeT-=dt;const sp=Math.abs(s.v)+(s.dash?200:0);if(sp>12&&s.wakeT<=0&&visToP(s)){s.wakeT=.06;const ca=Math.cos(s.a),sa=Math.sin(s.a),h=d.L*.48;for(const sd of[-1,1]){const lx=-h,ly=sd*d.B*.3;P('foam',s.x+ca*lx-sa*ly,s.y+sa*lx+ca*ly,-sa*sd*9-ca*4,ca*sd*9-sa*4,1.7,2.5+sp*.04)}P('foam',s.x+ca*h,s.y+sa*h,0,0,.5,2+sp*.03)}}}
+ const m=g.mon;if(m){m.t+=dt;m.anim+=dt;if(m.ph==='live')m.life-=dt;m.dive=Math.max(0,m.dive-dt);m.bite=Math.max(0,m.bite-dt);m.whirl=Math.max(0,m.whirl-dt);for(const h of m.heads)h.st=Math.max(0,h.st-dt);
+  if(m.nx!=null){const k=Math.min(1,dt*9);m.nx+=Math.cos(m.na)*m.v*dt;m.ny+=Math.sin(m.na)*m.v*dt;m.x+=(m.nx-m.x)*k;m.y+=(m.ny-m.y)*k;m.a=wrapA(m.a+adiff(m.a,m.na)*k)}
+  const sg=m.seg;if(sg.length){sg[0].x=m.x;sg[0].y=m.y;for(let k=1;k<sg.length;k++){const a=sg[k],b=sg[k-1],dx=b.x-a.x,dy=b.y-a.y,dd=hyp(dx,dy)||1;if(dd>24){a.x=b.x-dx/dd*24;a.y=b.y-dy/dd*24}}}
+  const R=m.M.R;if((m.ph==='warn'||m.dive>0)&&Math.random()<dt*6)P('bubble',m.x+rnd(-R,R),m.y+rnd(-R,R),0,0,1,rnd(3,7));if(m.burn&&m.ph==='live'&&Math.random()<dt*14)P('fire',m.x+rnd(-R,R)*.7,m.y+rnd(-R,R)*.7,0,0,.5,rnd(5,9))}
+ for(let i=g.mfx.length-1;i>=0;i--){g.mfx[i].t+=dt;if(g.mfx[i].t>=g.mfx[i].T)g.mfx.splice(i,1)}
+ for(let i=g.tele.length-1;i>=0;i--){const te=g.tele[i];te.t+=dt;if(te.t>=te.T){g.tele.splice(i,1);teleHit(te)}}
+ updBalls(dt);for(const b of g.boxes){b.x+=Math.cos(g.wind.a)*7*g.wind.s*(1+g.sea)*dt;b.y+=Math.sin(g.wind.a)*7*g.wind.s*(1+g.sea)*dt}
+ updFans(g.player);updKnow(dt);g.ping=Math.max(0,g.ping-dt*.9);
+ if(g.sea>.5&&g.view&&Math.random()<dt*10*g.sea){const v=g.view;P('foam',rnd(v.x0,v.x1),rnd(v.y0,v.y1),Math.cos(g.wind.a)*25,Math.sin(g.wind.a)*25,1.8,rnd(3,7))}
+ const Pl=g.player;g.ptg=!Pl.dead?Pl.fans.map(f=>pickTarget(Pl,f,1)):[];
+ updParts(dt);g.shake=Math.max(0,g.shake-dt*30);camUpdate(dt);spectate();
+ NET.iT-=dt;if(!me.dead){const v=[JOY.on?1:0,r2(JOY.a),r2(JOY.m),K.right-K.left,K.fire||BTN.fire?1:0,r2(me.thr)],k=v.join();if(NET.iT<=0&&(k!==NET.iK||NET.iT<-1)){NET.iT=.06;NET.iK=k;PT.sendHost({t:'i',v})}}}
+function netEnd(res){const g=G;if(g.over)return;g.over=true;const al=g.ships.filter(s=>!s.dead).sort((a,b)=>b.hp/b.def.hp-a.hp/a.def.hp);al.forEach((s,i)=>s.rank=i+1);
+ const P=g.ships.map(s=>[s.rank,s.dead?0:clamp(rn(s.hp/s.def.hp*100),1,100),Math.floor(s.dead?s.deathT:g.el),s.how==='cap'?1:0,s.isP?shipSt(s):[s.kills,0,0,0,0,0]]);
+ PT.send({t:'end',P,r:res,T:r1(g.el)});netShow(P,res)}
+function netShow(P,res){const g=G;g.over=true;const me=g.mine,mp=P[me.id],st=mp[4],why=mp[1]>0?(res===3?'시간 종료':'마지막 깃발'):mp[3]?'나포':'격침';
+ setTimeout(()=>{if(G!==g||!NET.on)return;NET.on=false;NET.g=false;mode='result';['hud','ctl','pause'].forEach(i=>$(i).classList.add('hide'));startDemo();
+  const L=g.ships.map((s,i)=>({s,r:P[i]})).sort((a,b)=>a.r[0]-b.r[0]);
+  PT.gameOver({rk:mp[0],of:8,ai:8-NET.nh,why,big:'☠️ 격침 '+st[0]+'척',table:L.map(({s,r})=>[r[0]+'위',s.name+(s.id<NET.nh?'':' 🤖')+' · '+s.def.n,'☠️'+r[4][0],s===me]),
+   rows:[['함선',me.def.n],['생존 시간',fmtT(mp[2])],['피해량',fmt(st[1])],['남은 선체',mp[1]+'%'],['상자 / 정박',st[2]+' / '+st[3]],['바다괴물','토벌 '+st[5]+' · 피해 '+fmt(st[4])]],
+   lines:['🚢 함선: '+me.def.n+' ('+me.def.nat+')','☠️ 격침 '+st[0]+'척 · 💥 피해량 '+fmt(st[1])+' · ⏱️ '+fmtT(mp[2]),'🛡️ 남은 선체 '+mp[1]+'% · 📦 상자 '+st[2]+' · ⚓ 정박 '+st[3]+' · '+MONS[g.cfg.map].ic+' 토벌 '+st[5]],
+   stats:{p:me.def.idx,k:st[0],m:st[1],b:st[2],c:st[3],q:st[4],o:st[5],h:mp[1],s:mp[2]}})},NET.g?300:300)}
+function netBegin(o){const st=o.settings,R0=Math.random;Object.assign(NET,{on:true,g:!o.host,rec:false,ev:[],me:o.me,nh:o.seats.length,at:o.at+500,sT:0,dT:0,eT:0,bT:0,bk:'',wk:'',wt:0,rT:performance.now()+2500,iT:0,iK:''});
+ au();['menu','pause','result'].forEach(id=>$(id).classList.add('hide'));$('hud').classList.remove('hide');$('ctl').classList.remove('hide');mode='play';paused=false;K.left=K.right=K.fire=0;BTN.fire=0;JOY.on=false;
+ /* 같은 씨앗으로 만들어 모두가 같은 바다에서 시작 */
+ Math.random=o.rng;try{newMatch({map:st.map|0,diff:st.ai|0,time:st.time|0,name:'',names:o.seats.map(s=>s.name),picks:o.seats.map(s=>clamp(s.pick|0,0,7)),demo:false})}finally{Math.random=R0}resize();
+ const p=G.player;$('hName').textContent=p.def.n;$('hNat').textContent=p.def.nat+' · '+p.name;setBtns(p);$('feed').innerHTML='';$('boss').classList.add('hide');$('hud').classList.remove('bossOn');$('bPause').textContent='🚪';
+ banner('⚓ 출항!',`${MAPS[G.cfg.map].n} · 사람 ${NET.nh}척 + AI ${8-NET.nh}척 — 마지막 깃발을 지켜라`)}
+$('bNet').addEventListener('click',()=>{au();PT.open()});
+PT.init({game:'flag',title:'대항해 해전 : 마지막 깃발',emoji:'⚓',url:'https://chillermaster.github.io/flashgame/last-flag.html',verify:VERIFY_URL,salt:'LAST-FLAG-PARTY|LUCA|2026#7a1c',codeKey:'PTFLAG',max:8,
+ name:()=>$('iName').value,setName:v=>{$('iName').value=v;try{localStorage.setItem('lf_name',v)}catch(e){}},
+ pick:()=>clamp(SEL.ship|0,0,7),pickText:v=>SHIPS[clamp(v|0,0,7)].n,
+ mine:[{label:'내 함선 (겹쳐도 됩니다)',items:SHIPS.map((d,i)=>({v:i,t:d.n,d:d.combo})),get:()=>clamp(SEL.ship|0,0,7),set:v=>{SEL.ship=v;refreshMenu()}}],
+ options:[{key:'map',label:'해역',items:MAPS.map((m,i)=>({v:i,t:m.n})),def:0},{key:'time',label:'출항 시각',items:TIMES.map((t,i)=>({v:i,t:t.n})),def:0},{key:'ai',label:'AI 함선 실력',items:DIFFS.map((d,i)=>({v:i,t:d.n})),def:1}],
+ fill:n=>'사람 '+n+'척'+(n<8?' + AI '+(8-n)+'척':'')+'이 맞붙습니다 — 제한 시간 10분',
+ notes:['8척 중 마지막까지 남으면 승리. 사람끼리도 서로 적입니다.','선장·제독을 고르면 낮에도 시야 밖의 배는 5초마다만 보입니다.','먼저 가라앉으면 남은 친구의 배를 지켜봅니다. 사람이 모두 가라앉으면 끝납니다.','방장 기기가 바다 전체를 계산합니다. 방장은 게임 중 화면을 끄거나 다른 앱으로 가지 마세요.','점수 배율은 쓰지 않고 순위와 격침 수로 기록합니다.'],
+ onStart:netBegin,
+ onMsg:(d,f)=>{if(!NET.on||!G)return;if(NET.g){if(f===0){if(d.t==='s')netRecv(d);else if(d.t==='end'&&!G.over)netShow(d.P,d.r)}return}
+  const s=G.ships[f];if(!s||!s.isP)return;if(d.t==='i'){const v=d.v;s.in={jo:v[0],ja:+v[1]||0,jm:clamp(+v[2]||0,0,1),tn:clamp(v[3]|0,-1,1),fr:v[4],th:clamp(+v[5]||0,0,1)}}else if(d.t==='a'&&PT.now()>=NET.at){NET.rec=true;try{doAct(s,String(d.k))}finally{NET.rec=false}}},
+ onLeave:c=>{if(!NET.on||!G)return;const s=G.ships[c];s.isP=false;s.name='🤖'+s.name;s.ai.mode='roam';if(!NET.g)netSunk()},
+ onSolo:()=>{if(!NET.on||!G||G.over)return;const g=G;NET.g=false;NET.ev=[];g.balls.length=0;g.tele.length=0;for(const s of g.ships){if(s!==g.mine)s.isP=false;s.dash=null;s.tgtA=null;s.grab=null;if(s.sup<=0)s.sup=s.def.sup*.3;s.ai.sx=s.x;s.ai.sy=s.y;updFans(s)}
+  if(g.mon){const m=g.mon;m.aT=2;m.sT=7;m.burn=0;m.tg=null;m.br=null;if(m.dive>0){m.dive=0}}if(g.mine.dead){g.endT=1.5;g.endRes=1}else netSunk()},
+ onExit:()=>{NET.on=false;NET.g=false;$('bPause').textContent='⏸';showMenu()}});
+window.__LFN={NET,K,JOY,BTN,act,get G(){return G},hyp,adiff};
+
 /* ================= LOOP ================= */
 let last=performance.now();
-function frame(now){requestAnimationFrame(frame);let dt=(now-last)/1000;last=now;if(dt>.05)dt=.05;if(dt<=0||!G)return;
- if(!(paused&&mode==='play'))update(dt);render();if(mode==='play')hud(dt)}
+function frame(now){requestAnimationFrame(frame);let dt=(now-last)/1000;last=now;const raw=dt;if(dt>.05)dt=.05;if(dt<=0||!G)return;
+ if(NET.on&&mode==='play')netTick(raw);else if(!(paused&&mode==='play'))update(dt);render();if(mode==='play')hud(dt)}
 resize();buildMenu();startDemo();requestAnimationFrame(frame);
 if(location.hash==='#dbg')window.__LF={get G(){return G},update,startGame,endMatch,useSkill,SHIPS,MAPS,calcScore,recText,get lastR(){return lastR},SEL,showMenu,K,BTN,spawnMon,monUpdate,MONS,pickTarget,monTgt,get mon(){return G&&G.mon}};
 })();

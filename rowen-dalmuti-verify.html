@@ -42,6 +42,8 @@ a{color:#9fe3d8}
   <div class="box" id="out" style="display:none"></div>
   <p class="note">검증코드에는 이름·서열 기록·궁정 수준·디버프·플레이 시간이 암호화되어 들어 있습니다. 검증기는 코드를 풀어 서명을 확인하고, 판별 서열 기록으로 점수를 다시 계산해 적힌 점수와 맞는지 확인합니다. 기록 본문의 이름·점수를 고쳐 쓰면 ‘본문 불일치’로 표시됩니다.<br>🎮 게임: <a href="https://chillermaster.github.io/flashgame/rowen-dalmuti.html" target="_blank" rel="noopener">로웬 달무티 · 맹약의 서열전</a></p>
 </div>
+<script src="rowen-net.js"></script>
+<script src="rowen-party.js"></script>
 <script>
 (()=>{
 const SALT='ROWEN·DALMUTI·맹약의서열전·7e1';
@@ -57,7 +59,12 @@ function decode(code){const m=code.match(/RDM1\.([A-Za-z0-9_-]+)\.([0-9a-z]+)/);
  try{let b=m[1].replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';const bin=atob(b);const key=new TextEncoder().encode(SALT);const by=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)by[i]=bin.charCodeAt(i)^key[i%key.length]^((i*31+7)&255);
   const js=new TextDecoder().decode(by);const obj=JSON.parse(js);const sig=cyrb53(SALT+js).toString(36)===m[2];return{obj,sig};}catch(e){return{err:'검증코드가 손상되었거나 위조되었습니다.'};}}
 function fmt(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
-function run(){const txt=document.getElementById('inp').value;const out=document.getElementById('out');out.style.display='block';const d=decode(txt);
+function run(){const txt=document.getElementById('inp').value;const out=document.getElementById('out');out.style.display='block';
+ const __vs=PT.verify(txt,{codeKey:'PTDAL',salt:'ROWEN-DALMUTI-PARTY|LUCA|2026#55c0',game:'dalmuti',
+ setRows:q=>[['판 수',q.rd+'판'],['AI 실력',LV[q.ai]?LV[q.ai].name:'?']],
+ statRows:p=>{const s=p.st;return [['합계',s.b+'점'],['서열 기록',String(s.p).split('').join(' → ')],['대영주',s.k+'회 · 최다 연속 '+s.x+'회'],['플레이 시간',fmt(s.t|0)]]},
+ check:p=>{const r={bad:[],good:[]},s=p.st,h=String(s.p||'').split('').map(Number);if(!h.length||h.some(x=>!(x>=1&&x<=8))||h.length!==p.set.rd||!Array.isArray(s.o)||s.o.length!==7||p.of!==8){r.bad.push('서열 기록이 올바르지 않습니다.');return r}
+  const c=calcBase(h);if(c.base!==s.b||c.kings!==s.k||c.maxS!==s.x)r.bad.push('서열 기록으로 다시 계산한 점수가 다릅니다.');if(1+s.o.filter(x=>x>s.b).length!==p.rk)r.bad.push('점수로 계산한 순위가 기록과 다릅니다.');if(!r.bad.length)r.good.push('서열 기록으로 점수와 순위를 다시 계산해 맞았습니다.');return r}});if(__vs){out.innerHTML=__vs;return}const d=decode(txt);
  if(d.err){out.innerHTML=`<div class="verdict bad">❌ 검증 실패</div><p style="text-align:center">${d.err}</p>`;return;}
  const o=d.obj,checks=[];checks.push([d.sig,'서명(해시) 확인']);
  const pos=String(o.p||'').split('').map(Number);const valid=pos.length>=1&&pos.length<=7&&pos.every(x=>x>=1&&x<=8);checks.push([valid&&pos.length===7,`서열 기록 형식 (7판 완주)`]);

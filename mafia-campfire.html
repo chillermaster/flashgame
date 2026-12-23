@@ -144,6 +144,7 @@ button{font-family:inherit;cursor:pointer;color:inherit}
   <div class="card"><h4>⏳ 낮 토론 시간</h4>
    <div class="seg" id="optTalk"><button data-v="60">60초</button><button data-v="90" class="on">90초</button><button data-v="120">120초</button></div></div>
   <button class="bigb bh" id="bStart">🔥 모닥불에 앉기</button>
+  <button class="bigb bh" id="bNet" style="margin-top:8px;background:linear-gradient(#93a7ff,#5a62c8);color:#fff">👥 친구들과 대전 (2~11명)</button>
   <div class="subb"><button id="bBookT">📖 규칙 · 직업 도감</button></div>
  </div>
 </section>
@@ -164,11 +165,18 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 <div class="modal" id="mBook"><div class="mbox" id="mBookBox"></div></div>
 <div class="modal" id="mEnd"><div class="mbox" id="mEndBox"></div></div>
 <div id="toast"></div>
+<script src="rowen-net.js"></script>
+<script src="rowen-party.js"></script>
 <script>
 'use strict';
 /* ================= 유틸 ================= */
 const $=s=>document.querySelector(s);
-const R=Math.random;
+/* 친구 대전: 판의 난수(R)는 모두가 같은 순서로 쓰고, 나만 보는 글·화면 효과는 priv()/cpick() 으로 따로 뽑는다 */
+let NET=null,PRV=0;
+const R=()=>NET&&!PRV?PT.rand():Math.random();
+const crnd=(a,b)=>a+Math.random()*(b-a),cri=(a,b)=>Math.floor(crnd(a,b+1)),cpick=a=>a[Math.floor(Math.random()*a.length)];
+function priv(f){if(!NET||!G)return f();PRV++;const u=new Set(G.usedTx),d=G.usedDay,k=G._k,ms=G.P.map(p=>[p.mind,p.mind.lastTpl]);try{return f();}finally{PRV--;G.usedTx=u;G.usedDay=d;G._k=k;for(const[m,l]of ms)m.lastTpl=l;}}
+const ptx=(...a)=>priv(()=>tx(...a));
 const rnd=(a,b)=>a+R()*(b-a);
 const ri=(a,b)=>Math.floor(rnd(a,b+1));
 const pick=a=>a[Math.floor(R()*a.length)];
@@ -230,9 +238,9 @@ const AU={ctx:null,m:null,on:true};
 function ac(){if(!AU.ctx){try{AU.ctx=new (window.AudioContext||window.webkitAudioContext)();AU.m=AU.ctx.createGain();AU.m.gain.value=.55;AU.m.connect(AU.ctx.destination);}catch(e){return null;}}if(AU.ctx.state==='suspended')AU.ctx.resume();return AU.ctx;}
 function tn(o){const c=ac();if(!c||!AU.on)return;const t=c.currentTime+(o.at||0);const os=c.createOscillator(),g=c.createGain();os.type=o.type||'sine';os.frequency.setValueAtTime(o.f||440,t);if(o.f2)os.frequency.exponentialRampToValueAtTime(Math.max(20,o.f2),t+(o.dur||.2));const v=o.vol??.25;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+(o.att||.008));g.gain.exponentialRampToValueAtTime(.0001,t+(o.dur||.2));let node=os;if(o.lp){const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=o.lp;os.connect(f);node=f;}node.connect(g);g.connect(AU.m);os.start(t);os.stop(t+(o.dur||.2)+.05);}
 let NBUF=null;
-function nz(o){const c=ac();if(!c||!AU.on)return;if(!NBUF){NBUF=c.createBuffer(1,c.sampleRate*2,c.sampleRate);const d=NBUF.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=R()*2-1;}const t=c.currentTime+(o.at||0);const s=c.createBufferSource();s.buffer=NBUF;const f=c.createBiquadFilter();f.type=o.ft||'bandpass';f.frequency.setValueAtTime(o.f||1000,t);if(o.f2)f.frequency.exponentialRampToValueAtTime(o.f2,t+(o.dur||.2));f.Q.value=o.q||1;const g=c.createGain();const v=o.vol??.3;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+(o.att||.005));g.gain.exponentialRampToValueAtTime(.0001,t+(o.dur||.2));s.connect(f);f.connect(g);g.connect(AU.m);s.start(t,R()*1.5);s.stop(t+(o.dur||.2)+.05);}
+function nz(o){const c=ac();if(!c||!AU.on)return;if(!NBUF){NBUF=c.createBuffer(1,c.sampleRate*2,c.sampleRate);const d=NBUF.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}const t=c.currentTime+(o.at||0);const s=c.createBufferSource();s.buffer=NBUF;const f=c.createBiquadFilter();f.type=o.ft||'bandpass';f.frequency.setValueAtTime(o.f||1000,t);if(o.f2)f.frequency.exponentialRampToValueAtTime(o.f2,t+(o.dur||.2));f.Q.value=o.q||1;const g=c.createGain();const v=o.vol??.3;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+(o.att||.005));g.gain.exponentialRampToValueAtTime(.0001,t+(o.dur||.2));s.connect(f);f.connect(g);g.connect(AU.m);s.start(t,Math.random()*1.5);s.stop(t+(o.dur||.2)+.05);}
 /* 비명: 톱니파 + 포먼트 필터 + 비브라토 */
-function scream(p=1,at=0){const c=ac();if(!c||!AU.on)return;const t=c.currentTime+at;const os=c.createOscillator();os.type='sawtooth';const base=330*p;os.frequency.setValueAtTime(base,t);os.frequency.exponentialRampToValueAtTime(base*2.35,t+.16);os.frequency.exponentialRampToValueAtTime(base*1.9,t+.55);os.frequency.exponentialRampToValueAtTime(base*1.05,t+1.15);const lfo=c.createOscillator(),lg=c.createGain();lfo.frequency.value=6.5+R()*2;lg.gain.value=base*.09;lfo.connect(lg);lg.connect(os.frequency);const g=c.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.34,t+.05);g.gain.setValueAtTime(.3,t+.7);g.gain.exponentialRampToValueAtTime(.0001,t+1.25);const mix=c.createGain();mix.gain.value=1;[[900*p,6],[1500*p,7],[2700*p,9]].forEach(([fr,q],i)=>{const f=c.createBiquadFilter();f.type='bandpass';f.frequency.value=fr;f.Q.value=q;const fg=c.createGain();fg.gain.value=[1.1,.8,.45][i];os.connect(f);f.connect(fg);fg.connect(mix);});mix.connect(g);g.connect(AU.m);os.start(t);lfo.start(t);os.stop(t+1.3);lfo.stop(t+1.3);nz({at,f:2400*p,q:.8,dur:.9,vol:.05});}
+function scream(p=1,at=0){const c=ac();if(!c||!AU.on)return;const t=c.currentTime+at;const os=c.createOscillator();os.type='sawtooth';const base=330*p;os.frequency.setValueAtTime(base,t);os.frequency.exponentialRampToValueAtTime(base*2.35,t+.16);os.frequency.exponentialRampToValueAtTime(base*1.9,t+.55);os.frequency.exponentialRampToValueAtTime(base*1.05,t+1.15);const lfo=c.createOscillator(),lg=c.createGain();lfo.frequency.value=6.5+Math.random()*2;lg.gain.value=base*.09;lfo.connect(lg);lg.connect(os.frequency);const g=c.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.34,t+.05);g.gain.setValueAtTime(.3,t+.7);g.gain.exponentialRampToValueAtTime(.0001,t+1.25);const mix=c.createGain();mix.gain.value=1;[[900*p,6],[1500*p,7],[2700*p,9]].forEach(([fr,q],i)=>{const f=c.createBiquadFilter();f.type='bandpass';f.frequency.value=fr;f.Q.value=q;const fg=c.createGain();fg.gain.value=[1.1,.8,.45][i];os.connect(f);f.connect(fg);fg.connect(mix);});mix.connect(g);g.connect(AU.m);os.start(t);lfo.start(t);os.stop(t+1.3);lfo.stop(t+1.3);nz({at,f:2400*p,q:.8,dur:.9,vol:.05});}
 const SFX={
  click(){tn({f:880,f2:660,dur:.06,vol:.08,type:'triangle'});},
  night(){tn({f:392,dur:.9,vol:.09,type:'sine'});tn({f:294,dur:1.2,vol:.08,at:.25});tn({f:220,dur:1.6,vol:.08,at:.55});},
@@ -338,7 +346,7 @@ function drawChar(c,x,y,s,look,role,st){
 
 /* ================= 무대(모닥불) ================= */
 const SC={cv:null,c:null,w:0,h:0,dpr:1,t:0,night:0,nightTarget:0,sparks:[],stars:[],sel:-1,selectable:null,onPick:null,vc:null,acc:-1,shake:0,flash:0,pos:[]};
-function initStage(){SC.cv=$('#cv');SC.c=SC.cv.getContext('2d');for(let i=0;i<70;i++)SC.stars.push({x:R(),y:R()*.32,r:R()*1.3+.3,p:R()*6});const rs=()=>resizeStage();window.addEventListener('resize',rs);setTimeout(rs,50);SC.cv.addEventListener('pointerdown',e=>{const b=SC.cv.getBoundingClientRect();const x=e.clientX-b.left,y=e.clientY-b.top;const s=hitSeat(x,y);if(s>=0&&SC.selectable&&SC.selectable.has(s)&&SC.onPick){SFX.click();SC.onPick(s);}else if(s>=0&&G&&!SC.selectable){showSeatInfo(s);}});requestAnimationFrame(loop);}
+function initStage(){SC.cv=$('#cv');SC.c=SC.cv.getContext('2d');for(let i=0;i<70;i++)SC.stars.push({x:Math.random(),y:Math.random()*.32,r:Math.random()*1.3+.3,p:Math.random()*6});const rs=()=>resizeStage();window.addEventListener('resize',rs);setTimeout(rs,50);SC.cv.addEventListener('pointerdown',e=>{const b=SC.cv.getBoundingClientRect();const x=e.clientX-b.left,y=e.clientY-b.top;const s=hitSeat(x,y);if(s>=0&&SC.selectable&&SC.selectable.has(s)&&SC.onPick){SFX.click();SC.onPick(s);}else if(s>=0&&G&&!SC.selectable){showSeatInfo(s);}});requestAnimationFrame(loop);}
 function resizeStage(){if(!SC.cv)return;const b=SC.cv.getBoundingClientRect();SC.dpr=Math.min(2.5,window.devicePixelRatio||1);SC.w=b.width;SC.h=b.height;SC.cv.width=Math.round(b.width*SC.dpr);SC.cv.height=Math.round(b.height*SC.dpr);}
 function seatGeom(w,h,n){const cx=w/2,cy=h*.57;const rx=Math.min(w*.43,h*1.1),ry=Math.min(h*.33,rx*.72);const sc=clamp(Math.min(h/25,w/31.5),7,17);const out=[];for(let i=0;i<n;i++){const a=Math.PI/2+i*PI2/n;const x=cx+Math.cos(a)*rx,y=cy+Math.sin(a)*ry;const d=(Math.sin(a)+1)/2;out.push({x,y,s:sc*(.78+.24*d),d});}return {cx,cy,rx,ry,sc,pos:out};}
 function hitSeat(x,y){const P=SC.pos;let best=-1,bd=1e9;for(let i=0;i<P.length;i++){const p=P[i];if(!p)continue;if(x>p.x-1.6*p.s&&x<p.x+1.6*p.s&&y>p.y-4.6*p.s&&y<p.y+1.6*p.s){const dd=Math.abs(y-(p.y-2*p.s))-p.d*50;if(dd<bd){bd=dd;best=i;}}}return best;}
@@ -361,7 +369,7 @@ function drawFire(c,cx,cy,sc,t,nt){
  const layers=[['#ff4a1a',1.0],['#ff9a2a',.72],['#ffe27a',.42]];
  layers.forEach(([col,k],li)=>{c.fillStyle=col;c.beginPath();const hh=u*(3.6+Math.sin(t*7+li)*.35)*k,ww=u*1.25*k;c.moveTo(-ww,0);c.quadraticCurveTo(-ww*1.1,-hh*.45,-ww*.2+Math.sin(t*5+li)*u*.25,-hh);c.quadraticCurveTo(ww*.1,-hh*.55,ww*.35,-hh*.72+Math.sin(t*6)*u*.2);c.quadraticCurveTo(ww*1.15,-hh*.35,ww,0);c.closePath();c.fill();});
  c.restore();
- if(R()<.35)SC.sparks.push({x:cx+rnd(-1,1)*sc,y:cy-sc*2,vx:rnd(-.3,.3)*sc,vy:-rnd(1.2,2.6)*sc,l:1});
+ if(Math.random()<.35)SC.sparks.push({x:cx+crnd(-1,1)*sc,y:cy-sc*2,vx:crnd(-.3,.3)*sc,vy:-crnd(1.2,2.6)*sc,l:1});
  SC.sparks=SC.sparks.filter(p=>{p.x+=p.vx*.03;p.y+=p.vy*.03;p.l-=.02;if(p.l<=0)return false;c.fillStyle='rgba(255,'+(160+Math.floor(p.l*80))+',80,'+p.l+')';c.fillRect(p.x,p.y,Math.max(1.5,sc*.14),Math.max(1.5,sc*.14));return true;});
 }
 function mixc(a,b,t){const pa=parseInt(a.slice(1),16),pb=parseInt(b.slice(1),16);const r=((pa>>16)&255)*(1-t)+((pb>>16)&255)*t,g=((pa>>8)&255)*(1-t)+((pb>>8)&255)*t,bl=(pa&255)*(1-t)+(pb&255)*t;return 'rgb('+(r|0)+','+(g|0)+','+(bl|0)+')';}
@@ -374,7 +382,7 @@ function drawStage(){
  c.setTransform(SC.dpr,0,0,SC.dpr,0,0);
  SC.night+=(SC.nightTarget-SC.night)*.04;const nt=SC.night;
  const g=seatGeom(w,h,11);SC.pos=g.pos;
- let ox=0,oy=0;if(SC.shake>0){SC.shake*=.9;ox=rnd(-1,1)*SC.shake;oy=rnd(-1,1)*SC.shake;}c.save();c.translate(ox,oy);
+ let ox=0,oy=0;if(SC.shake>0){SC.shake*=.9;ox=crnd(-1,1)*SC.shake;oy=crnd(-1,1)*SC.shake;}c.save();c.translate(ox,oy);
  drawBG(c,w,h,nt,t,g.cx,g.cy,g.sc);
  const order=g.pos.map((p,i)=>i).sort((a,b)=>g.pos[a].y-g.pos[b].y);
  let fireDrawn=false;
@@ -417,7 +425,7 @@ function drawSeatUI(c,i,p,t,nt){const P=G.P[i];const v=seatView(i);const me=huma
 let TS=null;
 function titleLoop(ts){const cv=$('#tcv');if(!cv||!$('#scrTitle').classList.contains('on')){TS=null;return;}const b=cv.getBoundingClientRect();const dpr=Math.min(2,window.devicePixelRatio||1);if(cv.width!==Math.round(b.width*dpr)){cv.width=Math.round(b.width*dpr);cv.height=Math.round(b.height*dpr);}const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);const w=b.width,h=b.height,t=ts/1000;
  if(!TS){TS={roles:shuffle(ROLE_ORDER).slice(0,11),looks:[...Array(11)].map((_,i)=>makeLook(i)),sw:0};}
- if(t-TS.sw>2.2){TS.sw=t;const k=ri(0,10);TS.roles[k]=pick(ROLE_ORDER);}
+ if(t-TS.sw>2.2){TS.sw=t;const k=cri(0,10);TS.roles[k]=cpick(ROLE_ORDER);}
  const g=seatGeom(w,h*1.08,11);c.clearRect(0,0,w,h);drawBG(c,w,h,1,t,g.cx,g.cy,g.sc);const ord=g.pos.map((p,i)=>i).sort((a,b)=>g.pos[a].y-g.pos[b].y);let fd=false;for(const i of ord){if(!fd&&g.pos[i].y>g.cy){drawFire(c,g.cx,g.cy,g.sc,t,1);fd=true;}const p=g.pos[i];drawChar(c,p.x,p.y+Math.sin(t*2+i)*.05*p.s,p.s,TS.looks[i],TS.roles[i],{t,night:true,blink:((t*.7+i*.37)%4)<.12});}if(!fd)drawFire(c,g.cx,g.cy,g.sc,t,1);
  const fade=c.createLinearGradient(0,h*.75,0,h);fade.addColorStop(0,'rgba(5,7,15,0)');fade.addColorStop(1,'rgba(5,7,15,1)');c.fillStyle=fade;c.fillRect(0,h*.75,w,h*.25);
  requestAnimationFrame(titleLoop);}
@@ -431,7 +439,8 @@ const aliveSeats=()=>G.P.filter(p=>p.alive).map(p=>p.seat);
 const lab=s=>s==='pro'?'첫 희생자':(s+1)+'번';
 const sn=s=>s==='pro'?('첫 희생자 '+G.pro.name):((s+1)+'번 '+G.P[s].name);
 const argmax=(arr,f)=>{let b=null,bv=-1e18;for(const x of arr){const v=f(x);if(v>bv){bv=v;b=x;}}return b;};
-const sleep=ms=>(G&&G.sim)?Promise.resolve():new Promise(r=>setTimeout(r,ms/((G&&G.speed)||1)));
+const HALT=new Promise(()=>{});
+const sleep=ms=>NET?netSleep(ms):(G&&G.sim)?Promise.resolve():new Promise(r=>setTimeout(r,ms/((G&&G.speed)||1)));
 function teamOf(role){const f=ROLE[role].f;if(f==='N')return (role==='ghoul'||role==='zombie')?'Z':role;return f;}
 function isTeam(m,s){if(s==null||s==='pro')return false;const o=G.P[s].mind;if(o===m)return true;if(m.fac==='M')return o.fac==='M';if(m.team==='Z')return o.team==='Z';return false;}
 function claimersOf(role){const o=[];for(const k in G.claim)if(G.claim[k]===role&&G.P[k].alive)o.push(+k);return o;}
@@ -462,9 +471,9 @@ function newGame(opts,sim){
  assignVoices();
  return G;
 }
-function note(m,txt){m.notes.push({d:G.day,txt});if(m.human&&!G.sim){if(G.defer)G.pendMsgs.push(txt);else addChat({text:txt,cls:'priv'});}}
+function note(m,txt){m.notes.push({d:G.day,txt});if(m===G.human&&!G.sim){if(G.defer)G.pendMsgs.push(txt);else addChat({text:txt,cls:'priv'});}}
 function learn(m,seat,info,txt){if(seat==='pro'){m.pro=info.role||m.pro;if(txt)note(m,txt);return;}const k=m.know[seat]||(m.know[seat]={});if(info.role&&!info.fac)info.fac=ROLE[info.role].f;Object.assign(k,info);k.day=G.day;if(txt)note(m,txt);}
-function hit(m){if(m&&m.human)G.stats.sh++;}
+function hit(m){if(m&&m===G.human)G.stats.sh++;}
 function swapKnow(m,a,b){const t=m.know[a];m.know[a]=m.know[b];m.know[b]=t;if(m.know[a]===undefined)delete m.know[a];if(m.know[b]===undefined)delete m.know[b];}
 function initKnow(){
  for(const p of G.P){const m=p.mind;learn(m,p.seat,{role:m.role,fac:m.fac,self:true});}
@@ -965,7 +974,7 @@ function record(st){const P=G.P[st.by];
    if(st.as&&G.claim[st.by]!==st.as){noteClaim(st.by,st.as);G.claim[st.by]=st.as;G.claimLog.push({by:st.by,role:st.as,day:G.day});P.mind.claimed=st.as;}G.reports.push({by:st.by,as:st.as,t:st.t,res:st.res,job:st.job,v:st.v,list:st.list,att:st.att,day:G.day,night:st.night});break;
   case 'acc':case 'def':G.acc.push({by:st.by,t:st.t,k:st.type,day:G.day,reason:st.reason});break;
   case 'vp':G.vps.push({by:st.by,t:st.t,day:G.day});G.acc.push({by:st.by,t:st.t,k:'acc',day:G.day});break;
-  case 'q':if(G.phase==='talk'&&st.to!=null&&G.P[st.to].mind.human&&G.P[st.to].alive&&!P.mind.human){G.humanQ.push({id:++G.qid,from:st.by,q:st.q,role:st.role,clock:G.clock});if(!G.sim)renderAct();}break;
+  case 'q':if(G.phase==='talk'&&st.to!=null&&G.P[st.to].mind.human&&G.P[st.to].alive&&!P.mind.human){G.humanQ.push({id:++G.qid,from:st.by,to:st.to,q:st.q,role:st.role,clock:G.clock});if(!G.sim&&G.human&&st.to===G.human.seat)renderAct();}break;
   case 'healclaim':G.healClaims.push({by:st.by,t:st.t,day:G.day});break;
   case 'secret':G.secrets[st.by]=(G.secrets[st.by]||0)+1;break;
   case 'rollcall':startRoll(st.by,st.start);break;
@@ -1090,7 +1099,7 @@ function planDay(m){
  if(!G.claimLog.length&&R()<.3)add('ask',{pri:3,at:rnd(4,20)});
  if(R()<.22*talk+.05)add('askRole',{pri:4.6,at:rnd(4,D*.55)});
  if(G.day>=2&&R()<.05*talk)add('propRoll',{pri:5.5,at:rnd(3,12)});
- const h=G.human;if(h&&G.P[h.seat].alive&&!G.claim[h.seat]&&G.day>=2&&R()<.12)add('askRole',{to:h.seat,pri:5,at:rnd(6,D*.5)});
+ let h=G.human;if(NET){const H=hums();h=H.length?pick(H):null;}if(h&&G.P[h.seat].alive&&!G.claim[h.seat]&&G.day>=2&&R()<.12)add('askRole',{to:h.seat,pri:5,at:rnd(6,D*.5)});
 }
 function accusedToday(t){return G.acc.some(a=>a.t===t&&a.k==='acc'&&a.day>=G.day-1);}
 function planTown(m,add){
@@ -1179,14 +1188,14 @@ function react(m,st,clock){
  if(!(window.__off&&__off.r2))react2(m,st,clock,add);
 }
 function talkTick(clock){
- if(G.humanQ.length&&G.phase==='talk'){for(const q of G.humanQ.slice()){if(clock-q.clock>15){G.humanQ.splice(G.humanQ.indexOf(q),1);const a=G.P[q.from];if(a.alive&&!a.mind.human&&G.human)a.mind.intents.push({type:'noAns',to:G.human.seat,pri:8.2,at:clock,done:false});if(!G.sim)renderAct();}}}
+ if(G.humanQ.length&&G.phase==='talk'){for(const q of G.humanQ.slice()){if(clock-q.clock>15){G.humanQ.splice(G.humanQ.indexOf(q),1);const a=G.P[q.from];if(a.alive&&!a.mind.human&&G.human)a.mind.intents.push({type:'noAns',to:q.to,pri:8.2,at:clock,done:false});if(!G.sim&&G.human&&q.to===G.human.seat)renderAct();}}}
  if(G.endTalkAt!=null&&clock>=G.endTalkAt&&G.phase==='talk'){G.endTalkAt=null;G.skip=true;return;}
  const RL=G.roll,rollOn=RL&&RL.day===G.day&&RL.i<RL.order.length&&G.phase==='talk';
  if(rollOn&&clock>=RL.next){const s0=RL.order[RL.i],p=G.P[s0];
   if(!p.alive)RL.i++;
   else if(p.mind.human){
    if(!RL.wait){RL.wait=clock;if(!G.claim[s0]){const prev=RL.order.slice(0,RL.i).reverse().find(x=>G.P[x].alive&&!G.P[x].mind.human);const ask=prev!=null?prev:(RL.by!==s0&&!G.P[RL.by].mind.human?RL.by:null);if(ask!=null)say(ask,tx(G.P[ask].mind,'yourTurn',{to:s0}),{type:'q',q:'role',to:s0});}}
-   const pend=G.humanQ.some(q=>q.q==='role');if(G.claim[s0]||(!pend&&clock-RL.wait>2.5)||clock-RL.wait>13){RL.i++;RL.wait=0;RL.next=clock+1.4;}
+   const pend=G.humanQ.some(q=>q.q==='role'&&q.to===s0);if(G.claim[s0]||(!pend&&clock-RL.wait>2.5)||clock-RL.wait>13){RL.i++;RL.wait=0;RL.next=clock+1.4;}
   }else{speak(p.mind,{type:'rollClaim'});RL.i++;RL.next=clock+rnd(2.1,2.9);G.nextSpeak=Math.max(G.nextSpeak,clock+1.2);}
   return;}
  if(clock<G.nextSpeak)return;
@@ -1264,7 +1273,7 @@ function planGlobal(){
  const al=aliveSeats().length;if(al<=5&&R()<.65)push(pick(ais),'tension',{pri:5.9,at:rnd(0,5)});
  if((G.claimLog.length>=2||G.reports.length>=1)&&R()<.42)push(best(m=>m.pers.logic*(m.voice==='calm'?1.6:1)+rnd(0,.35)),'recap',{pri:5.6,at:rnd(D*.22,D*.5)});
  if(tr&&pubEvil(tr.acc)===false&&R()<.55){const yes=tr.yes.filter(x=>G.P[x].alive);const askers=ais.filter(m=>!tr.yes.includes(m.seat)&&m.pers.logic>.45);
-  if(yes.length&&askers.length){const a=pick(askers);const cand=yes.filter(x=>x!==a.seat&&!(a.fac!=='C'&&isTeam(a,x)));if(cand.length){const h=G.human&&cand.includes(G.human.seat)&&R()<.45?G.human.seat:pick(cand);push(a,'askVote',{to:h,t:tr.acc,pri:6,at:rnd(D*.2,D*.6)});}}}
+  if(yes.length&&askers.length){const a=pick(askers);const cand=yes.filter(x=>x!==a.seat&&!(a.fac!=='C'&&isTeam(a,x)));if(cand.length){let h;if(NET){const hc=cand.filter(x=>G.P[x].mind.human);h=hc.length&&R()<.45?pick(hc):pick(cand);}else h=G.human&&cand.includes(G.human.seat)&&R()<.45?G.human.seat:pick(cand);push(a,'askVote',{to:h,t:tr.acc,pri:6,at:rnd(D*.2,D*.6)});}}}
  const sus=ais.filter(m=>m.pers.aggr>.55);if(G.mood==='heated'&&sus.length)push(pick(sus),'acc',{pri:5.5,at:rnd(2,6),dyn:true});
 }
 
@@ -1721,7 +1730,7 @@ const live=g=>G&&G.gen===g;
 function addChat(o){
  if(!G||G.sim){if(G&&G.logOn)G.simLog.push((o.seat!=null?`  ${o.seat+1}[${ROLE[G.P[o.seat].mind.role].n}] `:'## ')+(o.text||o.html||''));return;}
  const box=$('#chat');const d=document.createElement('div');
- if(o.seat!=null){const p=G.P[o.seat];const tome=o.to!=null&&G.human&&o.to===G.human.seat;d.className='ln '+(o.cls||'')+(p.mind.human?' me':'')+(!p.alive?' ghost':'')+(tome?' tome':'');d.innerHTML=`<span class="who" style="background:${p.look.shirt}">${o.seat+1}</span><span class="wn">${esc(p.name)}</span>${o.to!=null?`<span class="to">→${o.to+1}번</span>`:''}${esc(o.text)}`;}
+ if(o.seat!=null){const p=G.P[o.seat];const tome=o.to!=null&&G.human&&o.to===G.human.seat;d.className='ln '+(o.cls||'')+(p.mind===G.human?' me':'')+(!p.alive?' ghost':'')+(tome?' tome':'');d.innerHTML=`<span class="who" style="background:${p.look.shirt}">${o.seat+1}</span><span class="wn">${esc(p.name)}</span>${o.to!=null?`<span class="to">→${o.to+1}번</span>`:''}${esc(o.text)}`;}
  else{d.className='ln '+(o.cls||'sys');d.innerHTML=o.html||esc(o.text);}
  box.appendChild(d);while(box.children.length>300)box.removeChild(box.firstChild);if(o.seat!=null&&G.human&&G.P[o.seat].mind===G.human)CHAT_PIN=true;if(CHAT_PIN||o.force)box.scrollTop=box.scrollHeight;}
 let CHAT_PIN=true,chatUserT=0;
@@ -1735,6 +1744,7 @@ function banner(t,ms=1800){if(G.sim)return;const b=$('#banner');b.textContent=t;
 let toastT=0;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),2200);}
 function shownLabel(s){const p=G.P[s];return G.opts.reveal==='job'?ROLE[p.shown].n:FAC[p.shownFac].n;}
 function phaseTimer(sec,tick){
+ if(NET)return netTimer(sec,tick);
  if(G.sim){for(let c=0;c<=sec;c+=.5){G.clock=c;tick&&tick(c);if(G.skip){G.skip=false;break;}}G.skip=false;return Promise.resolve();}
  const gen=G.gen;return new Promise(res=>{G.clock=0;G.dur=sec;G.skip=false;let last=performance.now();
   const iv=setInterval(()=>{if(!live(gen)){clearInterval(iv);res();return;}const now=performance.now();const dt=Math.min(.3,(now-last)/1000)*G.speed;last=now;G.clock+=dt;updTimer(Math.max(0,sec-G.clock));try{tick&&tick(G.clock);}catch(e){console.error(e);}if(G.clock>=sec||G.skip){clearInterval(iv);G.skip=false;updTimer(null);res();}},100);});}
@@ -1756,10 +1766,11 @@ async function runGame(){
 }
 async function prologue(){const g=G.gen;
  G.phase='start';setPhase('1일차 아침');
- if(!G.sim){SC.nightTarget=0;SC.night=0;updMyRole();$('#chat').innerHTML='';CHAT_PIN=true;showRoleCard(true);await waitClose('mRole');if(!live(g))return;}
+ if(!G.sim){SC.nightTarget=0;SC.night=0;updMyRole();$('#chat').innerHTML='';CHAT_PIN=true;showRoleCard(true);if(NET){$('#rcOk').textContent='곧 시작합니다…';await netDecide('in',-1,{ai:()=>new Promise(r=>setTimeout(()=>r(1),11000)),quiet:true});closeM('mRole');}else await waitClose('mRole');if(!live(g))return;}
  sys(`🌄 1일차 아침. ${J.ig(G.pro.name)} 숨진 채 발견되었습니다… (직업 불명)`,'big');
  sys('이 안에 마피아가 숨어 있습니다. 첫날은 투표 없이 토론만 하고 밤이 찾아옵니다.');
  if(!G.sim){const m=G.human;if(m.fac==='M'){const t=G.P.filter(p=>p.mind.fac==='M'&&p.mind!==m).map(p=>`${sn(p.seat)}(${ROLE[p.mind.role].n})`);addChat({text:'🔴 마피아 세력 동료: '+t.join(', '),cls:'priv'});}}
+ if(NET)for(const n of G.human.notes)addChat({text:n.txt,cls:'priv'});
  G.defer=false;flushPend();
 }
 async function dayTalk(){const g=G.gen;
@@ -1775,7 +1786,8 @@ async function dayVote(){const g=G.gen;
  if(!G.sim){SFX.gavel();banner('🗳️ 투표');}sys('🗳️ 투표 시간입니다. 처형할 사람을 고르세요.');
  const votes={};for(const p of G.P)if(p.alive&&!p.mind.human)votes[p.seat]=voteChoice(p.mind,false);
  const hm=G.human,hA=hm&&G.P[hm.seat].alive;G.myVote=null;
- if(hA){renderAct();await phaseTimer(15);if(!live(g))return;votes[hm.seat]=G.myVote==null?-1:G.myVote;}else await sleep(1000);
+ if(NET){const L=await netAll('vo',hums(),m=>({local:()=>new Promise(r=>{NET.res=r;G.myVote=null;renderAct();}),cancel:netCancel,ai:()=>giveUp(m),ms:20000}));for(const[m,v]of L)votes[m.seat]=netTake(m,v)?(m.human?-1:voteChoice(m,false)):v;}
+ else if(hA){renderAct();await phaseTimer(15);if(!live(g))return;votes[hm.seat]=G.myVote==null?-1:G.myVote;}else await sleep(1000);
  G.phase='tally';
  const tally=new Array(N).fill(0);for(const k in votes){const v=votes[k];G.votes.push({day:G.day,voter:+k,t:v});if(v>=0)tally[v]++;}
  if(hA&&votes[hm.seat]>=0){if(enemyOf(hm,votes[hm.seat]))G.stats.cv++;else G.stats.wv++;}
@@ -1804,7 +1816,8 @@ async function trial(acc){const g=G.gen;
  G.phase='yesno';setPhase('찬반 투표');
  const yes=[],no=[];for(const p of G.P)if(p.alive&&!p.mind.human&&p.seat!==acc)(yesNo(p.mind,acc)?yes:no).push(p.seat);
  const hm=G.human,hA=hm&&G.P[hm.seat].alive&&hm.seat!==acc;G.myYN=null;
- if(hA){renderAct();await phaseTimer(10);if(!live(g))return;if(G.myYN===true)yes.push(hm.seat);else if(G.myYN===false)no.push(hm.seat);}else{renderAct();await sleep(900);}
+ if(NET){renderAct();const L=await netAll('yn',hums().filter(m=>m.seat!==acc),m=>({local:()=>new Promise(r=>{NET.res=r;G.myYN=null;renderAct();}),cancel:netCancel,ai:()=>giveUp(m),ms:15000}));for(const[m,v]of L){const y=netTake(m,v)?(m.human?null:yesNo(m,acc)):v;if(y===true)yes.push(m.seat);else if(y===false)no.push(m.seat);}if(!L.length)await sleep(900);}
+ else if(hA){renderAct();await phaseTimer(10);if(!live(g))return;if(G.myYN===true)yes.push(hm.seat);else if(G.myYN===false)no.push(hm.seat);}else{renderAct();await sleep(900);}
  const exec=yes.length>no.length;G.trials.push({day:G.day,acc,yes,no,exec});
  sys(`👍 찬성 ${yes.length} : 👎 반대 ${no.length} → ${exec?'처형!':'부결 — 살아남았습니다.'}`,'big');
  if(!G.sim)SFX.gavel();
@@ -1812,14 +1825,14 @@ async function trial(acc){const g=G.gen;
  const am=G.P[acc].mind;if(!am.human)say(acc,tx(am,'last'));
  await sleep(1000);if(!live(g))return;
  die(acc,'exec');announceDeath(acc,'exec');
- if(G.P[acc].trueRole==='merc'){const t=G.todayVotes[acc];if(t!=null&&t>=0&&G.P[t].alive){await sleep(1200);die(t,'merc');sys(`🪖 용병의 반격! ${sn(t)}님도 함께 쓰러졌습니다. — ${G.opts.reveal==='job'?'직업':'세력'}: ${shownLabel(t)}`,'big');if(!G.sim){scream(G.P[t].look.voice);SC.shake=8;}if(am.human&&enemyOf(am,t))G.stats.sh++;}}
+ if(G.P[acc].trueRole==='merc'){const t=G.todayVotes[acc];if(t!=null&&t>=0&&G.P[t].alive){await sleep(1200);die(t,'merc');sys(`🪖 용병의 반격! ${sn(t)}님도 함께 쓰러졌습니다. — ${G.opts.reveal==='job'?'직업':'세력'}: ${shownLabel(t)}`,'big');if(!G.sim){scream(G.P[t].look.voice);SC.shake=8;}if(am===G.human&&enemyOf(am,t))G.stats.sh++;}}
  promote();
  await sleep(1200);
  const w=checkWin();if(w){G.over=true;G.res=w;}
 }
 function announceDeath(s,kind){const p=G.P[s];
  sys(`${kind==='exec'?'⚰️':'💀'} ${sn(s)}님이 ${kind==='exec'?'처형되었습니다':'시체로 발견되었습니다'}. — ${G.opts.reveal==='job'?'직업':'세력'}: ${shownLabel(s)}`,'big');
- if(!G.sim){scream(p.look.voice);SC.shake=9;SC.flash=.32;if(p.mind.human){sys('👻 당신은 죽었습니다. 이제 모든 직업이 보이는 관전 모드입니다.');updMyRole();renderAct();}}}
+ if(!G.sim){scream(p.look.voice);SC.shake=9;SC.flash=.32;if(p.mind===G.human){sys('👻 당신은 죽었습니다. 이제 모든 직업이 보이는 관전 모드입니다.'+(NET?' 다른 사람에게 알려 주지 마세요! 🤫':''));updMyRole();renderAct();}}}
 function docAmnLink(){
  if(G.day>3){G.docLink=null;return;}
  const doc=G.P.find(p=>p.mind.orig==='doctor'),amn=G.P.find(p=>p.mind.role==='amnesiac');
@@ -1831,8 +1844,8 @@ function mafiaTeamAI(){return G.P.filter(p=>p.alive&&p.mind.fac==='M'&&!p.mind.h
 function mafiaWhy(t){const c=G.claim[t];if(c==='police')return '경찰이라잖아요';if(c==='doctor')return '의사 같아요';if(c&&THREAT[c]>=70)return ROLE[c].n+'이래요';if(G.acc.some(a=>a.by===t&&a.k==='acc'&&isTeam(G.human,a.t)))return '우리 쪽 의심했음';return pick(['거슬려요','촉이 와요','말이 많아요']);}
 function nightChatAI(){
  const hm=G.human;if(!hm||!G.P[hm.seat].alive)return;
- if(hm.fac==='M'){const ms=mafiaTeamAI();ms.slice(0,2).forEach((m,i)=>{const c=aliveSeats().filter(x=>!isTeam(m,x));if(!c.length)return;const t=argmax(c,x=>threat(m,x));setTimeout(()=>{if(G.phase==='night'&&G.P[m.seat].alive)addChat({seat:m.seat,text:'(마피아) '+tx(m,'mn',{t,why:mafiaWhy(t)}),cls:'mch'});},(1200+i*1700)/G.speed);});}
- if(G.docLink&&G.docLink.includes(hm.seat)){const o=G.docLink[0]===hm.seat?G.docLink[1]:G.docLink[0];const om=G.P[o].mind;if(!om.human)setTimeout(()=>{if(G.phase==='night')addChat({seat:o,text:'(밤 대화) '+tx(om,om.role==='amnesiac'?'amn':'docc'),cls:'dch'});},1500/G.speed);}
+ if(hm.fac==='M'){const ms=mafiaTeamAI();ms.slice(0,2).forEach((m,i)=>{const c=aliveSeats().filter(x=>!isTeam(m,x));if(!c.length)return;const t=argmax(c,x=>threat(m,x));setTimeout(()=>{if(G.phase==='night'&&G.P[m.seat].alive)addChat({seat:m.seat,text:'(마피아) '+ptx(m,'mn',{t,why:priv(()=>mafiaWhy(t))}),cls:'mch'});},(1200+i*1700)/G.speed);});}
+ if(G.docLink&&G.docLink.includes(hm.seat)){const o=G.docLink[0]===hm.seat?G.docLink[1]:G.docLink[0];const om=G.P[o].mind;if(!om.human)setTimeout(()=>{if(G.phase==='night')addChat({seat:o,text:'(밤 대화) '+ptx(om,om.role==='amnesiac'?'amn':'docc'),cls:'dch'});},1500/G.speed);}
 }
 async function nightPhase(){const g=G.gen;
  G.phase='night';G.na={};G.humanSuggest=null;G.humanSuggestSp=false;G.amnReq=null;setPhase(`🌙 ${G.day}번째 밤`);
@@ -1843,9 +1856,15 @@ async function nightPhase(){const g=G.gen;
  for(const p of G.P){if(!p.alive||p.mind.human)continue;const m=p.mind;if(!ROLE[m.role].act)continue;if(m.role==='mafia'){head=m;continue;}const a=aiNight(m);if(a)G.na[p.seat]=a;}
  const hm=G.human,hA=hm&&G.P[hm.seat].alive;
  if(!G.sim)nightChatAI();
- if(hA){G.ui={sel:null,sp:false};renderAct();await phaseTimer(humanCanAct()?40:12);if(!live(g))return;}else await sleep(1600);
- if(G.amnReq===G.day&&G.docLink&&hm){const d=G.P[G.docLink[0]];if(d.alive&&!d.mind.human&&d.mind.role==='doctor'&&R()<.85){G.na[d.seat]={t:hm.seat};d.mind.lastHeal=hm.seat;}}
- if(head){const a=mafiaPick(head);if(a){G.na[head.seat]=a;if(!G.sim&&hA&&hm.fac==='M')addChat({seat:head.seat,text:'(마피아) '+tx(head,'mfinal',{t:a.t,sp:a.sp?' 특수공격 갑니다!':''}),cls:'mch'});}}
+ if(NET){Object.assign(NET,{sg:null,sgp:false,aq:0,amn:null});
+  const L=await netAll('na',hums(),m=>({local:()=>new Promise(r=>{NET.res=r;G.ui={sel:null,sp:false};renderAct();}),cancel:netCancel,ai:()=>giveUp(m),ms:45000}));
+  for(const[m,v]of L){if(netTake(m,v)){if(!m.human&&ROLE[m.role].act){if(m.role==='mafia')head=m;else{const a=aiNight(m);if(a)G.na[m.seat]=a;}}}
+   else if(v){if(v.a)G.na[m.seat]=v.a;if(v.sg!=null)G.humanSuggest=v.sg;if(v.sgp)G.humanSuggestSp=true;if(v.aq){G.amnReq=G.day;NET.amn=m;}}}
+  if(!L.length)await sleep(1600);}
+ else if(hA){G.ui={sel:null,sp:false};renderAct();await phaseTimer(humanCanAct()?40:12);if(!live(g))return;}else await sleep(1600);
+ const amq=NET?NET.amn:hm;
+ if(G.amnReq===G.day&&G.docLink&&amq){const d=G.P[G.docLink[0]];if(d.alive&&!d.mind.human&&d.mind.role==='doctor'&&R()<.85){G.na[d.seat]={t:amq.seat};d.mind.lastHeal=amq.seat;}}
+ if(head){const a=mafiaPick(head);if(a){G.na[head.seat]=a;if(!G.sim&&hA&&hm.fac==='M')addChat({seat:head.seat,text:'(마피아) '+ptx(head,'mfinal',{t:a.t,sp:a.sp?' 특수공격 갑니다!':''}),cls:'mch'});}}
  G.defer=true;G.pendMsgs=[];
  G.nightRes=resolveNight();
  if(!G.sim&&G.opts.sfx==='all'&&G.nightRes.sounds.length){const ord=['block','swap','heal','visit','kill','special','skKill','snipe','infect','police','scanFac','scanJob','once','alien','report','detect','follow','hunt','corpse'];const ss=G.nightRes.sounds.slice().sort((a,b)=>ord.indexOf(a)-ord.indexOf(b));for(const s of ss){if(SKSND[s])SKSND[s]();await sleep(620);if(!live(g))return;}}
@@ -1870,7 +1889,7 @@ async function endGame(){
  sys(`🏁 ${RES_NAME[G.res.w]}${G.res.vet?' (퇴역군인 1:1)':''}`,'big');
  if(G.sim)return;
  SC.nightTarget=0;const win=isWinner(G.human,G.res);win?SFX.win():SFX.lose();banner(win?'🏆 승리!':'💀 패배…',2600);renderAct();
- await sleep(2200);showEnd();
+ await sleep(2200);if(NET)netFinal();else showEnd();
 }
 
 /* ================= 행동 패널 ================= */
@@ -1879,9 +1898,13 @@ function bindChips(root,fn){root.querySelectorAll('[data-s]').forEach(b=>b.oncli
 function setSelectable(list,fn){SC.selectable=new Set(list.filter(x=>x!=='pro'));SC.onPick=fn;}
 function humanCanAct(){const m=G.human;if(!m||!G.P[m.seat].alive)return false;const a=ROLE[m.role].act;if(!a)return false;if(['thief','alien','ghoul','sniper'].includes(m.role)&&m.onceUsed)return false;if(m.role==='sniper'&&G.day<3)return false;if(m.role==='coroner')return nightTargets(m).length>0;return true;}
 function nightTargets(m){const me=m.seat,al=aliveSeats();switch(m.role){case 'doctor':return al;case 'coroner':{const d=G.P.filter(p=>!p.alive).map(p=>p.seat);d.push('pro');return d;}default:return al.filter(x=>x!==me&&!(m.fac==='M'&&isTeam(m,x)));}}
-function renderAct(){
+const setSg=(v,sp)=>{if(NET){if(v!=null)NET.sg=v;if(sp)NET.sgp=true;}else{if(v!=null)G.humanSuggest=v;if(sp)G.humanSuggestSp=true;}},setAq=()=>{if(NET)NET.aq=1;else G.amnReq=G.day;};
+function renderAct(){/* 다시 그려도 입력 중이던 글은 남긴다 */
+ if(G.sim)return;const i=$('#msg'),v=i?i.value:'',f=i&&document.activeElement===i;renderAct0();const n=$('#msg');if(n&&v){n.value=v;if(f){n.focus();try{n.setSelectionRange(v.length,v.length);}catch(e){}}}}
+function renderAct0(){
  if(G.sim)return;setTimeout(pinChat,0);const el=$('#act');SC.selectable=null;SC.onPick=null;SC.sel=-1;
  const hm=G.human,alive=hm&&G.P[hm.seat].alive;
+ if(NET&&(G.phase==='end'||!alive)){el.innerHTML=G.phase==='end'?'':'<div class="muted">👻 관전 중 — 모든 직업이 보입니다. 살아 있는 사람에게 알려 주지 마세요 🤫</div>';return;}
  if(G.phase==='end'){el.innerHTML='<div class="arow"><button class="abtn go" id="aEnd">🏁 결과 보기</button><button class="abtn" id="aAgain">🔄 다시 하기</button></div>';$('#aEnd').onclick=showEnd;$('#aAgain').onclick=restart;return;}
  if(!alive){el.innerHTML=`<div class="muted">👻 관전 중 — 모든 직업이 보입니다. 상단 ⏩ 버튼으로 빠르게 볼 수 있어요.</div>`+(G.phase==='talk'?'<div class="arow"><button class="abtn" id="aSkip">⏭️ 토론 넘기기</button></div>':'');const b=$('#aSkip');if(b)b.onclick=()=>{G.skip=true;};return;}
  if(G.phase==='talk')return renderTalk(el);
@@ -1893,13 +1916,13 @@ function renderAct(){
 }
 function inputRow(id,ph){return `<div class="inrow"><input id="${id}" maxlength="60" placeholder="${ph}" enterkeyhint="send"><button id="${id}B">전송</button></div>`;}
 function bindInput(id,fn){const i=$('#'+id),b=$('#'+id+'B');const go=()=>{const v=i.value.trim();if(!v)return;i.value='';fn(v);};b.onclick=go;i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go();}};}
-function hp(st,text,qid){const me=G.human.seat;say(me,text,st);if(qid!=null)G.humanQ=G.humanQ.filter(q=>q.id!==qid);if(st&&st.type==='claim')G.humanQ=G.humanQ.filter(q=>q.q!=='role');G.ui={};renderAct();}
+function hp(st,text,qid){if(NET){netSend({e:'say',text,st,rm:qid!=null?[qid]:[]});G.ui={};renderAct();return;}const me=G.human.seat;say(me,text,st);if(qid!=null)G.humanQ=G.humanQ.filter(q=>q.id!==qid);if(st&&st.type==='claim')G.humanQ=G.humanQ.filter(q=>q.q!=='role');G.ui={};renderAct();}
 const WHY_TXT={report:'조사 결과 마피아로 나왔어요.',vote:'투표가 이상했어요.',conflict:'직업이 겹치잖아요.',quiet:'말이 너무 없어요.',gut:'그냥 느낌이 그래요.'};
 function renderTalk(el){
  const u=G.ui||(G.ui={});const me=G.human.seat;const others=aliveSeats().filter(x=>x!==me);
  const pre=u.to!=null?lab(u.to)+'님, ':'';
  let pk='',qb='';
- const hq=G.humanQ[G.humanQ.length-1];
+ const hq=G.humanQ.filter(q=>q.to===me).pop();
  if(hq&&!u.q&&G.phase==='talk'){const f=hq.from;const QT={role:'직업이 뭐예요?',why:'왜 저를 의심하세요?',result:'결과 있어요?',heal:'어젯밤 누구 치료했어요?',proof:'증명할 수 있어요?',voteWhy:'어제 왜 그 사람한테 투표했어요?'}[hq.q];let btns='';
   if(hq.q==='role')btns='<button class="chip" data-qa="claim">🎭 직업 밝히기</button><button class="chip" data-qa="secret">🤐 비밀이에요</button><button class="chip" data-qa="back">↩️ 되묻기</button>';
   else if(hq.q==='why')btns=[['report','📊 조사 결과'],['vote','🗳️ 투표가 이상해서'],['conflict','🎭 직업이 겹쳐서'],['quiet','🤫 말이 없어서'],['gut','💭 그냥 느낌']].map(([k,l])=>`<button class="chip" data-qa="why:${k}">${l}</button>`).join('');
@@ -1926,20 +1949,22 @@ function renderTalk(el){
   else if(k==='heal'){G.ui={q:'healpick',to:f,qid:hq.id};renderAct();}
   else if(k==='proof')hp({type:'ans',to:f},L+'증명은 못 하지만 믿어주세요.',hq.id);
   else if(k.startsWith('vw:'))hp({type:'ans',to:f,k:k.slice(3)},L+{sus:'그땐 그 사람이 제일 수상해 보였어요.',flow:'솔직히 분위기 따라갔어요.',oops:'제 실수였어요. 오늘은 신중하게 할게요.'}[k.slice(3)],hq.id);
+  else if(k==='ignore'&&NET){netSend({e:'ign',id:hq.id});G.humanQ=G.humanQ.slice();G.ui={};}
   else if(k==='ignore'){G.humanQ=G.humanQ.filter(q=>q.id!==hq.id);const a=G.P[f];if(a.alive&&!a.mind.human)a.mind.intents.push({type:'noAns',to:me,pri:8.2,at:G.clock+1,done:false});renderAct();}});
  el.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const r=b.dataset.r;hp({type:'claim',role:r,to:u.to},`${pre}저 ${ROLE[r].n}입니다.`,u.qid);});
  el.querySelectorAll('[data-res]').forEach(b=>b.onclick=()=>{const res=b.dataset.res,as=G.claim[me]||G.human.role,t=u.t;const cp=G.claim[me]===as?'':`${ROLE[as].n}입니다. `;hp({type:'rep',as,t,res,to:u.to},`${pre}${cp}${lab(t)} 결과: ${RES_TXT[res]}!`,u.qid);});
  const pickT=t=>{if(t==='pro')return;if(u.q==='rep'){G.ui={q:'rep',t,to:u.to,qid:u.qid};renderAct();return;}if(u.q==='healpick'){hp({type:'healclaim',t,to:u.to},`${pre}어젯밤 ${lab(t)} 치료했어요.`,u.qid);return;}const T=lab(t);const m={acc:[{type:'acc',t},`${T} 수상해요. 마피아 같아요.`],def:[{type:'def',t},`${T}은 믿어도 될 것 같아요.`],vp:[{type:'vp',t},`오늘은 ${T} 투표합시다!`],ask:[{type:'q',q:'role',to:t},`${T}님, 직업이 뭐예요?`]}[u.q];if(m)hp(m[0],m[1]);};
  if(u.q&&u.q!=='claim'&&!(u.q==='rep'&&u.t!=null)){bindChips(el,pickT);setSelectable(u.q==='healpick'?aliveSeats():others,pickT);}
- bindInput('msg',v=>{const n0=G.humanQ.length;const sts=parseText(v);if(sts.some(x=>x.type==='claim'))G.humanQ=G.humanQ.filter(q=>q.q!=='role');if(sts.some(x=>x.type==='rep'))G.humanQ=G.humanQ.filter(q=>q.q!=='result');say(me,v,sts.length?sts:null);addChat({text:'🤖 알아들은 내용: '+(sts.length?sts.map(descSt).join(' · '):(/\d|경찰|의사|마피아|기자|직업|투표/.test(v)?'잡담 (이렇게 말해보세요: "3번 수상해", "3번 직업 뭐야?", "4번 찍자")':'잡담')),cls:'parsed'});if(G.humanQ.length!==n0||G.roll){G.ui={};renderAct();setTimeout(()=>{const i=$('#msg');if(i)i.focus();},0);}});
- $('#aSkip').onclick=()=>{G.skip=true;};
+ bindInput('msg',v=>{if(NET){netChat(v);return;}const n0=G.humanQ.length;const sts=parseText(v);if(sts.some(x=>x.type==='claim'))G.humanQ=G.humanQ.filter(q=>q.q!=='role');if(sts.some(x=>x.type==='rep'))G.humanQ=G.humanQ.filter(q=>q.q!=='result');say(me,v,sts.length?sts:null);addChat({text:'🤖 알아들은 내용: '+(sts.length?sts.map(descSt).join(' · '):(/\d|경찰|의사|마피아|기자|직업|투표/.test(v)?'잡담 (이렇게 말해보세요: "3번 수상해", "3번 직업 뭐야?", "4번 찍자")':'잡담')),cls:'parsed'});if(G.humanQ.length!==n0||G.roll){G.ui={};renderAct();setTimeout(()=>{const i=$('#msg');if(i)i.focus();},0);}});
+ $('#aSkip').onclick=()=>{if(NET){netSkip();return;}G.skip=true;};
+ if(NET&&NET.iSkip){const b=$('#aSkip');b.disabled=true;b.textContent='✔ 다른 사람을 기다리는 중';}
 }
 function renderVote(el){const me=G.human.seat;const others=aliveSeats().filter(x=>x!==me);
  if(G.todayVotes&&G.todayVotes.__d===G.day){el.innerHTML='<div class="muted">개표 중…</div>';return;}
  el.innerHTML=`<div class="atl">🗳️ 처형할 사람을 고르세요</div><div class="chips">${seatChips(others,G.myVote)}<button class="chip${G.myVote===-1?' sel':''}" data-ab="1">🙅 기권</button></div><div class="arow"><button class="abtn go" id="aOk">✅ 투표 확정</button></div>`;
  const f=t=>{G.myVote=t;SC.sel=t;renderVote(el);setSelectable(others,f);SC.sel=t;};bindChips(el,f);setSelectable(others,f);SC.sel=G.myVote??-1;
  el.querySelector('[data-ab]').onclick=()=>{G.myVote=-1;renderVote(el);};
- $('#aOk').onclick=()=>{if(G.myVote==null){toast('투표할 사람을 고르거나 기권을 선택하세요');return;}G.skip=true;el.innerHTML=`<div class="muted">${G.myVote>=0?sn(G.myVote)+'에게 투표했습니다.':'기권했습니다.'} 개표를 기다리는 중…</div>`;SC.selectable=null;};
+ $('#aOk').onclick=()=>{if(G.myVote==null){toast('투표할 사람을 고르거나 기권을 선택하세요');return;}if(NET)netRes(G.myVote);else G.skip=true;el.innerHTML=`<div class="muted">${G.myVote>=0?sn(G.myVote)+'에게 투표했습니다.':'기권했습니다.'} 개표를 기다리는 중…</div>`;SC.selectable=null;};
 }
 function renderDefense(el){const me=G.human.seat;
  if(G.accused!==me){el.innerHTML=`<div class="muted">⚖️ ${sn(G.accused)}님의 최후 변론을 듣는 중…</div>`;return;}
@@ -1948,7 +1973,7 @@ function renderYN(el){const me=G.human.seat;
  if(G.accused===me){el.innerHTML='<div class="muted">⚖️ 다른 사람들이 당신의 운명을 정하는 중…</div>';return;}
  if(G.myYN!=null){el.innerHTML=`<div class="muted">${G.myYN?'👍 찬성':'👎 반대'}했습니다. 결과를 기다리는 중…</div>`;return;}
  el.innerHTML=`<div class="atl">⚖️ ${sn(G.accused)}님을 처형할까요?</div><div class="arow"><button class="abtn red" id="aY">👍 찬성 (처형)</button><button class="abtn grn" id="aN">👎 반대 (살림)</button></div>`;
- $('#aY').onclick=()=>{G.myYN=true;SFX.click();G.skip=true;renderYN(el);};$('#aN').onclick=()=>{G.myYN=false;SFX.click();G.skip=true;renderYN(el);};}
+ $('#aY').onclick=()=>{G.myYN=true;SFX.click();if(NET)netRes(true);else G.skip=true;renderYN(el);};$('#aN').onclick=()=>{G.myYN=false;SFX.click();if(NET)netRes(false);else G.skip=true;renderYN(el);};}
 function renderNight(el){
  const m=G.human,u=G.ui||(G.ui={});const r=m.role,act=ROLE[r].act;
  let h='';const can=humanCanAct();
@@ -1964,15 +1989,63 @@ function renderNight(el){
  el.innerHTML=h;
  if(can&&!u.done){const tl=nightTargets(m);const f=t=>{u.sel=t;SC.sel=t==='pro'?-1:t;renderNight(el);};bindChips(el,f);setSelectable(tl,f);SC.sel=u.sel==null||u.sel==='pro'?-1:u.sel;
   const sp=$('#aSp');if(sp)sp.onclick=()=>{u.sp=!u.sp;SFX.click();renderNight(el);};
-  $('#aOk').onclick=()=>{if(u.sel==null){toast('대상을 고르세요');return;}G.na[m.seat]={t:u.sel,sp:!!u.sp};u.done=true;if(G.opts.sfx==='mine'||G.opts.sfx==='all'){const k=u.sp?'special':act;SKSND[k]&&SKSND[k]();}renderNight(el);setTimeout(()=>{if(G.phase==='night')G.skip=true;},700);};}
- const no=$('#aNo');if(no)no.onclick=()=>{u.done=true;delete G.na[m.seat];renderNight(el);G.skip=true;};
- if($('#nmsg'))bindInput('nmsg',v=>{addChat({seat:m.seat,text:'(마피아) '+v,cls:'mch'});const pm=parseMafiaNight(v,m);const hd=G.P.find(p=>p.alive&&p.mind.role==='mafia'&&!p.mind.human);
-  if(pm.none){G.humanSuggest=-1;if(hd)setTimeout(()=>addChat({seat:hd.seat,text:'(마피아) '+(hd.mind.style==='p'?'음… 오늘은 쉬는 것도 방법이네요.':'오늘 쉬어? 생각해볼게'),cls:'mch'}),900);return;}
-  if(pm.t!=null){G.humanSuggest=pm.t;if(pm.sp)G.humanSuggestSp=true;if(hd)setTimeout(()=>addChat({seat:hd.seat,text:'(마피아) '+(hd.mind.style==='p'?`좋아요, ${lab(pm.t)} 노릴게요.${pm.sp?(hd.mind.spUsed?' 근데 특공은 이미 썼어요.':' 특공도 쓸게요.'):''}`:`ㅇㅋ ${lab(pm.t)} ㄱ${pm.sp?(hd.mind.spUsed?' 특공은 이미 씀':' 특공 ㄱ'):''}`),cls:'mch'}),900);else if(m.role==='mafia')addChat({text:`🔴 제안 메모: ${sn(pm.t)}${pm.sp?' (특수공격)':''} — 대상은 위에서 직접 고르세요.`,cls:'sys parsed'});}
-  else if(pm.sp){G.humanSuggestSp=true;if(hd)setTimeout(()=>addChat({seat:hd.seat,text:'(마피아) '+(hd.mind.style==='p'?'특공 쓸 만한 대상 찾아볼게요.':'특공 ㅇㅋ'),cls:'mch'}),900);}
-  else{const tm=G.P.find(p=>p.alive&&p.mind.fac==='M'&&!p.mind.human);if(tm){if(/누구|누굴|어디|어떻게|추천|뭐\s*하/.test(v)){const c=aliveSeats().filter(x=>!isTeam(tm.mind,x));const t=c.length?argmax(c,x=>threat(tm.mind,x)):null;if(t!=null)setTimeout(()=>addChat({seat:tm.seat,text:'(마피아) '+tx(tm.mind,'mn',{t,why:mafiaWhy(t)}),cls:'mch'}),900);}else setTimeout(()=>addChat({seat:tm.seat,text:'(마피아) '+tx(tm.mind,'ack'),cls:'mch'}),900);}}});
- if($('#dmsg'))bindInput('dmsg',v=>{addChat({seat:m.seat,text:'(밤 대화) '+v,cls:'dch'});if(m.role==='amnesiac'&&/지켜|살려|힐|치료|보호/.test(v))G.amnReq=G.day;const o=G.docLink[0]===m.seat?G.docLink[1]:G.docLink[0];const om=G.P[o].mind;if(!om.human){let line;if(/누구|누가|어떻게|의심|수상/.test(v)){const sus=evalSus(om,false);const c=aliveSeats().filter(x=>x!==o&&x!==m.seat);const t=c.length?argmax(c,x=>sus[x]):null;line=t!=null&&sus[t]>=45?tx(om,'opinion',{to:m.seat,t}):tx(om,'opinionNone',{to:m.seat});}else if(G.amnReq===G.day&&om.role==='doctor')line=om.style==='p'?'알겠어요, 오늘 밤 지켜드릴게요.':'ㅇㅋ 지켜줄게';else line=tx(om,'ack');setTimeout(()=>addChat({seat:o,text:'(밤 대화) '+line,cls:'dch'}),1100);}});
+  $('#aOk').onclick=()=>{if(u.sel==null){toast('대상을 고르세요');return;}if(NET)netNight({t:u.sel,sp:!!u.sp});else G.na[m.seat]={t:u.sel,sp:!!u.sp};u.done=true;if(G.opts.sfx==='mine'||G.opts.sfx==='all'){const k=u.sp?'special':act;SKSND[k]&&SKSND[k]();}renderNight(el);if(!NET)setTimeout(()=>{if(G.phase==='night')G.skip=true;},700);};}
+ const no=$('#aNo');if(no)no.onclick=()=>{u.done=true;if(NET){netNight(null);renderNight(el);return;}delete G.na[m.seat];renderNight(el);G.skip=true;};
+ if($('#nmsg'))bindInput('nmsg',v=>{if(NET)PT.send({t:'mch',s:m.seat,v});addChat({seat:m.seat,text:'(마피아) '+v,cls:'mch'});const pm=parseMafiaNight(v,m);const hd=G.P.find(p=>p.alive&&p.mind.role==='mafia'&&!p.mind.human);
+  if(pm.none){setSg(-1);if(hd)setTimeout(()=>addChat({seat:hd.seat,text:'(마피아) '+(hd.mind.style==='p'?'음… 오늘은 쉬는 것도 방법이네요.':'오늘 쉬어? 생각해볼게'),cls:'mch'}),900);return;}
+  if(pm.t!=null){setSg(pm.t,pm.sp);if(hd)setTimeout(()=>addChat({seat:hd.seat,text:'(마피아) '+(hd.mind.style==='p'?`좋아요, ${lab(pm.t)} 노릴게요.${pm.sp?(hd.mind.spUsed?' 근데 특공은 이미 썼어요.':' 특공도 쓸게요.'):''}`:`ㅇㅋ ${lab(pm.t)} ㄱ${pm.sp?(hd.mind.spUsed?' 특공은 이미 씀':' 특공 ㄱ'):''}`),cls:'mch'}),900);else if(m.role==='mafia')addChat({text:`🔴 제안 메모: ${sn(pm.t)}${pm.sp?' (특수공격)':''} — 대상은 위에서 직접 고르세요.`,cls:'sys parsed'});}
+  else if(pm.sp){setSg(null,true);if(hd)setTimeout(()=>addChat({seat:hd.seat,text:'(마피아) '+(hd.mind.style==='p'?'특공 쓸 만한 대상 찾아볼게요.':'특공 ㅇㅋ'),cls:'mch'}),900);}
+  else{const tm=G.P.find(p=>p.alive&&p.mind.fac==='M'&&!p.mind.human);if(tm){if(/누구|누굴|어디|어떻게|추천|뭐\s*하/.test(v)){const c=aliveSeats().filter(x=>!isTeam(tm.mind,x));const t=c.length?argmax(c,x=>threat(tm.mind,x)):null;if(t!=null)setTimeout(()=>addChat({seat:tm.seat,text:'(마피아) '+ptx(tm.mind,'mn',{t,why:priv(()=>mafiaWhy(t))}),cls:'mch'}),900);}else setTimeout(()=>addChat({seat:tm.seat,text:'(마피아) '+ptx(tm.mind,'ack'),cls:'mch'}),900);}}});
+ if($('#dmsg'))bindInput('dmsg',v=>{if(NET)PT.send({t:'dch',s:m.seat,v});addChat({seat:m.seat,text:'(밤 대화) '+v,cls:'dch'});if(m.role==='amnesiac'&&/지켜|살려|힐|치료|보호/.test(v))setAq();const o=G.docLink[0]===m.seat?G.docLink[1]:G.docLink[0];const om=G.P[o].mind;if(!om.human){let line;if(/누구|누가|어떻게|의심|수상/.test(v)){const sus=evalSus(om,false);const c=aliveSeats().filter(x=>x!==o&&x!==m.seat);const t=c.length?argmax(c,x=>sus[x]):null;line=t!=null&&sus[t]>=45?ptx(om,'opinion',{to:m.seat,t}):ptx(om,'opinionNone',{to:m.seat});}else if((NET?NET.aq:G.amnReq===G.day)&&om.role==='doctor')line=om.style==='p'?'알겠어요, 오늘 밤 지켜드릴게요.':'ㅇㅋ 지켜줄게';else line=ptx(om,'ack');setTimeout(()=>addChat({seat:o,text:'(밤 대화) '+line,cls:'dch'}),1100);}});
 }
+
+/* ================= 친구 대전 =================
+   토론은 0.25초 눈금으로 나눠, 사람의 말이 몇 번째 눈금에 들어갈지 방장이 정한다. 그래서 모두에게 같은 대화가 같은 순서로 보인다.
+   투표·찬반·밤 능력은 각자 고른 뒤 한꺼번에 반영한다. */
+const hums=()=>G.P.filter(p=>p.alive&&p.mind.human).map(p=>p.mind);
+function netSleep(ms){const g=G.gen;return new Promise(r=>setTimeout(()=>{if(live(g))r();},ms/(PT.behind()>8?5:1)));}
+async function netDecide(k,owner,o){const n=NET,g=G.gen,v=await PT.decide(k+(n.seq++),owner,o);if(n!==NET||!live(g))return HALT;return v;}
+async function netAll(k,ms,f){const vs=await Promise.all(ms.map(m=>netDecide(k,m.own,f(m))));if(window.__D)window.__D.push(JSON.stringify([k,G.day,vs,G.lines,G.P.map(p=>(p.alive?'':'x')+p.mind.role[0]).join('')]));return ms.map((m,i)=>[m,vs[i]]);}
+const giveUp=m=>({ai:1,g:PT.gone(m.own)?1:0});
+function netTake(m,v){if(!v||!v.ai)return false;if(v.g)netLv(m);return true;}
+function netLv(m){if(!m.human)return;m.human=false;m.intents=[];G.humanQ=G.humanQ.filter(q=>q.to!==m.seat);sys(`🤖 ${sn(m.seat)} 자리를 AI가 이어받습니다.`);}
+function netRes(v){const r=NET.res;NET.res=null;if(r)r(v);}
+function netCancel(){NET.res=null;if(G)$('#act').innerHTML='<div class="muted">⏳ 시간이 지났습니다.</div>';}
+function netNight(a){netRes({a,sg:NET.sg,sgp:NET.sgp,aq:NET.aq});}
+function netSend(x){if(PT.isHost)hostIn(x,PT.me);else PT.sendHost({t:'in',x});}
+function hostIn(x,o){if(!NET)return;if(x.e==='rs')NET.sk[o]=1;else{x.o=o;NET.in.push(x);}}
+function netSkip(){NET.iSkip=true;netSend({e:'rs'});renderAct();}
+function netChat(v){const me=G.human.seat,q0=G.humanQ;G.humanQ=q0.filter(q=>q.to===me);const mine=G.humanQ.map(q=>q.id);let sts=[];try{sts=priv(()=>parseText(v));}catch(e){console.error(e);}const left=new Set(G.humanQ.map(q=>q.id));G.humanQ=q0;
+ netSend({e:'say',text:v,st:sts.length?sts:null,rm:mine.filter(i=>!left.has(i))});addChat({text:'🤖 알아들은 내용: '+(sts.length?sts.map(descSt).join(' · '):'잡담'),cls:'parsed'});}
+function netInput(x){const m=NET.m[x.o];
+ if(x.e==='sk'){G.skip=true;return;}
+ if(!m||!m.human)return;
+ if(x.e==='lv'){netLv(m);return;}
+ if(!G.P[m.seat].alive)return;
+ if(x.e==='ign'){const q=G.humanQ.find(q=>q.id===x.id);if(!q)return;G.humanQ=G.humanQ.filter(z=>z!==q);const a=G.P[q.from];if(a.alive&&!a.mind.human)a.mind.intents.push({type:'noAns',to:m.seat,pri:8.2,at:G.clock+1,done:false});if(m===G.human)renderAct();return;}
+ if(x.e==='say'){if(!(G.phase==='talk'||G.phase==='defense'&&G.accused===m.seat))return;const L=x.st?(Array.isArray(x.st)?x.st:[x.st]):[],n0=G.humanQ.length;say(m.seat,x.text,x.st);
+  G.humanQ=G.humanQ.filter(q=>!(q.to===m.seat&&((x.rm||[]).includes(q.id)||q.q==='role'&&L.some(s=>s.type==='claim')||q.q==='result'&&L.some(s=>s.type==='rep'))));if(m===G.human&&G.humanQ.length!==n0)renderAct();}}
+/* 방장: 눈금마다 그동안 모인 말을 실어 보낸다 */
+function netStep(id,k,S){const n=NET;return new Promise(r=>{const go=()=>{if(n!==NET||n.ph!==id||n.done>=k)return;n.done=k;const q=n.in;n.in=[];for(const m of n.m)if(m&&m.human&&PT.gone(m.own))q.push({e:'lv',o:m.own});
+  const H=hums().filter(m=>!PT.gone(m.own)),W=G.phase==='defense'?H.filter(m=>m.seat===G.accused):H;if(W.length&&W.every(m=>n.sk[m.own])){n.sk={};q.push({e:'sk'});}r(q.length?q:null);};
+  const w=n.t0+k*S*1000-performance.now();if(w>4)setTimeout(go,w);else go();});}
+async function netTimer(sec,tick){const n=NET,id=++n.ph,S=.25,K=Math.ceil(sec/S);n.done=0;n.in=[];n.sk={};n.iSkip=false;n.t0=performance.now();G.clock=0;G.dur=sec;G.skip=false;if(G.phase==='talk'||G.phase==='defense')renderAct();
+ for(let k=1;k<=K;k++){const e=await netDecide('k',-1,{quiet:true,ai:()=>netStep(id,k,S)});G.clock=k*S;updTimer(Math.max(0,sec-G.clock));if(e)for(const x of e)netInput(x);if(!G.skip&&tick)try{tick(G.clock);}catch(err){console.error(err);}if(G.skip)break;}
+ G.skip=false;updTimer(null);if(window.__D)window.__D.push(JSON.stringify(['T',G.day,G.lines,G.acc.length,G.claimLog.length,G.reports.length]));}
+function netGame(o){ac();NET={nh:o.seats.length,seq:0,ph:0,done:0,in:[],sk:{},m:[],res:null,sg:null,sgp:false,aq:0,amn:null};const st=o.settings;
+ for(const id of ['mRole','mMemo','mBook','mEnd'])$('#'+id).classList.remove('on');closeM.w={};
+ newGame({name:o.seats[o.me].name,reveal:st.rv||'job',sfx:OPTS.sfx==='all'?'mine':OPTS.sfx,talk:st.tk||90},true);G.sim=false;
+ const seats=shuffle([...Array(N).keys()]).slice(0,NET.nh);seats.forEach((s,c)=>{const p=G.P[s];p.name=o.seats[c].name;p.mind.human=true;p.mind.own=c;NET.m[c]=p.mind;});G.human=NET.m[o.me];
+ for(const p of G.P){const m=p.mind;m.notes=[];m.know={};}initKnow();
+ $('#scrTitle').classList.remove('on');$('#scrGame').classList.add('on');resizeStage();setTimeout(resizeStage,60);$('#bSpd').textContent='🚪';
+ runGame().catch(e=>{console.error(e);toast('오류: '+e.message);});}
+function netFinal(){const m=G.human,res=G.res,win=isWinner(m,res),alive=G.P[m.seat].alive,t=Math.floor((Date.now()-G.t0)/1000),rt=ROLE[m.orig].n+(m.role!==m.orig?' → '+ROLE[m.role].n:''),S=G.stats;
+ PT.gameOver({res:res.w==='draw'?'D':win?'W':'L',ai:N-NET.nh,why:RES_NAME[res.w],big:ROLE[m.role].ic+' '+ROLE[m.role].n,
+  table:G.P.map(p=>[(p.seat+1)+'번',p.name+(p.mind.own!=null?' 👤':' 🤖')+' · '+ROLE[p.mind.role].ic+p.mind.history.map(r=>ROLE[r].n).join('→'),(isWinner(p.mind,res)?'🏆 ':'')+(p.alive?'생존':p.dDay+'일차 '+(CAUSE[p.dCause]||'')),p.mind===m]),
+  rows:[['내 직업',rt],['생존',alive?'생존':'사망'],['정확한 투표 / 아군 투표',S.cv+' / '+S.wv],['능력 성과',S.sh+'회'],['진행 / 시간',G.day+'일차 / '+fmtT(t)]],
+  lines:['🎭 내 직업: '+rt+' · '+(alive?'생존':'사망'),'🗳️ 정확한 투표 '+S.cv+' · 아군 투표 '+S.wv+' · ✨ 능력 성과 '+S.sh+'회','📅 '+G.day+'일차 · ⏱️ '+fmtT(t)],
+  stats:{ro:m.orig,fr:m.role,r:res.w,a:alive?1:0,c:S.cv,w:S.wv,s:S.sh,d:G.day,t}});}
+function netHome(){NET=null;PRV=0;for(const id of ['mRole','mMemo','mBook','mEnd'])$('#'+id).classList.remove('on');closeM.w={};toTitle();$('#bSpd').textContent='⏩1×';}
 
 /* ================= 모달 ================= */
 function openM(id){$('#'+id).classList.add('on');}
@@ -2054,7 +2127,7 @@ function initUI(){
  seg('optTalk','talk');
  $('#bStart').onclick=startGame;$('#bBookT').onclick=showBook;$('#bBook').onclick=showBook;
  $('#bMemo').onclick=()=>G&&showMemo();$('#myrole').onclick=()=>G&&G.human&&showRoleCard(false);
- $('#bSpd').onclick=()=>{if(!G)return;G.speed=G.speed===1?2:G.speed===2?4:1;$('#bSpd').textContent='⏩'+G.speed+'×';};
+ $('#bSpd').onclick=()=>{if(!G)return;if(NET){PT.askLeave();return;}G.speed=G.speed===1?2:G.speed===2?4:1;$('#bSpd').textContent='⏩'+G.speed+'×';};
  $('#bSnd').onclick=()=>{AU.on=!AU.on;$('#bSnd').textContent=AU.on?'🔊':'🔇';if(!AU.on&&window.speechSynthesis)speechSynthesis.cancel();};
  document.querySelectorAll('.modal').forEach(md=>md.addEventListener('pointerdown',e=>{if(e.target===md&&md.id!=='mRole')closeM(md.id);}));
  let lastTouch=0;document.addEventListener('touchend',e=>{const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='A'))return;const n=Date.now();if(n-lastTouch<380)e.preventDefault();lastTouch=n;},{passive:false});
@@ -2067,6 +2140,18 @@ window.__simRun=async function(n,opts,logOne){const st={C:0,M:0,N:0,alien:0,draw
  for(let i=0;i<n;i++){try{newGame(Object.assign({name:'SIM',reveal:'job',sfx:'mute',talk:90},opts||{}),true);if(logOne&&i===0){G.logOn=true;G.simLog=[];}await runGame();st[G.res.w]++;st.days+=G.day;st.lines+=G.lines;st.claims+=G.claimLog.length;st.reports+=G.reports.length;for(const t of G.trials)if(t.exec){st.execs++;if(G.P[t.acc].trueFac!=='C')st.execEvil++;}if(G.logOn){log=G.simLog.concat(['RESULT '+G.res.w,'ROLES '+G.P.map(p=>(p.seat+1)+':'+p.mind.history.join('>')).join(' ')]);}}catch(e){st.err++;if(st.errs.length<5)st.errs.push(String(e.stack||e));}}
  st.days=+(st.days/n).toFixed(2);st.lines=Math.round(st.lines/n);st.claims=+(st.claims/n).toFixed(1);st.reports=+(st.reports/n).toFixed(1);st.execAcc=st.execs?+(st.execEvil/st.execs).toFixed(2):0;G=null;return {st,log};};
 initUI();
+$('#bNet').onclick=()=>{ac();PT.open();};
+PT.init({game:'mafia',title:'마피아 : 모닥불 재판',emoji:'🌙',url:'https://chillermaster.github.io/flashgame/mafia-campfire.html',verify:'https://chillermaster.github.io/flashgame/mafia-campfire-verify.html',salt:'MAFIA-CAMPFIRE-PARTY|LUCA|2026#0b6d',codeKey:'PTMAFIA',max:11,
+ name:()=>$('#inName').value,setName:v=>{$('#inName').value=v;try{localStorage.setItem('mfc_name',v);}catch(e){}},
+ options:[{key:'tk',label:'낮 토론 시간',items:[60,90,120,180].map(v=>({v,t:v+'초'})),def:90},{key:'rv',label:'사망자 공개',items:[{v:'job',t:'직업 공개'},{v:'fac',t:'세력만 공개'}],def:'job'}],
+ fill:n=>n>=11?'열한 명이 모두 사람입니다':'사람 '+n+'명 + AI '+(11-n)+'명 · 자리와 직업은 무작위',
+ notes:['직업은 서로에게 비밀입니다. 화면을 보여 주지 마세요!','사람끼리는 말로 토론해도 되지만, AI는 채팅으로 쓴 말만 알아듣습니다.','토론은 살아 있는 사람이 모두 [토론 끝내기]를 누르면 일찍 끝납니다. 투표 20초, 찬반 15초, 밤 45초.'],
+ onStart:o=>{netGame(o);},
+ onMsg:(d,f)=>{if(!NET||!G)return;const m=G.human;if(d.t==='in'){if(PT.isHost)hostIn(d.x,f);}
+  else if(d.t==='mch'){if(m.fac==='M'&&G.phase==='night'&&G.P[d.s])addChat({seat:d.s,text:'(마피아) '+d.v,cls:'mch'});}
+  else if(d.t==='dch'){if(G.phase==='night'&&G.docLink&&G.docLink.includes(m.seat))addChat({seat:d.s,text:'(밤 대화) '+d.v,cls:'dch'});}},
+ onExit:netHome});
+window.__MF={get G(){return G},get NET(){return NET},netChat,netRes,netNight,netSkip,netSend,priv,voteChoice,yesNo,aiNight,mafiaPick,humanCanAct,nightTargets,ROLE,claimRoleFor};
 </script>
 </body>
 </html>

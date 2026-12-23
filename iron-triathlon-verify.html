@@ -46,6 +46,8 @@ a{color:#2a7bd6;font-weight:800;text-decoration:none}
  </div>
  <a class="gl" href="https://chillermaster.github.io/flashgame/iron-triathlon.html" target="_blank" rel="noopener">🏁 게임 하러 가기</a>
 </div></div>
+<script src="rowen-net.js"></script>
+<script src="rowen-party.js"></script>
 <script>
 (function(){
 'use strict';
@@ -78,6 +80,12 @@ function parse(txt){
 }
 const inp=document.getElementById('inp'),out=document.getElementById('out');
 function verify(){
+ const __vs=PT.verify(document.getElementById('inp').value,{codeKey:'PTTRI',salt:'IRON-TRI-PARTY|LUCA|2026#8e21',game:'tri',
+ setRows:q=>[['AI 실력',['초급','중급','고급','선수'][q.diff]?DIFFS[q.diff].name:'?']],
+ statRows:p=>{const s=p.st,f=c=>{const m=Math.floor(c/6000),r=c%6000;return m+':'+String(Math.floor(r/100)).padStart(2,'0')+'.'+String(r%100).padStart(2,'0')};return s.f?[['총 기록',f(s.f)],['수영 / 자전거 / 달리기',s.sp.map(f).join(' / ')],['PERFECT / 실수',s.p+' / '+s.m]]:[['총 기록','미완주 ('+Math.round(s.z)+'m)'],['PERFECT / 실수',s.p+' / '+s.m]]},
+ check:p=>{const r={bad:[],good:[]},s=p.st,I=x=>Number.isInteger(x)&&x>=0;if(!I(s.f)||!I(s.p)||!I(s.m)||!Array.isArray(s.sp)||!s.sp.every(I)||p.of!==8){r.bad.push('통계 값이 올바르지 않습니다.');return r}
+  if(s.f){if(s.sp[0]+s.sp[1]+s.sp[2]!==s.f)r.bad.push('구간 기록의 합이 총 기록과 다릅니다.');if(s.sp[0]<2850||s.sp[1]<2900||s.sp[2]<2800)r.bad.push('구간 기록이 낼 수 있는 최고 속도보다 빠릅니다.')}
+  if(s.p>s.f/18+400)r.bad.push('PERFECT 횟수가 너무 많습니다.');if(!r.bad.length)r.good.push('구간 합계와 속도 한계가 맞습니다.');return r}});if(__vs){document.getElementById('out').innerHTML=__vs;return}
  const txt=inp.value;if(!txt.trim()){out.innerHTML='<div class="verdict warn">⚠ 기록을 붙여넣어 주세요</div>';return;}
  const r=parse(txt);
  const miss=[];[['name','이름'],['diff','난이도'],['rank','순위'],['totalCs','총 기록'],['swimCs','수영 기록'],['bikeCs','자전거 기록'],['runCs','달리기 기록'],['perfect','PERFECT'],['miss','실수'],['score','점수'],['code','검증코드']].forEach(([k,l])=>{if(r[k]==null||r[k]===-1||(typeof r[k]==='number'&&isNaN(r[k])))miss.push(l);});

@@ -259,6 +259,7 @@ a.vlink{display:block;text-align:center;margin-top:10px;color:var(--mint);font-w
   <label>⏯️ 진행 방식</label><div class="seg" id="segM"></div>
   <div class="hint" id="tHint"></div>
   <button class="big" id="bStart">🥘 솥에 불 지피기</button>
+  <button class="big" id="bNet" style="margin-top:8px;background:linear-gradient(#8fa8ff,#5a62c8);color:#fff">👥 친구들과 대전 (2~12명)</button>
   <div class="row2"><button class="btn ghost" id="bRules2">📖 규칙 · 재료 도감</button></div>
  </div>
 </div></div>
@@ -266,6 +267,8 @@ a.vlink{display:block;text-align:center;margin-top:10px;color:var(--mint);font-w
 <div class="scr" id="sRes"><div class="in res"><div class="fs" id="resBox"></div></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="rowen-net.js"></script>
+<script src="rowen-party.js"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -334,7 +337,9 @@ const NAMES=['모르가나','셀레네','리라','아그네스','브리짓','엘
 const COLORS=[0x8a5cd6,0x2f9e8f,0xd65c7a,0xd69a2f,0x4f7fd6,0x6fae3f,0xb04fc4,0xd6763f,0x3fa6c4,0xa8a04a,0xc44f4f,0x5c6fd6,0x9e6f4f,0x4fc48a,0xc48ab0,0x7a8a9e];
 
 /* ===== 유틸 ===== */
-const rnd=Math.random;
+let NET=null,ME=0; /* 친구 대전: NET={nh,seq,res…}, ME=내 번호 */
+const rnd=()=>NET&&!NET.own?PT.rand():Math.random();
+const isH=p=>NET?p.hum:p.human; /* 사람이 직접 조종하는 마녀인가 */
 const pick=a=>a[Math.floor(rnd()*a.length)];
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -581,7 +586,7 @@ function aiChooseFn(G,p){
 }
 /* AI 차례 전체 (headless/연출용 단계 분리) */
 function turnStart(G){G.extra=0;G.fnUsed=false;const p=G.P[G.turn];
- if(p.bound>0){const fr=p.hand.find(c=>c.c==='free');if(fr&&!p.human&&rnd()<.9){const R=useFn(G,p,fr,p.id);return{p,freed:R}}if(p.human)return{p,bound:true};p.bound--;return{p,skip:true}}
+ if(p.bound>0){const fr=p.hand.find(c=>c.c==='free');if(fr&&!isH(p)&&rnd()<.9){const R=useFn(G,p,fr,p.id);return{p,freed:R}}if(isH(p))return{p,bound:true};p.bound--;return{p,skip:true}}
  return{p}}
 function skipBound(G,p){p.bound--}
 function endTurn(G){const p=G.P[G.turn];while(p.hand.length<BAL.hand)p.hand.push(draw(G));G.extra=0;G.fnUsed=false;G.turn=nextSeat(G,G.turn)}
@@ -616,7 +621,7 @@ function speakEffect(G,o,type,j,w){
  if(type==='claim'||type==='clear')G.claims.push({r:G.round,by:o,t:j,type});
 }
 function councilLines(G){
- const out=[];const D=DIFFS[G.diff];const sp=shuffle(alive(G).filter(p=>!p.human));
+ const out=[];const D=DIFFS[G.diff];const sp=shuffle(alive(G).filter(p=>!isH(p)));
  for(const p of sp){if(out.length>=9)break;const o=p.id;let L=null;
   if(!p.spy){
    let cl=null;for(const q of G.P)if(q.alive&&q.id!==o&&G.known[o][q.id]==='spy'&&!G.claims.some(c=>c.by===o&&c.t===q.id&&c.r===G.round)){cl=q;break}
@@ -698,11 +703,12 @@ let renderer,scene,camera;const W3={witch:[],bubbles:[],parts:[],runes:[],trees:
 const TW=[];const SPDS=[.6,1,2,3];let SPD=SPDS.includes(+LS.get('wc_spd',1))?+LS.get('wc_spd',1):1;
 /* 멈춤: PAUSED(직접 멈춤·자동 멈춤) 또는 HOLD(정보 창 열람 중)이면 진행 시간이 흐르지 않는다 */
 let PAUSED=false,HOLD=0,MODE=LS.get('wc_mode','think'),RUNTO=false;
-const frozen=()=>PAUSED||HOLD>0;
+const frozen=()=>!NET&&(PAUSED||HOLD>0);
 function tween(dur,fn,ease){dur=dur/SPD;return new Promise(res=>{TW.push({t:0,dur:Math.max(.01,dur),fn,ease:ease||(x=>x),res})})}
 const easeO=x=>1-Math.pow(1-x,3),easeIO=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function wait(ms){let left=ms;while(left>0){if(frozen()){await sleep(90);continue}const st=Math.min(60,left/SPD);await sleep(st);if(!frozen())left-=st*SPD}}
+const HALT=new Promise(()=>{});
+async function wait(ms){const n0=NET;let left=ms;while(left>0){if(frozen()){await sleep(90);continue}const st=Math.min(60,left/SPD);await sleep(st);if(n0!==NET)return HALT;if(!frozen())left-=st*SPD}}
 const MAT={};function mat(c,o){const k=c+'|'+(o?JSON.stringify(o):'');if(!MAT[k])MAT[k]=new THREE.MeshStandardMaterial(Object.assign({color:c,flatShading:true,roughness:.95,metalness:0},o||{}));return MAT[k]}
 function mesh(g,c,o){const m=new THREE.Mesh(g,typeof c==='object'?c:mat(c,o));m.castShadow=true;m.receiveShadow=true;return m}
 const EMOTEX={};function emoTex(e){if(EMOTEX[e])return EMOTEX[e];const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.font='92px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(e,64,70);const t=new THREE.CanvasTexture(c);EMOTEX[e]=t;return t}
@@ -774,8 +780,8 @@ function darker(c,f){const C=new THREE.Color(c);C.multiplyScalar(f);return C.get
 function buildWitches(){
  for(const w of W3.witch)if(w.g)scene.remove(w.g);W3.witch=[];for(const c of (W3.candles||[]))scene.remove(c);W3.candles=[];
  const n=G.n;SEAT.R=3.6+n*.1;
- for(let i=0;i<n;i++){const p=G.P[i];const a=Math.PI/2+i*6.283/n;const pos=new THREE.Vector3(Math.cos(a)*SEAT.R,0,Math.sin(a)*SEAT.R);
-  const W={a,pos,g:null};W3.witch.push(W);if(i===0)continue;
+ for(let i=0;i<n;i++){const p=G.P[i];const a=Math.PI/2+(i-ME)*6.283/n;const pos=new THREE.Vector3(Math.cos(a)*SEAT.R,0,Math.sin(a)*SEAT.R);
+  const W={a,pos,g:null};W3.witch.push(W);if(i===ME)continue;
   const g=new THREE.Group();const col=p.col;
   const robe=mesh(new THREE.ConeGeometry(.56,1.5,7),col);robe.position.y=.75;g.add(robe);
   const coll=mesh(new THREE.CylinderGeometry(.22,.32,.12,7),darker(col,.7));coll.position.y=1.42;g.add(coll);
@@ -792,10 +798,10 @@ function buildWitches(){
   const ring=new THREE.Mesh(new THREE.RingGeometry(.62,.82,20),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.05;g.add(ring);
   g.position.copy(pos);g.lookAt(0,0,0);scene.add(g);Object.assign(W,{g,arms,ring,head,bob:Math.random()*6});}
  // 1인칭 손
- if(W3.fp)camera.remove(W3.fp);const fp=new THREE.Group();const hc=G.P[0].col;
+ if(W3.fp)camera.remove(W3.fp);const fp=new THREE.Group();const hc=G.P[ME].col;
  for(const s of[-1,1]){const piv=new THREE.Group();const sl=mesh(new THREE.CylinderGeometry(.07,.1,.6,6),hc);sl.rotation.x=Math.PI/2;sl.position.z=-.3;piv.add(sl);const hd=mesh(new THREE.IcosahedronGeometry(.07,0),SKIN[0]);hd.position.z=-.62;piv.add(hd);piv.position.set(s*.32,-.42,-.1);fp.add(piv)}
  fp.visible=false;camera.add(fp);scene.add(camera);W3.fp=fp;
- const me=W3.witch[0];camPos.set(Math.cos(me.a)*(SEAT.R+.4),3.05,Math.sin(me.a)*(SEAT.R+.4));camPosT.copy(camPos);camera.position.copy(camPos);
+ const me=W3.witch[ME];camPos.set(Math.cos(me.a)*(SEAT.R+.4),3.05,Math.sin(me.a)*(SEAT.R+.4));camPosT.copy(camPos);camera.position.copy(camPos);
  buildLabels();
 }
 let FOCUS={kind:'pot',id:-1};
@@ -822,8 +828,8 @@ function frame(dt,t){
  // 반딧불
  if(W3.ff){const a=W3.ff.geometry.attributes.position;for(let i=0;i<a.count;i++){a.setY(i,a.getY(i)+Math.sin(t*1.3+i)*.004)}a.needsUpdate=true}
  // 카메라
- const me=W3.witch[0];if(me){const base=new THREE.Vector3(Math.cos(me.a)*(SEAT.R+.4),3.05,Math.sin(me.a)*(SEAT.R+.4));let tgt=new THREE.Vector3(0,.85,0);
-  if(FOCUS.kind==='w'&&FOCUS.id>0&&W3.witch[FOCUS.id]){const wp=W3.witch[FOCUS.id].pos;tgt=new THREE.Vector3(wp.x*.62,1.45,wp.z*.62)}
+ const me=W3.witch[ME];if(me){const base=new THREE.Vector3(Math.cos(me.a)*(SEAT.R+.4),3.05,Math.sin(me.a)*(SEAT.R+.4));let tgt=new THREE.Vector3(0,.85,0);
+  if(FOCUS.kind==='w'&&FOCUS.id>=0&&FOCUS.id!==ME&&W3.witch[FOCUS.id]){const wp=W3.witch[FOCUS.id].pos;tgt=new THREE.Vector3(wp.x*.62,1.45,wp.z*.62)}
   else if(FOCUS.kind==='down'){tgt=new THREE.Vector3(0,.7,0);base.multiplyScalar(.74);base.y=3.55}
   if(performance.now()-lastDrag>2600&&dragX==null)yawOff*=Math.pow(.2,dt);
   if(Math.abs(yawOff)>.001){const rel=tgt.clone().sub(base);const ca=Math.cos(yawOff),sa=Math.sin(yawOff);const x=rel.x*ca-rel.z*sa,z=rel.x*sa+rel.z*ca;tgt=base.clone().add(new THREE.Vector3(x,rel.y,z))}
@@ -836,10 +842,10 @@ function liqColor(p){const stops=[[0,0x3e2a46],[35,0x6d5a3a],[60,0x5f8f4a],[80,0
  const f=(p-a[0])/Math.max(1,b[0]-a[0]);return new THREE.Color(a[1]).lerp(new THREE.Color(b[1]),f)}
 function resize(){const w=window.innerWidth,h=window.innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;const hf=w>h?66:58;camera.fov=clamp(2*Math.atan(Math.tan(hf*Math.PI/360)/camera.aspect)*180/Math.PI,52,86);camera.updateProjectionMatrix()}
 /* 이름표 */
-function buildLabels(){const L=$('labels');L.innerHTML='';for(const p of G.P){if(p.id===0)continue;const d=document.createElement('div');d.className='lb';d.id='lb'+p.id;d.style.setProperty('--c','#'+p.col.toString(16).padStart(6,'0'));d.innerHTML=`<span class="nm"><span class="t"></span><span class="ic"></span></span><div class="sb"><i></i></div>`;L.appendChild(d)}refreshLabels()}
+function buildLabels(){const L=$('labels');L.innerHTML='';for(const p of G.P){if(p.id===ME)continue;const d=document.createElement('div');d.className='lb';d.id='lb'+p.id;d.style.setProperty('--c','#'+p.col.toString(16).padStart(6,'0'));d.innerHTML=`<span class="nm"><span class="t"></span><span class="ic"></span></span><div class="sb"><i></i></div>`;L.appendChild(d)}refreshLabels()}
 const V3=new THREE.Vector3();
-function updateLabels(){if(!G)return;const w=window.innerWidth,h=window.innerHeight;for(let i=1;i<W3.witch.length;i++){const W=W3.witch[i];const d=$('lb'+i);if(!d||!W.g)continue;V3.set(W.pos.x,2.95,W.pos.z);V3.project(camera);if(V3.z>1||V3.x<-1.2||V3.x>1.2){d.style.opacity=0;continue}d.style.opacity=1;d.style.left=((V3.x+1)/2*w)+'px';d.style.top=((1-V3.y)/2*h)+'px'}}
-function refreshLabels(){if(!G)return;for(const p of G.P){if(p.id===0)continue;const d=$('lb'+p.id);if(!d)continue;d.querySelector('.t').textContent=p.name;
+function updateLabels(){if(!G)return;const w=window.innerWidth,h=window.innerHeight;for(let i=0;i<W3.witch.length;i++){const W=W3.witch[i];const d=$('lb'+i);if(!d||!W.g)continue;V3.set(W.pos.x,2.95,W.pos.z);V3.project(camera);if(V3.z>1||V3.x<-1.2||V3.x>1.2){d.style.opacity=0;continue}d.style.opacity=1;d.style.left=((V3.x+1)/2*w)+'px';d.style.top=((1-V3.y)/2*h)+'px'}}
+function refreshLabels(){if(!G)return;for(const p of G.P){if(p.id===ME)continue;const d=$('lb'+p.id);if(!d)continue;d.querySelector('.t').textContent=(NET?(p.hum?'👤':'🤖'):'')+p.name;
  let ic='';if(p.bound>0&&p.alive)ic+='⛓️'+p.bound;const k=HK.role[p.id];if(!p.alive||(G.over&&PHASE==='over'))ic+=p.spy?'🕷️':(p.alive?'':'🧙');else if(k==='spy')ic+='🕷️';else if(k==='witch')ic+='✅';d.querySelector('.ic').textContent=ic;
  d.classList.toggle('dead',!p.alive);d.classList.toggle('act',G.turn===p.id&&PHASE==='play'&&p.alive);d.querySelector('.sb i').style.width=clamp(consensus(G,p.id)/2.5*100,0,100)+'%';d.querySelector('.sb').style.visibility=p.alive?'visible':'hidden'}}
 function say(id,text,ms){const d=$('lb'+id);if(!d)return;const old=d.querySelector('.bub');if(old)old.remove();const b=document.createElement('div');b.className='bub';b.textContent=text;d.appendChild(b);setTimeout(()=>{if(b.parentNode)b.remove()},(ms||2600)/SPD)}
@@ -853,7 +859,7 @@ function ingModel(t){const I=ING[t]||ING.plain;const g=new THREE.Group();const t
 async function throwAnim(pid,card){
  const pubT=card.k==='spy'?card.disg:card.c;const obj=ingModel(pubT);scene.add(obj);SFX.whoosh();
  const W=W3.witch[pid];let from;
- if(pid===0){from=camera.position.clone().add(new THREE.Vector3(0,-.5,0).add(camLook.clone().sub(camera.position).normalize().multiplyScalar(.9)));W3.fp.visible=true;const fp=W3.fp;tween(.5,p=>{const s=Math.sin(p*Math.PI);fp.children.forEach((c,i)=>{c.position.z=-.1-s*.35;c.rotation.x=-s*.6})}).then(()=>{fp.visible=false})}
+ if(pid===ME){from=camera.position.clone().add(new THREE.Vector3(0,-.5,0).add(camLook.clone().sub(camera.position).normalize().multiplyScalar(.9)));W3.fp.visible=true;const fp=W3.fp;tween(.5,p=>{const s=Math.sin(p*Math.PI);fp.children.forEach((c,i)=>{c.position.z=-.1-s*.35;c.rotation.x=-s*.6})}).then(()=>{fp.visible=false})}
  else{from=W.pos.clone().multiplyScalar(.85);from.y=1.6;W.busy=true;tween(.55,p=>{W.arms[0].rotation.x=-Math.sin(p*Math.PI)*2.2}).then(()=>{W.busy=false})}
  const to=new THREE.Vector3((Math.random()-.5)*.35,liqY()+.05,(Math.random()-.5)*.35);
  await tween(.62,p=>{obj.position.lerpVectors(from,to,p);obj.position.y+=Math.sin(p*Math.PI)*1.3;obj.rotation.x+=.2;obj.rotation.z+=.15},easeIO);
@@ -869,8 +875,8 @@ async function poof(pid){const W=W3.witch[pid];if(!W||!W.g)return;SFX.gong();for
 /* ===== 게임 상태 (UI) ===== */
 let G=null,PHASE='title',HK=null,BUSY=false,SEL=null,HT=null,LOG=[],FULLLOG=[],START=0,OPT=null;
 function resetHK(){HK={role:{},peek:[],orb:[],spoon:[],chat:2,anm:[],fnUse:[],past:{},acc:{}}}
-function nameOf(i){return G.P[i].human?'나':G.P[i].name}
-function shortN(i){return G.P[i].human?'나':Array.from(G.P[i].name).slice(0,2).join('')}
+function nameOf(i){return i===ME?'나':G.P[i].name}
+function shortN(i){return i===ME?'나':Array.from(G.P[i].name).slice(0,2).join('')}
 function nObj(s){const c=s.charCodeAt(s.length-1);if(c<0xAC00||c>0xD7A3)return s+'을(를)';return s+((c-0xAC00)%28?'을':'를')}
 function colOf(i){return '#'+G.P[i].col.toString(16).padStart(6,'0')}
 function tagStr(tags){return tags.map(t=>TAGE[t]).join('')||'무속성'}
@@ -888,14 +894,14 @@ function pbarShow(msg,acts){$('pMsg').innerHTML=msg;$('pActs').innerHTML=acts.ma
 function pbarHide(){$('pbar').classList.remove('on')}
 function pBtn(on){$('bPause').classList.toggle('on',on);$('bPause').textContent=on?'▶️':'⏸️'}
 function resume(run){PAUSED=false;if(run)RUNTO=true;pbarHide();pBtn(false);const w=PW;PW=[];w.forEach(f=>f())}
-function stdActs(go){const a=[[go||'▶ 계속',()=>resume(),'go'],['📋 증거판',()=>openBoard(),'ghost']];if(G&&G.P[0].alive&&PHASE==='play')a.push(['⏩ 내 차례까지',()=>resume(true),'ghost']);return a}
-function pauseHere(msg,go){if(!G)return Promise.resolve();PAUSED=true;pBtn(true);pbarShow(msg,stdActs(go));return new Promise(r=>PW.push(r))}
-function togglePause(){if(!G||PHASE==='title'||PHASE==='over'||PHASE==='intro')return;if(PAUSED){resume();return}PAUSED=true;pBtn(true);pbarShow('⏸ <b>일시정지</b> — 마녀 이름표, 솥 칸, 📋 증거판을 눌러 천천히 살펴보세요.',stdActs())}
-async function stepPause(){if(MODE!=='step'||RUNTO||potFull(G)||G.over||!G.P[0].alive)return;const nx=G.P[G.turn];if(nx.human)return;
+function stdActs(go){const a=[[go||'▶ 계속',()=>resume(),'go'],['📋 증거판',()=>openBoard(),'ghost']];if(G&&G.P[ME].alive&&PHASE==='play')a.push(['⏩ 내 차례까지',()=>resume(true),'ghost']);return a}
+function pauseHere(msg,go){if(!G||NET)return Promise.resolve();PAUSED=true;pBtn(true);pbarShow(msg,stdActs(go));return new Promise(r=>PW.push(r))}
+function togglePause(){if(NET){PT.askLeave();return}if(!G||PHASE==='title'||PHASE==='over'||PHASE==='intro')return;if(PAUSED){resume();return}PAUSED=true;pBtn(true);pbarShow('⏸ <b>일시정지</b> — 마녀 이름표, 솥 칸, 📋 증거판을 눌러 천천히 살펴보세요.',stdActs())}
+async function stepPause(){if(NET||MODE!=='step'||RUNTO||potFull(G)||G.over||!G.P[ME].alive)return;const nx=G.P[G.turn];if(nx.human)return;
  await pauseHere(`👆 <b>한 차례씩</b> — 다음은 <b style="color:${colOf(nx.id)}">${esc(nx.name)}</b>의 차례예요.`,'▶ 다음 차례')}
-function untilMe(){if(!G.P[0].alive)return -1;let j=G.turn,k=0;while(j!==0&&k<G.n){j=nextSeat(G,j);k++}return k}
+function untilMe(){if(!G.P[ME].alive)return -1;let j=G.turn,k=0;while(j!==ME&&k<G.n){j=nextSeat(G,j);k++}return k}
 function updTurnTag(){const t=$('turnTag');if(!G||PHASE!=='play'){t.classList.remove('on');return}const p=G.P[G.turn];t.style.setProperty('--c',colOf(p.id));
- if(p.human)t.innerHTML='👉 <b style="color:var(--gold)">내 차례!</b>';else{const k=untilMe();t.innerHTML=`🎯 <b style="color:${colOf(p.id)};filter:brightness(1.4)">${esc(p.name)}</b> 차례${k>0?` · 내 차례까지 ${k}명`:''}`}t.classList.add('on')}
+ if(p.id===ME)t.innerHTML='👉 <b style="color:var(--gold)">내 차례!</b>';else{const k=untilMe();t.innerHTML=`🎯 <b style="color:${colOf(p.id)};filter:brightness(1.4)">${esc(p.name)}</b> 차례${k>0?` · 내 차례까지 ${k}명`:''}`}t.classList.add('on')}
 
 /* ===== 첫 판 도움말 ===== */
 const TIPS={
@@ -904,11 +910,11 @@ const TIPS={
  myturn:['👉 내 차례','카드를 누르면 설명이 나와요.<br>• <b style="color:#9dffc8">초록 카드(재료)</b>: 꼭 1개 넣기<br>• <b style="color:#9fb8ff">파란 카드(기능)</b>: 재료 전에 1장까지<br>재료끼리 반응하니 솥 칸을 보고 고르세요. 반응을 몰라서 망치면 나도 의심받아요!'],
  council:['🔥 모닥불 재판','마녀들이 한 명씩 발언해요. <b>⏭</b>로 넘기고, <b>📋 증거판</b>으로 각자 넣은 재료와 🌑 기록을 비교하세요.<br>발언 앞의 꼬리표(🗣️ 의심 · 📢 단언 · 🙋 결백)를 보면 누가 누구를 몰아가는지 한눈에 보여요.<br>근거 없이 남을 몰아가는 마녀가 첩자일 수 있어요!']};
 function tipSeen(){try{return JSON.parse(LS.get('wc_tips','[]'))}catch(e){return []}}
-async function tip(k){const s=tipSeen();if(s.includes(k))return false;s.push(k);LS.set('wc_tips',JSON.stringify(s));const T=TIPS[k];HOLD=1;await ask(T[0],T[1],[['알겠어요','ok','go']]);return true}
+async function tip(k){if(NET)return false;const s=tipSeen();if(s.includes(k))return false;s.push(k);LS.set('wc_tips',JSON.stringify(s));const T=TIPS[k];HOLD=1;await ask(T[0],T[1],[['알겠어요','ok','go']]);return true}
 
 /* ===== 증거판 · 마녀 정보 ===== */
 function witchRowHTML(id,focus){const p=G.P[id];const k=HK.role[id];const dead=!p.alive;
- const roleIc=dead?(p.spy?'💀 🕷️ 첩자였음':'💀 🧙 마녀였음'):id===0?(p.spy?'🕷️ 첩자':'🧙 선량한 마녀'):k==='spy'?'🕷️ 첩자 확인':k==='witch'?'✅ 마녀 확인':'❓ 정체 모름';
+ const roleIc=dead?(p.spy?'💀 🕷️ 첩자였음':'💀 🧙 마녀였음'):id===ME?(p.spy?'🕷️ 첩자':'🧙 선량한 마녀'):k==='spy'?'🕷️ 첩자 확인':k==='witch'?'✅ 마녀 확인':'❓ 정체 모름';
  const ings=G.seq.map((c,i)=>({c,i,e:G.Pu.ents[i]})).filter(x=>x.c.by===id&&x.e);
  const ig=ings.map(x=>{const I=ING[x.e.t];return `<span class="ig ${x.e.val>0?'pos':x.e.val<0?'neg':''}"><small>${x.i+1}번</small>${I.e}${sgn(x.e.val)}</span>`}).join('')||'<span class="mu">아직 없음</span>';
  const am=HK.anm.filter(a=>a.r===G.round&&a.by===id);const amT=am.length?` <span class="an">🌑 ${am.length}회 (${sgn(am.reduce((s,a)=>s+a.d,0))})</span>`:'';
@@ -916,7 +922,7 @@ function witchRowHTML(id,focus){const p=G.P[id];const k=HK.role[id];const dead=!
  const past=Object.keys(HK.past).filter(r=>+r<G.round).map(r=>{const P=HK.past[r][id];if(!P)return '';return `<span class="ig">${r}솥 ${P.ings.map(x=>x[0]).join('')} ${sgn(P.ings.reduce((s,x)=>s+x[1],0))}${P.an?` <span class="an">🌑${P.an}</span>`:''}</span>`}).join('');
  const ac=HK.acc[id];const acT=ac&&(ac.a||ac.c)?`재판에서 지목당함 🗣️${ac.a}${ac.c?` · 📢${ac.c}`:''}`:'';
  const sus=p.alive?clamp(consensus(G,id)/2.5*100,0,100):0;
- return `<div class="wr ${dead?'dead':''} ${id===0?'me':''} ${focus?'focus':''}" style="--c:${colOf(id)}"><div class="hd"><span class="nm">${esc(nameOf(id))}</span><span style="font-size:11.5px">${roleIc}${p.bound>0&&p.alive?' · ⛓️'+p.bound:''}</span>${p.alive?`<span class="sb"><i style="width:${sus}%"></i></span>`:''}</div>
+ return `<div class="wr ${dead?'dead':''} ${id===ME?'me':''} ${focus?'focus':''}" style="--c:${colOf(id)}"><div class="hd"><span class="nm">${esc(nameOf(id))}</span><span style="font-size:11.5px">${roleIc}${p.bound>0&&p.alive?' · ⛓️'+p.bound:''}</span>${p.alive?`<span class="sb"><i style="width:${sus}%"></i></span>`:''}</div>
  <div>${G.round}솥: ${ig}${amT}</div>${past?`<div class="mu">지난 솥: ${past}</div>`:''}${fu?`<div class="mu">쓴 기능 카드: ${fu}</div>`:''}${acT?`<div class="mu">${acT}</div>`:''}</div>`}
 function infoOpen(html){HOLD=1;ovOpen(html)}
 function openBoard(focus){if(!G||PHASE==='title'||PHASE==='intro')return;const ids=[];for(let s=0;s<G.n;s++)if(G.P[s].alive)ids.push(s);for(let s=0;s<G.n;s++)if(!G.P[s].alive)ids.push(s);
@@ -927,7 +933,7 @@ function showWitch(id){if(!G||PHASE==='title'||PHASE==='intro')return;
 
 function refreshHUD(){
  $('hRound').textContent=`${G.round}솥`;$('hScore').textContent=`🍲${G.ok}/3 ☠️${G.fail}/3`;$('hDir').textContent=G.dir>0?'⟳':'⟲';$('hDir').title=G.dir>0?'시계 방향':'반시계 방향';
- const me=G.P[0];$('roleChip').textContent=(me.spy?'🕷️':'🧙')+(me.alive?'':'💀');
+ const me=G.P[ME];$('roleChip').textContent=(me.spy?'🕷️':'🧙')+(me.alive?'':'💀');
  const pc=pct(G);$('mPct').textContent=pc+'%';$('mPct').style.color=pc>=G.th?'#7fffd0':pc>=G.th-20?'#ffd479':'#ff9ab0';
  $('barFg').style.width=pc+'%';$('barFg').style.backgroundSize=(100/Math.max(1,pc)*100)+'% 100%';
  $('barTh').style.left=G.th+'%';$('barThl').style.left=G.th+'%';$('barThl').textContent=`성공 ${G.th}%`;
@@ -938,7 +944,7 @@ function renderPot(){
  const L=$('potList');const ents=G.Pu.ents;let h='';const win=HK.spoon.filter(s=>s.r===G.round).slice(-1)[0];
  const am=HK.anm.map((a,j)=>[a,j]).filter(x=>x[0].r===G.round);const n=ents.length;
  const amH=i=>am.filter(x=>Math.min(x[0].at,n-1)===i).map(x=>`<div class="pchip anm" data-a="${x[1]}">🌑<b>${sgn(x[0].d)}</b></div>`).join('');
- ents.forEach((e,i)=>{const c=G.seq[i];const I=ING[e.t];const mine=c.by===0&&c.k==='spy';const inW=win&&i>=win.win[0]&&i<=win.win[1];
+ ents.forEach((e,i)=>{const c=G.seq[i];const I=ING[e.t];const mine=c.by===ME&&c.k==='spy';const inW=win&&i>=win.win[0]&&i<=win.win[1];
   h+=`<div class="pchip ${e.val>I.b?'pos':e.val<I.b?'neg':''} ${e.inert?'inert':''} ${mine?'mine':''} ${inW?'win':''}" style="--c:${colOf(c.by)}" data-i="${i}"><span class="no">${i+1}</span>${I.e}<b>${sgn(e.val)}</b><i class="who">${esc(shortN(c.by))}</i></div>`+amH(i)});
  const pot=G.Pu.pot;
  if(pot)h+=`<div class="pchip neg" data-i="pot">🥘<b>${sgn(pot)}</b></div>`;
@@ -949,28 +955,28 @@ $('potList').addEventListener('click',ev=>{const ch=ev.target.closest('.pchip');
  if(ch.dataset.a!=null){const a=HK.anm[+ch.dataset.a];showDetailText(`🌑 정체불명 반응 ${sgn(a.d)}`,`<b style="color:${colOf(a.by)}">${esc(nameOf(a.by))}</b> 차례(${a.at+1}번 칸 무렵)에 나타났어요.<br>위장 재료가 바로 그 재료일 수도, 앞서 심어 둔 함정이 지금 터진 것일 수도 있어요. (그림자·거울: 1~3칸 뒤 · 소금: 2~4칸 뒤 · 썩은 씨앗: 뒤에 오는 🌿)`);return}
  if(i==='pot'){showDetailText('🥘 솥 전체 반응','끓어넘침처럼 솥 전체에 걸린 반응의 합이에요.');return}
  const e=G.Pu.ents[+i],c=G.seq[+i],I=ING[e.t];const evs=G.Pu.ev.filter(x=>x.tg===+i).map(x=>`${EVTXT[x.kind]||x.kind} ${sgn(x.d)}`);
- let extra=c.by===0&&c.k==='spy'?`<div class="pv">🕷️ 내 위장: ${SPY[c.c].e} ${SPY[c.c].n}</div>`:'';
+ let extra=c.by===ME&&c.k==='spy'?`<div class="pv">🕷️ 내 위장: ${SPY[c.c].e} ${SPY[c.c].n}</div>`:'';
  showDetailText(`${I.e} ${+i+1}번째 · ${I.n}`,`<b style="color:${colOf(c.by)}">${esc(nameOf(c.by))}</b>이(가) 넣음 · ${tagStr(I.tags)} · 기본 ${sgn(I.b)} → 현재 ${sgn(e.val)}${e.inert?' (거미줄에 감김)':''}<br>${evs.length?'반응: '+evs.join(', '):'반응 없음'}<br><span style="color:#a99bc8;font-size:12px">${esc(I.txt)}</span>${extra}`)});
 function showDetailText(t,html){SEL=null;renderHand();const d=$('detail');d.innerHTML=`<div class="hd">${t}</div><div class="tx">${html}</div><div class="acts"><button class="btn ghost f" id="dClose">닫기</button></div>`;d.classList.add('on');$('dClose').onclick=()=>d.classList.remove('on')}
 
 /* 손패 */
-function cardHTML(c,i){const me=G.P[0];let cls=c.k,e,n,t='',v='',k='',d='';
+function cardHTML(c,i){const me=G.P[ME];let cls=c.k,e,n,t='',v='',k='',d='';
  if(c.k==='ing'){const I=ING[c.c];e=I.e;n=I.n;t=tagStr(I.tags);v=sgn(I.b)}
  else if(c.k==='fn'){const F=FN[c.c];e=F.e;n=F.n;t='기능';k='✨'}
  else{const S=SPY[c.c],I=ING[c.disg];e=S.e;n=S.n;t=I.e+' 위장';v=sgn(I.b);k='🕷️';d=I.n}
  const can=HT&&!BUSY&&(c.k==='fn'?!G.fnUsed&&fnUsable(c):HT.need>0);
  return `<div class="card ${cls} ${SEL===c?'sel':''} ${can?'can':''}" data-u="${c.u}"><span class="v">${v}</span><span class="k">${k}</span><div class="e">${e}</div><div class="n">${n}</div><div class="t">${t}</div>${d?`<div class="d">${d}</div>`:''}</div>`}
-function myCards(){const me=G.P[0];return me.hand.filter(c=>c.k==='ing').concat(me.spyHand,me.hand.filter(c=>c.k==='fn'))}
-function renderHand(){if(!G)return;const me=G.P[0];const cs=myCards();
+function myCards(){const me=G.P[ME];return me.hand.filter(c=>c.k==='ing').concat(me.spyHand,me.hand.filter(c=>c.k==='fn'))}
+function renderHand(){if(!G)return;const me=G.P[ME];const cs=myCards();
  $('hand').innerHTML=me.alive?(cs.length?cs.map(cardHTML).join(''):'<div class="empty">손패가 비었어요</div>'):'<div class="empty">💀 추방되어 지켜보는 중… (⏩ 속도를 올릴 수 있어요)</div>';
  $('hiMe').textContent=me.alive?`${me.spy?'🕷️':'🧙'} 내 손패`:'👻 관전 중';
  $('hiTurn').textContent=HT?(HT.need>0?`👉 재료 ${HT.need}개 넣기${G.fnUsed?'':' · 기능 1장 가능'}`:''):(PHASE==='play'?`${nameOf(G.turn)}의 차례`:'');
  if(HT&&HT.need>0&&!ingCards(me).length&&me.alive)$('hand').insertAdjacentHTML('beforeend',`<div class="card ing can" data-u="plain"><div class="e">🚰</div><div class="n">맹물 한 국자</div><div class="t">넣을 재료가 없을 때</div><span class="v">+1</span></div>`)}
-function fnUsable(c){const me=G.P[0];const f=c.c;if(f==='free')return G.P.some(q=>q.alive&&q.bound>0);if(f==='ladle')return G.seq.length>0;if(f==='stir')return G.seq.length>=2;if(f==='double')return G.seq.length<=G.C-2;return true}
+function fnUsable(c){const me=G.P[ME];const f=c.c;if(f==='free')return G.P.some(q=>q.alive&&q.bound>0);if(f==='ladle')return G.seq.length>0;if(f==='stir')return G.seq.length>=2;if(f==='double')return G.seq.length<=G.C-2;return true}
 $('hand').addEventListener('click',e=>{const el=e.target.closest('.card');if(!el||!G)return;SFX.card();
- if(el.dataset.u==='plain'){if(HT&&!BUSY&&HT.need>0)humanPutIng(mk('plain'));return}
+ if(el.dataset.u==='plain'){if(HT&&!BUSY&&HT.need>0){if(NET)netAct({put:'plain'});else humanPutIng(mk('plain'))}return}
  const c=myCards().find(x=>String(x.u)===el.dataset.u);if(!c)return;SEL=SEL===c?null:c;renderHand();showDetail()});
-function showDetail(){const d=$('detail');if(!SEL){d.classList.remove('on');return}const c=SEL,me=G.P[0];let hd,tg,tx,pv='',acts='';
+function showDetail(){const d=$('detail');if(!SEL){d.classList.remove('on');return}const c=SEL,me=G.P[ME];let hd,tg,tx,pv='',acts='';
  if(c.k==='ing'){const I=ING[c.c];hd=`<span class="e">${I.e}</span>${I.n} <span class="tg">기본 ${sgn(I.b)}</span>`;tg=tagStr(I.tags);tx=I.txt}
  else if(c.k==='fn'){const F=FN[c.c];hd=`<span class="e">${F.e}</span>${F.n} <span class="tg">기능 카드</span>`;tg='';tx=F.txt}
  else{const S=SPY[c.c],I=ING[c.disg];hd=`<span class="e">${S.e}</span>${S.n} <span class="tg">🕷️ 방해 재료</span>`;tg=`겉모습: ${I.e} ${I.n} (${tagStr(I.tags)}, 기본 ${sgn(I.b)}) — 남들 눈엔 ${I.n}으로 보이고, 효과도 그대로 일어나요`;tx=S.txt+(c.c==='bomb'?` · 이 소금은 ${c.off}번째 뒤에 터짐`:c.c==='shadow'||c.c==='mirror'?` · 이 카드는 ${c.off}번째 뒤 재료에 걸림`:'')}
@@ -994,8 +1000,8 @@ function pickTarget(title,filter,allowCancel){return new Promise(res=>{const lis
 const ANTXT={invert:'🌑 넣은 재료가 검게 뒤집혔다!',mir:'🌗 반응이 거꾸로 일어났다!',rot:'🐛 약초가 속부터 썩어 들어간다!',bomb:'💥 솥 밑바닥에서 무언가 터졌다!',leak:'💨 솥이 조금 더 탁해졌다…',dispel:'✨ 빛이 무언가를 걷어냈다!',rotEat:'🍄 버섯이 무언가를 먹어치웠다!',leakBurn:'🔥 불길이 무언가를 태워 없앴다!',saltMelt:'💧 무언가가 녹아 간이 딱 맞았다!'};
 async function showIng(pid,R,beforePct){
  const p=G.P[pid];const nm=pubName(R.card),e=pubEmo(R.card);const self=G.Pu.ents[R.k];
- log(`<b style="color:${colOf(pid)};filter:brightness(1.35)">${esc(nameOf(pid))}</b> → ${e} ${esc(nm)} <b>${sgn(self.val)}</b> <span style="color:#a99bc8;font-size:11px">${R.k+1}번 칸</span>${R.card.by===0&&R.card.k==='spy'?` <span style="color:#ffb8cf">(🕷️ ${SPY[R.card.c].n})</span>`:''}`,'',pid);
- if(pid!==0)say(pid,`${e} ${nm} 넣을게!`,2000);
+ log(`<b style="color:${colOf(pid)};filter:brightness(1.35)">${esc(nameOf(pid))}</b> → ${e} ${esc(nm)} <b>${sgn(self.val)}</b> <span style="color:#a99bc8;font-size:11px">${R.k+1}번 칸</span>${R.card.by===ME&&R.card.k==='spy'?` <span style="color:#ffb8cf">(🕷️ ${SPY[R.card.c].n})</span>`:''}`,'',pid);
+ if(pid!==ME)say(pid,`${e} ${nm} 넣을게!`,2000);
  for(const x of R.evP){
   const tg=x.tg>=0?G.Pu.ents[x.tg]:null;log(`↳ ${tg?ING[tg.t].e+' '+ING[tg.t].n+' ':''}${EVTXT[x.kind]||x.kind} ${sgn(x.d)}`,'sub '+(x.d>0?'good':'badl'))}
  const delta=R.td;popAt(new THREE.Vector3(0,liqY()+.6,0),(delta>=0?'+':'')+delta,delta>0?'#9dffc8':delta<0?'#ff8aa8':'#ffffff');splash(Math.sign(R.pd));
@@ -1003,25 +1009,25 @@ async function showIng(pid,R,beforePct){
  refreshHUD();
  if(R.an!==0){await wait(550);const k=R.kinds.find(x=>ANTXT[x])||'?';
   const txt=ANTXT[k]||(R.an<0?'🌑 정체불명의 반응!':'✨ 정체불명의 기운이 맛을 살렸다?!');
-  const mine=G.T.ev.filter(x=>x.k===R.k&&x.spy).some(x=>G.T.ents[x.src]&&G.T.ents[x.src].by===0&&G.seq[x.src].k==='spy');
-  const mateTxt=G.P[0].spy?(mine?' (내 함정!)':G.T.ev.filter(x=>x.k===R.k&&x.spy).some(x=>G.seq[x.src]&&G.seq[x.src].k==='spy'&&G.P[G.seq[x.src].by].spy)?' (동료 첩자의 함정)':''):'';
+  const mine=G.T.ev.filter(x=>x.k===R.k&&x.spy).some(x=>G.T.ents[x.src]&&G.T.ents[x.src].by===ME&&G.seq[x.src].k==='spy');
+  const mateTxt=G.P[ME].spy?(mine?' (내 함정!)':G.T.ev.filter(x=>x.k===R.k&&x.spy).some(x=>G.seq[x.src]&&G.seq[x.src].k==='spy'&&G.P[G.seq[x.src].by].spy)?' (동료 첩자의 함정)':''):'';
   HK.anm.push({r:G.round,at:R.k,d:R.an,by:pid});
   log(`${txt} 정체불명 ${sgn(R.an)}${mateTxt}`,'an');SFX.weird();W3.boil=3;popAt(new THREE.Vector3(.5,liqY()+1.1,0),'🌑'+sgn(R.an),'#c9a0ff');
   banner(`🌑 정체불명 ${sgn(R.an)}`,txt.replace(/^\S+\s/,''),1900);refreshHUD();await wait(1000);
-  if(pid!==0){const shown=await tip('anom');
+  if(pid!==ME){const shown=await tip('anom');
    const firstR=HK.anm.filter(a=>a.r===G.round).length===1;
-   if(!shown&&MODE!=='auto'&&!RUNTO&&G.P[0].alive&&(Math.abs(R.an)>=3||firstR))await pauseHere(`🌑 <b>정체불명 반응 ${sgn(R.an)}</b>${mateTxt}<br>방금 <b style="color:${colOf(pid)};filter:brightness(1.35)">${esc(p.name)}</b>이(가) ${e} ${esc(nObj(nm))} 넣은 직후예요. 위장 재료가 바로 이것일 수도, 몇 칸 앞에 심어 둔 함정이 이제 터진 것일 수도 있어요.`)}}
+   if(!shown&&MODE!=='auto'&&!RUNTO&&G.P[ME].alive&&(Math.abs(R.an)>=3||firstR))await pauseHere(`🌑 <b>정체불명 반응 ${sgn(R.an)}</b>${mateTxt}<br>방금 <b style="color:${colOf(pid)};filter:brightness(1.35)">${esc(p.name)}</b>이(가) ${e} ${esc(nObj(nm))} 넣은 직후예요. 위장 재료가 바로 이것일 수도, 몇 칸 앞에 심어 둔 함정이 이제 터진 것일 수도 있어요.`)}}
  refreshHUD();
 }
 const FNLOG={peek:(a,b)=>`👁️ ${a}이(가) ${b}의 손패를 몰래 엿보았다`,reverse:a=>`🔄 ${a}이(가) 차례 방향을 뒤집었다 → ${G.dir>0?'⟳ 시계':'⟲ 반시계'}`,bind:(a,b)=>`⛓️ ${a}이(가) ${b}을(를) 속박했다 (2턴)`,free:(a,b)=>`🗝️ ${a}이(가) ${b}의 속박을 풀었다`,double:a=>`🙌 ${a}이(가) 쌍손 주문을 외웠다 — 재료 2개!`,ladle:a=>`🥄 ${a}이(가) 국자로 최근 재료를 건져냈다`,orb:(a,b)=>`🔮 ${a}이(가) 수정구로 ${b}을(를) 들여다보았다`,agitate:(a,b)=>`📯 ${a}이(가) ${b}을(를) 향해 선동의 나팔을 불었다!`,stir:a=>`🌀 ${a}이(가) 솥을 크게 휘저었다`,spoon:a=>`👅 ${a}이(가) 스프를 맛보며 눈을 가늘게 떴다`};
 async function showFn(pid,R){const a=nameOf(pid),b=R.t!=null?nameOf(R.t):'';SFX.card();log(FNLOG[R.fn](`<b style="color:${colOf(pid)};filter:brightness(1.35)">${esc(a)}</b>`,esc(b)),'',pid);
  HK.fnUse.push({r:G.round,by:pid,fn:R.fn,t:R.t});
- if(pid!==0)say(pid,FN[R.fn].e+' '+FN[R.fn].n+'!',1900);
+ if(pid!==ME)say(pid,FN[R.fn].e+' '+FN[R.fn].n+'!',1900);
  if(R.fn==='ladle'){log(`↳ 건져낸 재료: ${R.removed.map(r=>(r.k==='spy'?ING[r.disg].e:ING[r.c].e)).join(' ')} · 완성도 ${sgn(R.td)}`,'sub');if(R.an){HK.anm.push({r:G.round,at:Math.max(0,G.seq.length-1),d:R.an,by:pid});log(`🌑 건져내자 정체불명의 변화 ${sgn(R.an)}!`,'an')}splash(0)}
  if(R.fn==='stir'){if(R.none)log('↳ 섞을 재료가 부족했다','sub');else{log(`↳ 순서가 뒤섞였다 · 완성도 ${sgn(R.td)}`,'sub '+(R.td>=0?'good':'badl'));if(R.an){HK.anm.push({r:G.round,at:Math.max(0,G.seq.length-1),d:R.an,by:pid});log(`🌑 휘젓자 정체불명의 변화 ${sgn(R.an)}!`,'an')}W3.boil=3}}
  if(R.fn==='reverse'){banner(G.dir>0?'⟳ 시계 방향':'⟲ 반시계 방향','차례 방향이 바뀌었다',1100)}
- if(R.fn==='spoon'&&pid!==0&&!G.P[pid].spy&&R.count&&R.win)(G.spoonInfo=G.spoonInfo||{})[pid]={r:G.round,win:R.win};
- if(pid===0)await humanFnResult(R);
+ if(R.fn==='spoon'&&!isH(G.P[pid])&&!G.P[pid].spy&&R.count&&R.win)(G.spoonInfo=G.spoonInfo||{})[pid]={r:G.round,win:R.win};
+ if(pid===ME)await humanFnResult(R);
  refreshHUD();await wait(350);
 }
 async function humanFnResult(R){const q=R.t!=null?G.P[R.t]:null;
@@ -1032,30 +1038,32 @@ async function humanFnResult(R){const q=R.t!=null?G.P[R.t]:null;
 }
 
 /* ===== 내 차례 ===== */
-async function humanTurn(st){const me=G.P[0];
+async function humanTurn(st){const me=G.P[ME];
  if(st.bound){const fr=me.hand.find(c=>c.c==='free');lookPot();
   const v=fr?await ask('⛓️ 속박 상태',`남은 속박 ${me.bound}턴. 해방의 열쇠로 풀 수 있어요.`,[['🗝️ 열쇠 사용','free','go'],['건너뛰기','skip','ghost']]):await ask('⛓️ 속박 상태',`이번 차례를 건너뜁니다. (남은 ${me.bound}턴)`,[['확인','skip','ghost']]);
-  if(v==='free'){const R=useFn(G,me,fr,0);await showFn(0,R)}else{skipBound(G,me);log('⛓️ 속박되어 차례를 건너뛰었다','sys');return}}
+  if(v==='free'){const R=useFn(G,me,fr,ME);await showFn(ME,R)}else{skipBound(G,me);log('⛓️ 속박되어 차례를 건너뛰었다','sys');return}}
  lookDown();SFX.ping();updTurnTag();banner('👉 당신의 차례',G.fnUsed?'재료를 넣으세요':'기능 카드 1장 + 재료 1개',1300);
  await tip('myturn');
  await new Promise(res=>{HT={need:1,res};renderHand();showDetail()});
 }
-async function humanPutIng(c){if(!HT||BUSY||HT.need<=0)return;BUSY=true;SEL=null;$('detail').classList.remove('on');renderHand();
- await throwAnim(0,c);const R=playIng(G,G.P[0],c);if(R)await showIng(0,R);HT.need--;BUSY=false;
+async function humanPutIng(c){if(!HT||BUSY||HT.need<=0)return;if(NET){netAct({put:c.u});return}BUSY=true;SEL=null;$('detail').classList.remove('on');renderHand();
+ await throwAnim(ME,c);const R=playIng(G,G.P[ME],c);if(R)await showIng(ME,R);HT.need--;BUSY=false;
  if(HT.need<=0||potFull(G)){const r=HT.res;HT=null;renderHand();r()}else{renderHand()}}
-async function humanUseFn(c){if(!HT||BUSY||G.fnUsed)return;const f=FN[c.c];let t=null;const me=G.P[0];
- if(f.tg==='other'){t=await pickTarget(`${f.e} ${f.n} — 대상 선택`,q=>q.alive&&q.id!==0);if(t==null)return}
+async function humanUseFn(c){if(!HT||BUSY||G.fnUsed)return;const f=FN[c.c];let t=null;const me=G.P[ME];
+ if(f.tg==='other'){t=await pickTarget(`${f.e} ${f.n} — 대상 선택`,q=>q.alive&&q.id!==ME);if(t==null)return}
  else if(f.tg==='bound'){t=await pickTarget(`${f.e} ${f.n} — 풀어 줄 마녀`,q=>q.alive&&q.bound>0);if(t==null)return}
- BUSY=true;SEL=null;$('detail').classList.remove('on');const R=useFn(G,me,c,t);await showFn(0,R);
+ if(NET){netAct({fn:c.u,t});return}
+ BUSY=true;SEL=null;$('detail').classList.remove('on');const R=useFn(G,me,c,t);await showFn(ME,R);
  if(c.c==='double'&&G.seq.length<G.C)HT.need++;BUSY=false;renderHand();lookDown()}
 
 /* ===== 진행 ===== */
 async function doTurn(){
  const st=turnStart(G);const p=st.p;refreshLabels();renderHand();updTurnTag();
- if(p.id!==0)lookAt(p.id);
+ if(p.id!==ME)lookAt(p.id);
  if(st.skip){log(`⛓️ ${esc(p.name)}은(는) 속박되어 차례를 건너뛰었다 (남은 ${p.bound})`,'sys',p.id);say(p.id,'⛓️ …움직일 수 없어!',1600);await wait(1100);endTurn(G);await stepPause();return}
  if(st.freed){await showFn(p.id,st.freed)}
- if(p.human){RUNTO=false;await humanTurn(st)}
+ if(NET&&isH(p))await netTurn(p,st);
+ else if(p.human){RUNTO=false;await humanTurn(st)}
  else{say(p.id,'🤔 …',1200);await wait(750);if(!st.freed){const f=aiChooseFn(G,p);if(f){const R=useFn(G,p,f.card,f.t);await showFn(p.id,R);await wait(700)}}
   const n=1+(G.extra?1:0);for(let i=0;i<n;i++){if(potFull(G))break;const c=aiChooseIng(G,p)||mk('plain');await throwAnim(p.id,c);const R=playIng(G,p,c);if(R){await showIng(p.id,R);await wait(700+Math.min(3,R.evP.length)*330)}}}
  endTurn(G);refreshHUD();await wait(400);
@@ -1072,12 +1080,13 @@ async function runGame(){
   if(G.over)break;
   await council();
  }
- PHASE='over';await wait(400);showResult();
+ PHASE='over';await wait(400);if(NET)netFinal();else showResult();
 }
 async function roundResult(res){lookPot();refreshHUD();const ok=res.ok;(ok?SFX.win:SFX.lose)();W3.boil=3;
  banner(ok?'🍲 스프 완성!':'☠️ 스프 실패…',`완성도 ${res.pct}% (기준 ${G.th}%)`,2200);await wait(1600);
  const an=G.T.tot-G.Pu.tot;const rows=G.Pu.ents.map((e,i)=>`<span style="display:inline-block;margin:2px;padding:2px 6px;border-radius:7px;background:#2a1d45;border:1.5px solid ${colOf(e.by)}">${ING[e.t].e}${sgn(e.val)}</span>`).join('');
  const body=`<p style="text-align:center;font-size:30px" class="bh">${res.pct}%</p><p style="text-align:center">${ok?'마녀들의 스프가 훌륭하게 완성되었다!':'스프가 망가졌다. 누군가의 짓일까, 아니면 사고였을까?'}</p><div style="margin-top:8px;text-align:center;font-size:13px">${rows}</div>${an?`<p style="text-align:center;color:#d6b8ff;font-weight:800">🌑 정체불명의 반응 합계 ${sgn(an)}</p>`:'<p style="text-align:center;color:#9dffc8">정체불명의 반응은 없었다.</p>'}<p style="text-align:center;font-weight:900">🍲 성공 ${G.ok}/3 · ☠️ 실패 ${G.fail}/3</p>`;
+ if(NET){await netInfo(ok?'🍲 스프 완성!':'☠️ 스프 실패',body,G.over?6:8,G.over?'결과까지':'모닥불 재판까지');return}
  await ask(ok?'🍲 스프 완성!':'☠️ 스프 실패',body,[[G.over?'결과 보기':'🔥 모닥불 재판으로','ok','go']]);
 }
 
@@ -1087,32 +1096,34 @@ let CN={i:0,n:0,done:true,all:false,CL:[],skip:null};
 function chatLine(id,text,cls,L){const c=$('chat');c.querySelectorAll('.ln.new').forEach(x=>x.classList.remove('new'));const d=document.createElement('div');
  if(cls==='sys'){d.className='ln sys';d.textContent=text}
  else if(cls==='sum'){d.className='ln sum';d.innerHTML=text}
- else{d.className='ln new'+(id===0?' me':'');d.style.setProperty('--c',colOf(id));const tg=L?LTAG[L.type]:null;
+ else{d.className='ln new'+(id===ME?' me':'');d.style.setProperty('--c',colOf(id));const tg=L?LTAG[L.type]:null;
   d.innerHTML=`<b>${esc(nameOf(id))}</b> ${tg?`<span class="tg ${tg[0]}">${tg[1]}${L.j!=null&&(L.type==='accuse'||L.type==='claim'||L.type==='clear')?' → '+esc(nameOf(L.j)):''}</span>`:''}${esc(text)}`}
  c.appendChild(d);c.scrollTop=c.scrollHeight}
 function noteAcc(L){CN.CL.push(L);if(L.j==null)return;const a=HK.acc[L.j]=HK.acc[L.j]||{a:0,c:0};if(L.type==='accuse')a.a++;else if(L.type==='claim')a.c++}
-function updCSub(){$('cSub').textContent=(G.P[0].alive?`내 발언 기회 ${HK.chat}회`:'👻 관전 중')+(CN.n?` · 발언 ${CN.i}/${CN.n}`:'')}
+function updCSub(){$('cSub').textContent=(G.P[ME].alive?`내 발언 기회 ${HK.chat}회`:'👻 관전 중')+(CN.n?` · 발언 ${CN.i}/${CN.n}`:'')+(NET&&NET.talkOn?` · ⏳ ${Math.max(0,Math.ceil((NET.talkEnd-Date.now())/1000))}초`:'')}
 function summaryHTML(){const m=new Map(),cl=[];for(const L of CN.CL){if(L.j==null)continue;if(L.type==='accuse'||L.type==='claim'){if(!m.has(L.j))m.set(L.j,[]);m.get(L.j).push(L)}else if(L.type==='clear')cl.push(L)}
  const ag=G.agit.filter(a=>G.P[a.t].alive).map(a=>`<div>• 📯 선동: <b>${esc(nameOf(a.t))}</b>에게 1표 먼저</div>`).join('');
  if(!m.size&&!cl.length)return `📌 <b>지목 정리</b> — 아무도 지목되지 않았어요.${ag}`;
  const rows=[...m.entries()].sort((a,b)=>b[1].length-a[1].length).map(([t,ls])=>`<div>• <b style="color:${colOf(t)};filter:brightness(1.35)">${esc(nameOf(t))}</b> ← ${ls.map(L=>esc(nameOf(L.o))+(L.type==='claim'?'📢':'')).join(', ')} (${ls.length}명)</div>`).join('');
  const cr=cl.map(L=>`<div>• 🔮 ${esc(nameOf(L.o))} → <b>${esc(nameOf(L.j))}</b>는 마녀라고 보증</div>`).join('');
  return `📌 <b>지목 정리</b> <span style="color:#a99bc8">(📢 = 첩자라고 단언)</span>${rows}${cr}${ag}`}
-function councilActs(stage){const me=G.P[0];const A=$('cActs');
- if(stage==='talk'){const can=me.alive&&HK.chat>0;
-  A.innerHTML=`<button class="btn" id="cSus" ${can?'':'disabled'}>🗣️ 의심</button><button class="btn warn" id="cClaim" ${can?'':'disabled'}>📢 단언</button><button class="btn ghost" id="cDef" ${can?'':'disabled'}>🙋 결백</button><button class="btn ghost" id="cBoard">📋 증거판</button><button class="btn ghost" id="cNext" ${CN.done?'disabled':''}>⏭ 다음 발언</button><button class="btn go" id="cVote">${CN.done?'🗳️ 투표':'⏩ 모두 보기'}</button>`;
+function councilActs(stage){const me=G.P[ME];const A=$('cActs');
+ if(stage==='talk'){const can=me.alive&&HK.chat>0&&(!NET||NET.talkOn);
+  A.innerHTML=`<button class="btn" id="cSus" ${can?'':'disabled'}>🗣️ 의심</button><button class="btn warn" id="cClaim" ${can?'':'disabled'}>📢 단언</button><button class="btn ghost" id="cDef" ${can?'':'disabled'}>🙋 결백</button><button class="btn ghost" id="cBoard">📋 증거판</button>${NET?`<button class="btn go" id="cVote" ${me.alive&&NET.talkOn?'':'disabled'}>${NET.iRdy?'✔ 투표 기다리는 중':'🗳️ 투표 준비'}</button>`:`<button class="btn ghost" id="cNext" ${CN.done?'disabled':''}>⏭ 다음 발언</button><button class="btn go" id="cVote">${CN.done?'🗳️ 투표':'⏩ 모두 보기'}</button>`}`;
   $('cSus').onclick=()=>humanSpeak('accuse');$('cClaim').onclick=()=>humanSpeak('claim');$('cDef').onclick=()=>humanSpeak('defend');$('cBoard').onclick=()=>openBoard();
+  if(NET){$('cVote').onclick=()=>{if(NET.iRdy)return;NET.iRdy=true;PT.isHost?NET.rdy[ME]=1:PT.sendHost({t:'rv'});councilActs('talk')};updCSub();return}
   $('cNext').onclick=()=>{if(CN.skip)CN.skip()};
   $('cVote').onclick=()=>{if(!CN.done){CN.all=true;if(CN.skip)CN.skip();return}if(council._go)council._go()}}
  else A.innerHTML='';updCSub()}
 let SPEAKQ=null;
-async function humanSpeak(type){if(HK.chat<=0)return;let j=null;
- if(type!=='defend'){HOLD=1;j=await pickTarget(type==='claim'?'📢 누구를 첩자라고 단언할까요?':'🗣️ 누구를 의심할까요?',q=>q.alive&&q.id!==0);HOLD=0;if(j==null)return}
- HK.chat--;const q=j!=null?G.P[j]:null;let text;
+async function humanSpeak(type){if(HK.chat<=0||NET&&!NET.talkOn)return;let j=null;
+ if(type!=='defend'){HOLD=1;j=await pickTarget(type==='claim'?'📢 누구를 첩자라고 단언할까요?':'🗣️ 누구를 의심할까요?',q=>q.alive&&q.id!==ME);HOLD=0;if(j==null)return}
+ HK.chat--;if(NET){PT.isHost?netSpeakReq({type,j,k:HK.role[j]==='spy'?1:0},ME):PT.sendHost({t:'sp',type,j,k:HK.role[j]==='spy'?1:0});councilActs('talk');return}
+ const q=j!=null?G.P[j]:null;let text;
  if(type==='claim'){const k=HK.role[j];text=k==='spy'?`확실해. ${q.name}은(는) 첩자야! 내가 직접 확인했어.`:`${q.name}은(는) 첩자야. 내가 장담해!`}
  else if(type==='accuse')text=pick([`${q.name}이(가) 수상해. 반응이 이상할 때마다 근처에 있었어.`,`${q.name}, 아까 그 재료는 왜 넣은 거야?`,`나는 ${q.name}을(를) 의심해.`]);
  else text=pick(['난 진짜 마녀야. 솥을 살리려고 애쓰고 있어.','나를 의심하지 마. 내 재료를 다시 봐.','억울해! 난 첩자가 아니야.']);
- const ML={o:0,type,j};chatLine(0,text,null,ML);noteAcc(ML);speakEffect(G,0,type==='claim'?'claim':type,j,type==='claim'?1:1.3);councilActs('talk');
+ const ML={o:ME,type,j};chatLine(ME,text,null,ML);noteAcc(ML);speakEffect(G,ME,type==='claim'?'claim':type,j,type==='claim'?1:1.3);councilActs('talk');
  if(q&&q.alive&&!q.human){await wait(900);const rep=q.spy?pick(['무슨 소리야! 증거 있어?','날 몰아가는 게 더 수상한데?','억지 부리지 마!']):pick(['내가? 말도 안 돼!','나는 솥을 살리려 했다고!','차라리 다른 마녀를 봐!']);const RL={o:q.id,type:'defend'};chatLine(q.id,rep,null,RL);noteAcc(RL);say(q.id,rep,2600);speakEffect(G,q.id,'defend')}
  refreshLabels();councilActs('talk')}
 async function council(){PHASE='council';RUNTO=false;pbarHide();$('chat').innerHTML='';$('council').classList.add('on');$('cTtl').textContent=`🔥 ${G.round}번째 솥의 모닥불 재판`;
@@ -1130,15 +1141,18 @@ async function council(){PHASE='council';RUNTO=false;pbarHide();$('chat').innerH
  for(const L of lines){CN.i++;if(!CN.all)lookAt(L.o);chatLine(L.o,L.text,null,L);if(!CN.all)say(L.o,L.text,3400);applyLine(G,L);noteAcc(L);refreshLabels();updCSub();
   if(CN.all)continue;
   const skipP=new Promise(r=>{CN.skip=r});await Promise.race([wait(2100+L.text.length*45),skipP]);CN.skip=null}
- CN.done=true;CN.skip=null;chatLine(0,summaryHTML(),'sum');councilActs('talk');
- if(G.P[0].alive)chatLine(0,'모두 할 말을 마쳤다. 더 발언하거나 🗳️ 투표를 누르세요.','sys');else{await wait(2200);council._go()}
+ CN.done=true;CN.skip=null;chatLine(0,summaryHTML(),'sum');if(NET){await netTalk();councilActs('vote');await vote();$('council').classList.remove('on');return}
+ councilActs('talk');
+ if(G.P[ME].alive)chatLine(0,'모두 할 말을 마쳤다. 더 발언하거나 🗳️ 투표를 누르세요.','sys');else{await wait(2200);council._go()}
  await goP;council._go=null;councilActs('vote');await vote();
  $('council').classList.remove('on');
 }
-async function vote(){const me=G.P[0];let mine=-1;
- if(me.alive){mine=await new Promise(res=>{const list=alive(G).filter(q=>q.id!==0);ovOpen(`<h2>🗳️ 추방 투표</h2><p style="text-align:center">솥을 망친 첩자를 골라 주세요. 과반이 아니어도 가장 많은 표(동점 제외, ${Math.max(2,Math.ceil(alive(G).length*BAL.voteFrac))}표 이상)를 받으면 추방됩니다.</p><div class="tlist">${list.map(q=>`<button class="tbtn" data-id="${q.id}"><i style="background:${colOf(q.id)}"></i>${esc(q.name)}<small>${HK.role[q.id]==='spy'?'🕷️':HK.role[q.id]==='witch'?'✅':''}</small></button>`).join('')}</div><div class="acts"><button class="btn ghost f" data-id="-1">🤐 기권</button></div>`);
+function askVote(){return new Promise(res=>{const list=alive(G).filter(q=>q.id!==ME);ovOpen(`<h2>🗳️ 추방 투표</h2><p style="text-align:center">솥을 망친 첩자를 골라 주세요. 과반이 아니어도 가장 많은 표(동점 제외, ${Math.max(2,Math.ceil(alive(G).length*BAL.voteFrac))}표 이상)를 받으면 추방됩니다.</p><div class="tlist">${list.map(q=>`<button class="tbtn" data-id="${q.id}"><i style="background:${colOf(q.id)}"></i>${esc(q.name)}<small>${HK.role[q.id]==='spy'?'🕷️':HK.role[q.id]==='witch'?'✅':''}</small></button>`).join('')}</div><div class="acts"><button class="btn ghost f" data-id="-1">🤐 기권</button></div>`);
   $('ovBox').querySelectorAll('[data-id]').forEach(el=>el.onclick=()=>{ovClose();res(+el.dataset.id)})})}
- const votes=alive(G).map(p=>[p.id,p.human?mine:aiVote(G,p)]);
+async function vote(){const me=G.P[ME];let mine=-1;
+ if(NET)await netVotes();
+ else if(me.alive){mine=await askVote()}
+ const votes=alive(G).map(p=>[p.id,NET?(isH(p)?NET.votes[p.id]:aiVote(G,p)):p.human?mine:aiVote(G,p)]);
  const cnt=new Map();for(const a of G.agit)if(G.P[a.t].alive)cnt.set(a.t,(cnt.get(a.t)||0)+1);
  chatLine(0,'🗳️ 투표 결과','sys');
  for(const [v,t] of votes){if(t<0)continue;cnt.set(t,(cnt.get(t)||0)+1)}
@@ -1146,15 +1160,15 @@ async function vote(){const me=G.P[0];let mine=-1;
  for(const [t,n] of sorted){chatLine(0,`${nameOf(t)} — ${n}표 (${votes.filter(x=>x[1]===t).map(x=>nameOf(x[0])).join(', ')||'선동'})`,'sys');SFX.tick();await wait(650)}
  const abst=votes.filter(x=>x[1]<0).length;if(abst)chatLine(0,`기권 ${abst}명`,'sys');
  const T=resolveVote(G,votes);await wait(900);
- if(T.out>=0){const b=G.P[T.out];lookAt(T.out);await wait(500);if(b.id!==0)await poof(b.id);refreshLabels();
-  const msg=b.human?`당신이 추방되었습니다! (${b.spy?'🕷️ 첩자':'🧙 선량한 마녀'})`:(b.spy?`🕷️ ${b.name}은(는) 첩자였다!`:`🧙 ${b.name}은(는) 선량한 마녀였다…`);chatLine(0,msg,'sys');banner(b.spy?'🕷️ 첩자 적발!':'😢 무고한 추방',b.human?'당신이 추방되었습니다':`${b.name}은(는) ${b.spy?'첩자였다':'선량한 마녀였다'}`,2200);
-  log(msg,'sys');if(b.human){renderHand();await ask('💀 추방되었습니다',`<p style="text-align:center">이제부터는 관전합니다. 팀이 이기면 승리 점수는 그대로 받아요.</p>`,[['계속 지켜보기','ok','go']])}}
+ if(T.out>=0){const b=G.P[T.out];lookAt(T.out);await wait(500);if(b.id!==ME)await poof(b.id);refreshLabels();
+  const msg=b.id===ME?`당신이 추방되었습니다! (${b.spy?'🕷️ 첩자':'🧙 선량한 마녀'})`:(b.spy?`🕷️ ${b.name}은(는) 첩자였다!`:`🧙 ${b.name}은(는) 선량한 마녀였다…`);chatLine(0,msg,'sys');banner(b.spy?'🕷️ 첩자 적발!':'😢 무고한 추방',b.id===ME?'당신이 추방되었습니다':`${b.name}은(는) ${b.spy?'첩자였다':'선량한 마녀였다'}`,2200);
+  log(msg,'sys');if(NET&&b.id===ME)renderHand();else if(b.human){renderHand();await ask('💀 추방되었습니다',`<p style="text-align:center">이제부터는 관전합니다. 팀이 이기면 승리 점수는 그대로 받아요.</p>`,[['계속 지켜보기','ok','go']])}}
  else{chatLine(0,'의견이 모이지 않아 아무도 추방되지 않았다.','sys');banner('🤷 추방 없음','표가 갈렸다',1600)}
  await wait(1800);refreshHUD();
 }
 
 /* ===== 결과 ===== */
-function showResult(){const me=G.P[0];const S=scoreOf(G,me);const secs=Math.round((Date.now()-START)/1000);const D=DIFFS[G.diff];
+function showResult(){const me=G.P[ME];const S=scoreOf(G,me);const secs=Math.round((Date.now()-START)/1000);const D=DIFFS[G.diff];
  const team=me.spy?'spy':'witch';const win=G.over.team===team;(win?SFX.win:SFX.lose)();refreshLabels();
  const d=new Date();const date=''+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');const nonce=Math.random().toString(36).slice(2,8);
  const payload=['1',me.name,G.n,G.diff,S.role,S.win,G.ok,G.fail,me.hits,me.miss,me.alive?1:0,S.cp,secs,date,nonce,S.score].join('~');
@@ -1176,9 +1190,9 @@ function copyRec(s){const done=()=>{$('bCopy').textContent='✅ 복사 완료! �
  if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(s).then(done,fb);else fb()}
 
 /* ===== 수첩·규칙 ===== */
-function openNotes(){if(!G){return}const me=G.P[0];
- const ids=Object.keys(HK.role).map(Number);const mates=me.spy?G.P.filter(p=>p.spy&&p.id!==0).map(p=>p.name).join(', '):'';
- const known=ids.filter(i=>i!==0).map(i=>`<div class="it">${HK.role[i]==='spy'?'🕷️':'✅'} ${esc(nameOf(i))} — ${HK.role[i]==='spy'?'첩자':'선량한 마녀'}</div>`).join('')||'<div class="it">아직 확실히 아는 정체가 없어요.</div>';
+function openNotes(){if(!G){return}const me=G.P[ME];
+ const ids=Object.keys(HK.role).map(Number);const mates=me.spy?G.P.filter(p=>p.spy&&p.id!==ME).map(p=>p.name).join(', '):'';
+ const known=ids.filter(i=>i!==ME).map(i=>`<div class="it">${HK.role[i]==='spy'?'🕷️':'✅'} ${esc(nameOf(i))} — ${HK.role[i]==='spy'?'첩자':'선량한 마녀'}</div>`).join('')||'<div class="it">아직 확실히 아는 정체가 없어요.</div>';
  const sp=HK.spoon.map(s=>`<div class="it">👅 ${s.r}번째 솥: 위장 ${s.count}개${s.win?` · ${s.win[0]+1}~${s.win[1]+1}번째 칸`:''}</div>`).join('');
  const hist=G.hist.map(h=>`<div class="it">${h.ok?'🍲':'☠️'} ${h.round}번째 솥 ${h.pct}% · 정체불명 반응 ${h.anom}회</div>`).join('');
  const vh=G.votesHist.map(v=>`<div class="it">🗳️ ${v.r}번째 재판: ${v.out>=0?esc(nameOf(v.out))+' 추방 ('+(G.P[v.out].spy?'첩자':'마녀')+')':'추방 없음'}</div>`).join('');
@@ -1219,20 +1233,77 @@ function segs(){
  $('segR').querySelectorAll('button').forEach(b=>b.onclick=()=>{SET.r=b.dataset.v;LS.set('wc_r',SET.r);segs()});
  $('segM').querySelectorAll('button').forEach(b=>b.onclick=()=>{SET.m=b.dataset.v;LS.set('wc_mode',SET.m);segs()});
 }
-async function startGame(o){OPT=o;auInit();MODE=SET.m;PAUSED=false;HOLD=0;RUNTO=false;PW=[];pbarHide();pBtn(false);$('labels').style.display='';G=newGame(o);resetHK();for(const p of G.P)if(p.spy&&G.P[0].spy)HK.role[p.id]='spy';LOG=[];FULLLOG=[];$('logBox').innerHTML='';SEL=null;HT=null;BUSY=false;
+async function startGame(o){OPT=o;auInit();MODE=SET.m;PAUSED=false;HOLD=0;RUNTO=false;PW=[];pbarHide();pBtn(false);$('labels').style.display='';G=newGame(o);resetHK();for(const p of G.P)if(p.spy&&G.P[ME].spy)HK.role[p.id]='spy';LOG=[];FULLLOG=[];$('logBox').innerHTML='';SEL=null;HT=null;BUSY=false;
  buildWitches();refreshHUD();renderHand();$('sTitle').classList.remove('on');PHASE='intro';START=Date.now();lookPot();
- const me=G.P[0];const mates=G.P.filter(p=>p.spy&&p.id!==0).map(p=>p.name);
+ const me=G.P[ME];const mates=G.P.filter(p=>p.spy&&p.id!==ME).map(p=>p.name);
  await ask(me.spy?'🕷️ 당신은 첩자 마녀':'🧙 당신은 선량한 마녀',me.spy?`<p style="text-align:center">동료 첩자: <b style="color:#ff9ab0">${mates.map(esc).join(', ')}</b></p><p>위장 재료로 몰래 스프를 망치세요. 단, 너무 티 나면 재판에서 추방돼요! 스프 3솥을 망치면 승리.</p>`:`<p>마녀들 사이에 <b style="color:#ff9ab0">첩자 ${BAL.spy(G.n)}명</b>이 숨어 있어요. 재료 반응을 잘 읽어 스프를 완성하고, 정체불명의 반응을 추적해 첩자를 찾아내세요! 스프 3솥 성공이면 승리.</p>`,[['🥘 시작!','ok','go']]);
  await tip('start');
  runGame();
 }
 $('bStart').onclick=()=>{const nm=($('iName').value||'').trim().replace(/[~|]/g,'')||'이름없는 마녀';LS.set('wc_name',nm);startGame({n:SET.n,diff:SET.d,name:nm,role:SET.r})};
+/* ================= 친구 대전 =================
+   모두가 같은 난수열로 같은 판을 굴리고, 사람의 선택만 방장을 거쳐 같은 순서로 받는다. */
+async function netDecide(k,owner,o){const n=NET,v=await PT.decide(k+(n.seq++),owner,o);if(n!==NET)return HALT;SPD=n.sp*(G.P.some(p=>p.alive&&p.hum)?1:3)*(PT.behind()>1?3:1);if(window.__D)window.__D.push(JSON.stringify([k,owner,v,G.round,G.seq.length,G.T.tot,G.deck.length,G.P.map(p=>p.hand.length+(p.alive?'':'x')).join('')]));return v}
+const giveUp=p=>({ai:1,g:PT.gone(p.id)?1:0});
+function netTake(p,v){if(!v||!v.ai)return false;if(v.g&&p.hum){p.hum=false;log(`🤖 ${esc(p.name)} 자리를 AI가 이어받는다`,'sys');refreshLabels()}return true}
+function netAct(a){const r=NET&&NET.res;if(!r)return;NET.res=null;HT=null;SEL=null;$('detail').classList.remove('on');renderHand();r(a)}
+async function netTurn(p,st){const mine=p.id===ME;
+ if(st.bound){const fr=p.hand.find(c=>c.c==='free');let v='skip';
+  if(fr){v=await netDecide('bd',p.id,{local:()=>ask('⛓️ 속박 상태',`남은 속박 ${p.bound}턴. 해방의 열쇠로 풀 수 있어요.`,[['🗝️ 열쇠 사용','free','go'],['건너뛰기','skip','ghost']]),cancel:ovClose,ai:()=>giveUp(p),ms:25000});if(netTake(p,v))v='free'}
+  if(v==='free'){const R=useFn(G,p,fr,p.id);await showFn(p.id,R)}else{skipBound(G,p);log(`⛓️ ${esc(nameOf(p.id))}${mine?'는':'은(는)'} 속박되어 차례를 건너뛰었다`,'sys',p.id);await wait(900);return}}
+ if(mine){lookDown();SFX.ping();banner('👉 당신의 차례',G.fnUsed?'재료를 넣으세요':'기능 카드 1장 + 재료 1개',1300)}
+ let need=1,g=0;
+ while(need>0&&!potFull(G)&&g++<8){
+  const a=await netDecide('tn',p.id,{local:()=>new Promise(res=>{NET.res=res;HT={need,res:()=>{}};renderHand();showDetail()}),cancel:()=>{NET.res=null;HT=null;SEL=null;$('detail').classList.remove('on');ovClose();renderHand()},ai:()=>giveUp(p),ms:60000});
+  if(netTake(p,a)){if(!G.fnUsed){const f=aiChooseFn(G,p);if(f){const R=useFn(G,p,f.card,f.t);await showFn(p.id,R);if(f.card.c==='double')need++;await wait(600)}}
+   while(need>0&&!potFull(G)){need--;await netPut(p,aiChooseIng(G,p)||mk('plain'))}break}
+  if(a.fn){const c=p.hand.find(x=>x.u===a.fn);if(!c||G.fnUsed)continue;const R=useFn(G,p,c,a.t==null?null:a.t);await showFn(p.id,R);if(c.c==='double'&&G.seq.length<G.C)need++;if(mine)lookDown()}
+  else if(a.put){const c=a.put==='plain'?mk('plain'):ingCards(p).find(x=>x.u===a.put);if(!c)continue;need--;await netPut(p,c)}}
+ if(mine)renderHand()}
+async function netPut(p,c){if(p.id===ME)renderHand();await throwAnim(p.id,c);const R=playIng(G,p,c);if(R){await showIng(p.id,R);await wait(500+Math.min(3,R.evP.length)*300)}}
+async function netInfo(title,html,sec,label){let s=sec;ovOpen(`<h2>${title}</h2>${html}<p id="nCnt" style="text-align:center;color:#ffd479;font-weight:800"></p>`);const f=()=>{const e=$('nCnt');if(e)e.textContent=`${label} ${Math.max(0,s--)}초`};f();const iv=setInterval(f,1000);
+ await netDecide('nx',-1,{ai:()=>new Promise(r=>setTimeout(()=>r(1),sec*1000)),quiet:true});clearInterval(iv);if($('nCnt'))ovClose()}
+/* 재판 발언: 요청을 방장이 모아 한 줄씩 순서를 정해 준다 */
+function netSpeakReq(m,o){if(!NET||!NET.cnt)return;if((NET.cnt[o]=(NET.cnt[o]||0)+1)>2||!G.P[o].alive)return;NET.q.push({o,type:m.type,j:m.j,k:m.k})}
+function netNext(){if(!NET.tE)NET.tE=Date.now()+45000;clearInterval(NET.iv);return new Promise(r=>{const n=NET;n.iv=setInterval(()=>{if(n!==NET){clearInterval(n.iv);return}
+  if(n.q.length){clearInterval(n.iv);r(n.q.shift())}else if(Date.now()>n.tE||G.P.every(p=>!p.alive||!p.hum||PT.gone(p.id)||n.rdy[p.id])){clearInterval(n.iv);r({go:1})}},140)})}
+async function netTalk(){const n=NET;n.q=[];n.rdy={};n.cnt={};n.tE=0;n.iRdy=false;n.talkOn=true;n.talkEnd=Date.now()+45000;chatLine(0,'이제 사람 마녀들의 시간! 한 사람이 2번까지 발언할 수 있다. 다 말했으면 🗳️ 투표 준비.','sys');councilActs('talk');const iv=setInterval(()=>{if(n!==NET||!n.talkOn){clearInterval(iv);return}updCSub()},500);
+ for(let k=0;k<30;k++){const e=await netDecide('cs',-1,{ai:netNext,quiet:true});if(e.go)break;const o=e.o,q=e.j!=null?G.P[e.j]:null;let text;
+  if(e.type==='claim')text=e.k?`확실해. ${q.name}은(는) 첩자야! 내가 직접 확인했어.`:`${q.name}은(는) 첩자야. 내가 장담해!`;
+  else if(e.type==='accuse')text=pick([`${q.name}이(가) 수상해. 반응이 이상할 때마다 근처에 있었어.`,`${q.name}, 아까 그 재료는 왜 넣은 거야?`,`나는 ${q.name}을(를) 의심해.`]);
+  else text=pick(['난 진짜 마녀야. 솥을 살리려고 애쓰고 있어.','나를 의심하지 마. 내 재료를 다시 봐.','억울해! 난 첩자가 아니야.']);
+  const ML={o,type:e.type,j:e.j};chatLine(o,text,null,ML);noteAcc(ML);speakEffect(G,o,e.type,e.j,e.type==='claim'?1:1.3);if(o!==ME)say(o,text,3000);
+  if(q&&q.alive&&!isH(q)){await wait(700);const rep=q.spy?pick(['무슨 소리야! 증거 있어?','날 몰아가는 게 더 수상한데?','억지 부리지 마!']):pick(['내가? 말도 안 돼!','나는 솥을 살리려 했다고!','차라리 다른 마녀를 봐!']);const RL={o:q.id,type:'defend'};chatLine(q.id,rep,null,RL);noteAcc(RL);speakEffect(G,q.id,'defend')}
+  refreshLabels();councilActs('talk')}
+ n.talkOn=false;clearInterval(iv)}
+async function netVotes(){const hs=alive(G).filter(p=>p.hum);NET.votes={};const vs=await Promise.all(hs.map(p=>netDecide('vo',p.id,{local:askVote,cancel:ovClose,ai:()=>PT.gone(p.id)?giveUp(p):-1,ms:30000})));hs.forEach((p,i)=>{if(!netTake(p,vs[i]))NET.votes[p.id]=vs[i]});hs.forEach(p=>{if(p.hum&&NET.votes[p.id]==null)NET.votes[p.id]=-1})}
+async function netGame(o){auInit();const st=o.settings;NET={nh:o.seats.length,seq:0,sp:st.sp||1,res:null,votes:{},talkOn:false};ME=o.me;UID=1;MODE='auto';PAUSED=false;HOLD=0;RUNTO=false;PW=[];pbarHide();pBtn(false);ovClose();$('council').classList.remove('on');$('sRes').classList.remove('on');$('detail').classList.remove('on');$('labels').style.display='';SPD=NET.sp;$('spd').style.display='none';$('bPause').textContent='🚪';
+ G=newGame({n:Math.max(st.n||8,NET.nh),diff:st.d|0,headless:true});G.headless=false;G.P.forEach((p,i)=>{p.hum=i<NET.nh;if(p.hum)p.name=o.seats[i].name;p.human=false});resetHK();for(const p of G.P)if(p.spy&&G.P[ME].spy)HK.role[p.id]='spy';LOG=[];FULLLOG=[];$('logBox').innerHTML='';SEL=null;HT=null;BUSY=false;
+ buildWitches();refreshHUD();renderHand();$('sTitle').classList.remove('on');PHASE='intro';START=Date.now();lookPot();
+ const me=G.P[ME],mates=G.P.filter(p=>p.spy&&p.id!==ME).map(p=>p.name);
+ await netInfo(me.spy?'🕷️ 당신은 첩자 마녀':'🧙 당신은 선량한 마녀',me.spy?`<p style="text-align:center">동료 첩자: <b style="color:#ff9ab0">${mates.map(esc).join(', ')}</b></p><p>위장 재료로 몰래 스프를 망치세요. 단, 너무 티 나면 재판에서 추방돼요! 스프 3솥을 망치면 승리.</p>`:`<p>마녀들 사이에 <b style="color:#ff9ab0">첩자 ${BAL.spy(G.n)}명</b>이 숨어 있어요. 사람도 AI도 첩자일 수 있어요. 재료 반응을 잘 읽어 스프를 완성하고, 정체불명의 반응을 추적해 첩자를 찾아내세요! 스프 3솥 성공이면 승리.</p>`,10,'시작까지');
+ runGame()}
+function netFinal(){const me=G.P[ME],team=me.spy?'spy':'witch',win=G.over.team===team,secs=Math.round((Date.now()-START)/1000),pt=Math.floor(secs/60)+'분 '+(secs%60)+'초',S=scoreOf(G,me);(win?SFX.win:SFX.lose)();refreshLabels();
+ PT.gameOver({res:win?'W':'L',ai:G.n-NET.nh,why:(G.over.team==='witch'?'마녀 팀':'첩자 팀')+' 승리 — '+G.over.why,big:me.spy?'🕷️ 첩자 마녀':'🧙 선량한 마녀',
+  table:G.P.map((p,i)=>[p.spy?'🕷️ 첩자':'🧙 마녀',(i<NET.nh?'👤 ':'🤖 ')+p.name,(p.alive?'생존':'💀 추방')+' · 적중 '+p.hits,i===ME]),
+  rows:[['스프','성공 '+G.ok+' · 실패 '+G.fail],['투표','적중 '+me.hits+' · 오판 '+me.miss],['생존',me.alive?'생존':'추방됨'],['플레이 시간',pt]],
+  lines:['🎭 역할: '+(me.spy?'🕷️ 첩자 마녀':'🧙 선량한 마녀'),'🍲 스프: 성공 '+G.ok+' · 실패 '+G.fail,'🗳️ 투표: 적중 '+me.hits+' · 오판 '+me.miss+' · '+(me.alive?'끝까지 생존':'추방됨'),'⌛ 플레이 시간: '+pt],
+  stats:{n:G.n,r:S.role,w:S.win,ok:G.ok,f:G.fail,h:me.hits,m:me.miss,a:me.alive?1:0,t:secs,e:G.hist.length}})}
+function netHome(){if(NET)clearInterval(NET.iv);NET=null;ME=0;SPD=SPDS.includes(+LS.get('wc_spd',1))?+LS.get('wc_spd',1):1;$('spd').style.display='';pBtn(false);ovClose();$('council').classList.remove('on');$('detail').classList.remove('on');$('sRes').classList.remove('on');TW.length=0;G=newGame({n:10,diff:1,headless:true});resetHK();buildWitches();G.round=1;PHASE='title';$('labels').style.display='none';$('sTitle').classList.add('on')}
+$('bNet').onclick=()=>{auInit();PT.open()};
+PT.init({game:'witch',title:'마녀솥 회합',emoji:'🥘',url:'https://chillermaster.github.io/flashgame/witch-cauldron.html',verify:VERIFY_URL,salt:'WITCH-CAULDRON-PARTY|LUCA|2026#e3b8',codeKey:'PTWITCH',max:12,
+ name:()=>$('iName').value,setName:v=>{$('iName').value=v;LS.set('wc_name',v)},
+ options:[{key:'n',label:'인원 (빈자리는 AI)',items:[8,9,10,11,12].map(n=>({v:n,t:n+'인'})),def:8},{key:'d',label:'난이도',items:DIFFS.map((d,i)=>({v:i,t:d.e+' '+d.n})),def:1},{key:'sp',label:'진행 속도',items:[{v:1,t:'보통'},{v:1.6,t:'빠르게'},{v:2.2,t:'아주 빠르게'}],def:1.6}],
+ fill:(n,s)=>{const t=Math.max(n,s.n||8);return '사람 '+n+'명'+(t>n?' + AI '+(t-n)+'명':'')+' · 첩자 '+BAL.spy(t)+'명'},
+ notes:['역할과 카드는 무작위이고 서로에게 비밀입니다. 화면을 보여 주지 마세요!','내 차례는 60초, 투표는 30초입니다. 넘기면 AI가 대신 하거나 기권합니다.','재판에서는 AI 발언이 끝난 뒤 사람들이 45초 동안 발언합니다.'],
+ onStart:o=>{netGame(o)},onMsg:(d,f)=>{if(!NET||!PT.isHost)return;if(d.t==='sp')netSpeakReq(d,f);else if(d.t==='rv'&&NET.rdy)NET.rdy[f]=1},onExit:netHome});
+window.__WC={get G(){return G},get NET(){return NET},get ME(){return ME},get PHASE(){return PHASE},netAct,ingCards,fnUsable,aiChooseIng,aiVote,humanSpeak,own(f){NET.own=1;try{return f()}finally{NET.own=0}}};
 $('bRules').onclick=()=>openRules();$('bRules2').onclick=()=>openRules();$('bNotes').onclick=openNotes;$('logBox').onclick=openNotes;
 $('bPause').onclick=togglePause;$('bBoard').onclick=()=>openBoard();
 $('labels').addEventListener('click',e=>{const lb=e.target.closest('.lb');if(lb&&G&&PHASE!=='title'&&PHASE!=='intro')showWitch(+lb.id.slice(2))});
-$('roleChip').onclick=()=>{if(!G||PHASE==='title')return;HOLD=1;const me=G.P[0];const mates=G.P.filter(p=>p.spy&&p.id!==0).map(p=>p.name);ask(me.spy?'🕷️ 첩자 마녀':'🧙 선량한 마녀',me.spy?`동료 첩자: ${mates.map(esc).join(', ')}`:`첩자 ${BAL.spy(G.n)}명이 숨어 있어요.`,[['확인','ok','go']])};
+$('roleChip').onclick=()=>{if(!G||PHASE==='title')return;HOLD=1;const me=G.P[ME];const mates=G.P.filter(p=>p.spy&&p.id!==ME).map(p=>p.name);ask(me.spy?'🕷️ 첩자 마녀':'🧙 선량한 마녀',me.spy?`동료 첩자: ${mates.map(esc).join(', ')}`:`첩자 ${BAL.spy(G.n)}명이 숨어 있어요.`,[['확인','ok','go']])};
 const spdTxt=()=>SPD===.6?'🐢':SPD+'×';
-$('spd').onclick=()=>{SPD=SPDS[(SPDS.indexOf(SPD)+1)%SPDS.length];LS.set('wc_spd',SPD);$('spd').textContent=spdTxt();banner(SPD===.6?'🐢 느리게':SPD===1?'보통 속도':SPD===2?'빠르게':'아주 빠르게','',800)};$('spd').textContent=spdTxt();
+$('spd').onclick=()=>{if(NET)return;SPD=SPDS[(SPDS.indexOf(SPD)+1)%SPDS.length];LS.set('wc_spd',SPD);$('spd').textContent=spdTxt();banner(SPD===.6?'🐢 느리게':SPD===1?'보통 속도':SPD===2?'빠르게':'아주 빠르게','',800)};$('spd').textContent=spdTxt();
 $('bMute').onclick=()=>{MUTE=!MUTE;LS.set('wc_mute',MUTE?1:0);$('bMute').textContent=MUTE?'🔇':'🔊'};$('bMute').textContent=MUTE?'🔇':'🔊';
 $('iName').value=LS.get('wc_name','');segs();
 init3D();

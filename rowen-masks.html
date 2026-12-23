@@ -300,6 +300,7 @@ button:disabled{opacity:.38;cursor:default}
   <div class="opts" id="cnts"></div>
   <div class="dd" id="cDesc"></div>
   <button class="big" id="startBtn">🕯 연회장 입장</button>
+  <button class="big" id="netBtn" style="background:linear-gradient(#7f8fe0,#4c5cb0);color:#fff;margin-top:8px">👥 친구들과 대전 (2~7명)</button>
   <div class="row2"><button id="rulesBtn">📖 규칙 보기</button><a id="vlink1" target="_blank" rel="noopener">🔎 점수검증기</a></div>
  </div></div>
 
@@ -328,13 +329,17 @@ button:disabled{opacity:.38;cursor:default}
  <div class="ov" id="helpOv"><div class="box"><h2>📖 황혼의 가면 규칙</h2><div class="help" id="helpBody"></div><button class="close" data-close="helpOv">닫기</button></div></div>
 </div>
 
+<script src="rowen-net.js"></script>
+<script src="rowen-party.js"></script>
 <script>
 (function(){
 'use strict';
 const VERIFY_URL='https://chillermaster.github.io/flashgame/rowen-masks-verify.html';
 const SALT='LUCA*ROWEN-MASK*2026*chillermaster';
 const $=id=>document.getElementById(id);
-const R=Math.random;
+let NET=null; /* 친구 대전: {nh,seq,res,gen} */
+const CR=Math.random,cpick=a=>a[Math.floor(CR()*a.length)];
+const R=()=>NET?PT.rand():Math.random();
 const rint=n=>Math.floor(R()*n);
 const pick=a=>a[rint(a.length)];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -479,7 +484,7 @@ function isEnemy(ar,br){if(ar==='U')return true;if(ar==='K'||ar==='L')return br=
 function cardTag(c){return SUITS[c.suit].s+RANKS[c.rank]+' '+CARD[c.k].n;}
 function fmtT(s){return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
 let yc=0;
-function sleep(ms){if(G.instant||G.sim){yc=(yc+1)%40;return yc===0?new Promise(r=>setTimeout(r,0)):Promise.resolve();}return new Promise(r=>setTimeout(r,ms/G.speed));}
+function sleep(ms){if(NET){const n=NET;return new Promise(r=>setTimeout(()=>{if(n===NET)r();},ms/(NET.sp*(G.players.some(p=>p.alive&&p.human)?1:3)*(PT.behind()>1?4:1))));}if(G.instant||G.sim){yc=(yc+1)%40;return yc===0?new Promise(r=>setTimeout(r,0)):Promise.resolve();}return new Promise(r=>setTimeout(r,ms/G.speed));}
 function log(txt,say){G.logs.push({t:txt,r:G.round,s:!!say});if(G.logs.length>400)G.logs.shift();}
 
 // ================= DECK =================
@@ -636,7 +641,7 @@ function aiTalk(p){
  else if(R()<a.deceit){for(const x of cand){const s=B[x.idx].L+B[x.idx].U*0.3;if(s>best){best=s;tgt=x;}}if(best<0.4)tgt=null;}
  if(tgt&&(a.lastAcc!==tgt.idx||R()<0.3)){
   a.lastAcc=tgt.idx;addEv(p,tgt,'accuse',0.3);say(p,fill(pick(r==='K'?L.accuseK:L.accuse),{t:tgt.name}));
-  if(!tgt.human&&R()<0.5&&!G.instant)setTimeout(()=>{if(tgt.alive)say(tgt,pick(L.accReply));},950/G.speed);
+  if(!tgt.human&&R()<0.5&&!G.instant)setTimeout(()=>{if(tgt.alive)say(tgt,cpick(L.accReply));},950/G.speed);
   return;
  }
  if(R()<0.25)say(p,pick(L.banter));
@@ -670,21 +675,21 @@ function say(p,txt,force){
  const now=Date.now();if(!force&&now-(p.lastSay||0)<1400)return;p.lastSay=now;
  log('💬 '+p.name+': “'+txt+'”',true);
  if(Scene.has(p))Scene.say(p,txt);
- const b=p.human?$('meBub'):document.querySelector('#seat'+p.idx+' .bub');if(!b)return;
+ const b=p===ME?$('meBub'):document.querySelector('#seat'+p.idx+' .bub');if(!b)return;
  b.textContent=txt;b.classList.add('on');clearTimeout(b._t);
  b._t=setTimeout(()=>b.classList.remove('on'),Math.max(1900,txt.length*95)/G.speed);
 }
 function appRect(){return $('app').getBoundingClientRect();}
-function posOf(p){const el=p?(p.human?$('meAv'):$('seat'+p.idx)):$('piles');if(!el)return{x:0,y:0};const r=el.getBoundingClientRect(),a=appRect();return{x:r.left+r.width/2-a.left,y:r.top+r.height/2-a.top};}
+function posOf(p){const el=p?(p===ME?$('meAv'):$('seat'+p.idx)):$('piles');if(!el)return{x:0,y:0};const r=el.getBoundingClientRect(),a=appRect();return{x:r.left+r.width/2-a.left,y:r.top+r.height/2-a.top};}
 function flyCard(a,b,c){
  if(G.instant||G.sim)return;
  const s=posOf(a),e=posOf(b);const f=document.createElement('div');f.className='fly '+CARD[c.k].t;f.textContent=CARD[c.k].i;
  f.style.left=(s.x-18)+'px';f.style.top=(s.y-25)+'px';f.style.transitionDuration=(0.42/G.speed)+'s';$('app').appendChild(f);
- requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.transform='translate('+(e.x-s.x)+'px,'+(e.y-s.y)+'px) rotate('+(R()*30-15)+'deg)';}));
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.transform='translate('+(e.x-s.x)+'px,'+(e.y-s.y)+'px) rotate('+(CR()*30-15)+'deg)';}));
  setTimeout(()=>{f.style.opacity='0';},480/G.speed);setTimeout(()=>f.remove(),800/G.speed+100);
 }
 function fxFloat(p,txt,color){if(G.instant||G.sim||Scene.has(p))return;const s=posOf(p);const f=document.createElement('div');f.className='flt';f.textContent=txt;f.style.color=color||'#fff';f.style.left=s.x+'px';f.style.top=(s.y-20)+'px';$('app').appendChild(f);setTimeout(()=>f.remove(),1100);}
-function fxHit(p){if(G.instant||G.sim)return;const el=p.human?$('meTop'):$('seat'+p.idx);if(el){el.classList.remove('hit');void el.offsetWidth;el.classList.add('hit');clearTimeout(el._h);el._h=setTimeout(()=>el.classList.remove('hit'),520);}if(Scene.has(p))Scene.hitReact(p);else fxFloat(p,'-1 ❤','#ff7b8a');SFX.hit();}
+function fxHit(p){if(G.instant||G.sim)return;const el=p===ME?$('meTop'):$('seat'+p.idx);if(el){el.classList.remove('hit');void el.offsetWidth;el.classList.add('hit');clearTimeout(el._h);el._h=setTimeout(()=>el.classList.remove('hit'),520);}if(Scene.has(p))Scene.hitReact(p);else fxFloat(p,'-1 ❤','#ff7b8a');SFX.hit();}
 function banner(t){if(G.instant||G.sim)return;const b=$('banner');b.textContent=t;b.classList.add('on');clearTimeout(b._t);b._t=setTimeout(()=>b.classList.remove('on'),1100/G.speed);}
 function setEvt(t){if(G.instant||G.sim)return;$('evt').textContent=t;}
 function cardHTML(c,cls){const K=CARD[c.k],S=SUITS[c.suit];return '<div class="card '+K.t+(cls?' '+cls:'')+'" data-id="'+c.id+'"><div class="cs" style="color:'+S.c+'">'+S.s+RANKS[c.rank]+'</div>'+(TYPE_NAME[K.t]?'<div class="ct">'+TYPE_NAME[K.t]+'</div>':'')+'<div class="ci">'+K.i+'</div><div class="cn">'+K.n+'</div></div>';}
@@ -776,7 +781,7 @@ function figSVG(id,wk){
 }
 const Scene={
  on:false,fast:false,figs:new Map(),lp:new Map(),mode:'all',left:null,right:null,crowd:null,
- want(...ps){if(G.instant||G.sim||this.mode==='off')return false;if(this.mode==='me')return ps.some(p=>p&&p.human);return true;},
+ want(...ps){if(G.instant||G.sim||this.mode==='off')return false;if(this.mode==='me')return ps.some(p=>p&&p===ME);return true;},
  has(p){return this.on&&!!p&&this.figs.has(p.idx);},
  ss(ms){return sleep(this.fast?ms*0.25:ms);},
  W(){return $('scStage').clientWidth;},H(){return $('scStage').clientHeight;},
@@ -831,7 +836,7 @@ const Scene={
   const b=this.body(p);if(!b)return;b.classList.remove('hurt');void b.offsetWidth;b.classList.add('hurt');clearTimeout(b._h);b._h=setTimeout(()=>b.classList.remove('hurt'),480);
   const q=this.pt(p,'mid');this.fx('hitfx',q.x,q.y);this.pop(p,'1','',true);this.refresh();
  },
- sparkles(p,color,n){const f=this.figs.get(p.idx);if(!f)return;const q=this.pt(p,'mid');for(let i=0;i<n;i++){const e=this.fx('spk',q.x+(R()-0.5)*f.h*0.65,q.y+(R()-0.1)*f.h*0.45,'✦',1500);e.style.color=color;e.style.animationDelay=(i*0.07)+'s';}},
+ sparkles(p,color,n){const f=this.figs.get(p.idx);if(!f)return;const q=this.pt(p,'mid');for(let i=0;i<n;i++){const e=this.fx('spk',q.x+(CR()-0.5)*f.h*0.65,q.y+(CR()-0.1)*f.h*0.45,'✦',1500);e.style.color=color;e.style.animationDelay=(i*0.07)+'s';}},
  healReact(p,n,label){const b=this.body(p);if(!b)return;b.classList.add('glow');setTimeout(()=>b.classList.remove('glow'),950);this.sparkles(p,'#9effc0',8);this.pop(p,label||('+'+n),'heal');this.refresh();},
  async ko(p){const b=this.body(p);if(!b)return;b.classList.remove('hurt');b.classList.add('ko');this.pop(p,'KO','ko');this.refresh();await this.ss(700);},
  guardFx(b,how){
@@ -858,7 +863,7 @@ const Scene={
  },
  async lightning(b){
   const e=this.pt(b,'mid'),W=this.W(),H=this.H();let pts='';const segs=7;
-  for(let i=0;i<=segs;i++){const y=-20+(e.y+20)*i/segs;const x=e.x+(i&&i<segs?(R()-0.5)*30:0);pts+=x.toFixed(1)+','+y.toFixed(1)+' ';}
+  for(let i=0;i<=segs;i++){const y=-20+(e.y+20)*i/segs;const x=e.x+(i&&i<segs?(CR()-0.5)*30:0);pts+=x.toFixed(1)+','+y.toFixed(1)+' ';}
   this.fx('ltn',0,0,'<svg width="'+W+'" height="'+H+'" style="overflow:visible;display:block"><polyline points="'+pts+'" fill="none" stroke="#fff7b0" stroke-width="4.5" stroke-linejoin="round" style="filter:drop-shadow(0 0 7px #ffe65a)"/></svg>',600);
   this.flash();tone(1400,.15,'sawtooth',.05,300);await this.ss(260);
  },
@@ -892,7 +897,7 @@ const Scene={
  async cast(p,kind){
   const b=this.body(p);if(!b)return;b.classList.add('raise','glow2');await this.ss(300);
   const W=this.W(),H=this.H();
-  if(kind==='volley'){for(let i=0;i<18;i++){const e=this.fx('rain',W*(0.46+R()*0.5),H*(0.08+R()*0.62));e.style.animationDelay=(i*0.03)+'s';}SFX.slash();}
+  if(kind==='volley'){for(let i=0;i<18;i++){const e=this.fx('rain',W*(0.46+CR()*0.5),H*(0.08+CR()*0.62));e.style.animationDelay=(i*0.03)+'s';}SFX.slash();}
   else{for(let i=0;i<3;i++){const e=this.fx('wolf',W*0.4,H*(0.38+i*0.18),'🐺');e.style.animationDelay=(i*0.12)+'s';}tone(110,.5,'sawtooth',.08,70);}
   await this.ss(700);b.classList.remove('raise','glow2');
  },
@@ -952,13 +957,13 @@ async function kill(t,src){
   if(en)src.kills.e++;else src.kills.f++;
   if(t.role==='R'&&src.alive){drawTo(src,3);log('🎁 '+src.name+' — 사도 처치 보상으로 카드 3장');}
   else if(t.role==='L'&&src.alive&&src.role!=='K'){drawTo(src,2);log('🎁 '+src.name+' — 근위기사 처치 보상으로 카드 2장');}
-  if(src.role==='K'&&t.role==='L'){const l2=src.hand.concat(src.eq);src.hand=[];src.eq=[];l2.forEach(toDisc);log('⚖️ 국왕이 근위기사를 베어 모든 카드를 잃습니다');if(!src.human)setTimeout(()=>say(src,pick(L.kingKillsL),true),900/G.speed);}
-  else if(en&&!src.human&&R()<0.6)setTimeout(()=>say(src,pick(t.role==='K'&&src.role==='R'?L.killKing:L.killEnemy)),900/G.speed);
+  if(src.role==='K'&&t.role==='L'){const l2=src.hand.concat(src.eq);src.hand=[];src.eq=[];l2.forEach(toDisc);log('⚖️ 국왕이 근위기사를 베어 모든 카드를 잃습니다');if(!src.human)setTimeout(()=>say(src,cpick(L.kingKillsL),true),900/G.speed);}
+  else if(en&&!src.human&&R()<0.6)setTimeout(()=>say(src,cpick(t.role==='K'&&src.role==='R'?L.killKing:L.killEnemy)),900/G.speed);
  }
  render();
  await showReveal(t);
  checkWin();
- if(t.human&&!G.over)await humanDied();
+ if(t.human&&!G.over&&!NET)await humanDied();
 }
 function checkWin(){
  if(G.over)return;
@@ -976,7 +981,8 @@ async function defend(t,src,need,kind){
  const rem=need-got;
  const cards=t.hand.filter(c=>isDodgeCard(t,c));
  if(cards.length<rem)return false;
- if(t.human&&!G.instant){if(!await askDefend(t,src,rem,kind,cards.length))return false;}
+ if(NET&&t.human){const v=await netDecide('df',t.idx,{local:()=>askDefend(t,src,rem,kind,cards.length),cancel:closeAsk,ai:()=>netGiveUp(t),ms:20000});if(!netTake(t,v)&&!v)return false;}
+ else if(t.human&&!G.instant){if(!await askDefend(t,src,rem,kind,cards.length))return false;}
  cards.sort((x,y)=>(x.k==='shield'?0:1)-(y.k==='shield'?0:1));
  let usedStrike=false;
  for(let i=0;i<rem;i++){if(cards[i].k!=='shield')usedStrike=true;takeFromHand(t,cards[i]);toDisc(cards[i]);}
@@ -989,7 +995,8 @@ async function defend(t,src,need,kind){
 async function respondStrike(x,vs,kind){
  const cards=x.hand.filter(c=>isStrikeCard(x,c));
  if(!cards.length)return false;
- if(x.human&&!G.instant){if(!await askStrike(x,vs,kind,cards.length))return false;}
+ if(NET&&x.human){const v=await netDecide('st',x.idx,{local:()=>askStrike(x,vs,kind,cards.length),cancel:closeAsk,ai:()=>netGiveUp(x),ms:20000});if(!netTake(x,v)&&!v)return false;}
+ else if(x.human&&!G.instant){if(!await askStrike(x,vs,kind,cards.length))return false;}
  else if(!x.human&&kind==='duel'&&x.role==='L'&&vs.role==='K'&&R()<0.75)return false;
  cards.sort((a,b)=>(a.k==='strike'?0:1)-(b.k==='strike'?0:1));
  const c=cards[0];takeFromHand(x,c);toDisc(c);
@@ -1007,7 +1014,7 @@ function afterHostile(a,t){
  }
  if(t.role==='K'&&a.role!=='K'&&R()<0.45){
   const ds=G.players.filter(x=>x.alive&&!x.human&&x!==a&&x!==t&&(x.role==='L'||(x.role==='U'&&x.ai.mode==='mask')||(x.role==='R'&&x.ai.mode==='cover'&&R()<0.5)));
-  if(ds.length){const x=pick(ds);setTimeout(()=>say(x,fill(pick(L.kingAtk),{a:a.name})),800/G.speed);}
+  if(ds.length){const x=pick(ds);setTimeout(()=>say(x,fill(cpick(L.kingAtk),{a:a.name})),800/G.speed);}
  }
 }
 function atkSpeech(p,t){
@@ -1025,11 +1032,12 @@ async function doPray(p,cs){
 }
 async function stealOrGust(p,t,c,mode){
  if(t.hand.length+t.eq.length===0)return;
- let ch=p.human&&!G.instant?await askPick(t,mode):aiPickFrom(p,t);
+ let ch;if(NET&&p.human){const v=await netDecide('pk',p.idx,{local:async()=>{const q=await askPick(t,mode);return{from:q.from,id:q.card?q.card.id:0};},cancel:closeAsk,ai:()=>netGiveUp(p),ms:25000});ch=netTake(p,v)?aiPickFrom(p,t):v.from==='hand'?{from:'hand'}:{from:'eq',card:t.eq.find(c=>c.id===v.id)};}
+ else ch=p.human&&!G.instant?await askPick(t,mode):aiPickFrom(p,t);
  if(!ch)return;
  let got;
  if(ch.from==='hand'){got=t.hand[rint(t.hand.length)];takeFromHand(t,got);}
- else{got=ch.card;const i=t.eq.indexOf(got);if(i<0)return;t.eq.splice(i,1);}
+ else{got=ch.card;const i=got?t.eq.indexOf(got):-1;if(i<0)return;t.eq.splice(i,1);}
  const helpful=ch.from==='eq'&&(got.k==='jail'||got.k==='rune');
  if(!helpful)addEv(p,t,mode,mode==='steal'?0.45:0.5);
  if(mode==='steal'){p.hand.push(got);log('🫳 '+p.name+' → '+t.name+' 카드 빼앗음'+(ch.from==='eq'?' ('+CARD[got.k].i+' '+CARD[got.k].n+')':' (손패)'));flyCard(t,p,got);}
@@ -1117,7 +1125,7 @@ async function playCard(p,c,t,asStrike){
 // ================= TURN LOOP =================
 async function playTurn(p){
  G.cur=p;G.strikesUsed=0;G.talked=false;
- render();banner(p.human?'🕯 당신의 차례':'▶ '+p.name+'의 차례');SFX.turn();
+ render();banner(p===ME?'🕯 당신의 차례':'▶ '+p.name+'의 차례');SFX.turn();
  await sleep(520);
  const rune=p.eq.find(c=>c.k==='rune');
  if(rune){
@@ -1136,10 +1144,11 @@ async function playTurn(p){
  if(p.hero.id==='star'){const c2=p.hand[p.hand.length-1];if(c2&&p.hand.length-n0===2&&(c2.suit===0||c2.suit===1)){drawTo(p,1);log('🔮 '+p.name+' 별의 계시 — 1장 더');fxFloat(p,'🔮 +1장','#c9b4ff');}}
  log('🂠 '+p.name+' 카드 '+(p.hand.length-n0)+'장 뽑음');
  render();await sleep(260);
- if(p.human&&!G.instant)await humanPhase(p);else if(p.human)await autoPhase(p);else await aiPhase(p);
+ if(NET&&p.human)await netPhase(p);
+ else if(p.human&&!G.instant)await humanPhase(p);else if(p.human)await autoPhase(p);else await aiPhase(p);
  if(!p.alive||G.over)return;
  const ex=p.hand.length-Math.max(0,p.hp);
- if(ex>0){if(p.human&&!G.instant)await humanDiscard(p,ex);else aiDiscard(p,ex);}
+ if(ex>0){if(NET&&p.human)await netDiscard(p,ex);else if(p.human&&!G.instant)await humanDiscard(p,ex);else aiDiscard(p,ex);}
  render();
 }
 async function autoPhase(p){} // 사람 차례가 건너뛰기 모드일 때(사망 후엔 차례 없음)
@@ -1155,6 +1164,7 @@ async function gameLoop(){
   G.turn=nx;
   if(G.round>60){G.over=true;G.capped=true;G.winner=G.king.alive?'K':'R';log('🌅 새벽이 밝아 연회가 끝났습니다');}
  }
+ if(NET){netFinal();return;}
  if(!G.sim)showResult();
 }
 
@@ -1194,6 +1204,56 @@ async function humanDied(){
  if(v==='skip')G.instant=true;
 }
 function selCard(){return G.sel==null?null:ME.hand.find(c=>c.id===G.sel)||null;}
+/* ----- 친구 대전: 사람의 선택은 방장을 거쳐 모두에게 같은 순서로 도착한다 ----- */
+async function netDecide(k,owner,o){const n=NET,v=await PT.decide(k+(n.seq++),owner,o);if(n!==NET)return new Promise(()=>{});if(window.__D)window.__D.push(JSON.stringify([k,owner,v,G.round,G.deck.length,G.players.map(p=>p.hp+'/'+p.hand.length+'/'+p.eq.length).join(' ')]));return v;}
+function netGiveUp(p){return{ai:1,g:PT.gone(p.idx)?1:0};}
+/* AI가 이어받을 때: 모두가 같은 순간에 바꾼다 */
+function netTake(p,v){if(!v||!v.ai)return false;if(!p.ai)p.ai=mkAI(p);if(v.g&&p.human){p.human=false;log('🤖 '+p.name+' 자리를 AI가 이어받습니다');}return true;}
+function closeAsk(){$('pWrap').classList.remove('on');}
+function netAct(a){const r=NET&&NET.res;if(!r)return;NET.res=null;G.sel=null;G.phase='idle';G.endTurn=null;G.marks=new Set();render();r(a);}
+async function netPhase(p){
+ for(let k=0;k<40&&p.alive&&!G.over;k++){
+  const a=await netDecide('ac',p.idx,{local:()=>new Promise(res=>{NET.res=res;G.phase='play';G.busy=false;G.sel=null;G.endTurn=()=>netAct({end:1});render();}),
+   cancel:()=>{NET.res=null;G.phase='idle';G.endTurn=null;G.busy=false;G.sel=null;closeAsk();render();},ai:()=>netGiveUp(p),ms:50000});
+  if(netTake(p,a)){await aiPhase(p);return;}
+  if(a.end)return;
+  if(a.u){const c=p.hand.find(x=>x.id===a.u);if(c)await playCard(p,c,a.t==null?null:G.players[a.t],!!a.as);}
+  else if(a.pray)await doPray(p,p.hand.filter(x=>a.pray.includes(x.id)));
+  else if(a.talk&&!G.talked){G.talked=true;
+   if(a.talk==='claim'){addEv(p,null,'claim',1);say(p,'나는 폐하의 충신이다. 내 칼을 믿어라!',true);reactClaim(p);}
+   else{const tg=G.players[a.t];addEv(p,tg,'accuse',0.3);say(p,fill('{t:가} 수상하다! 모두 {t:를} 경계하라!',{t:tg.name}),true);if(!tg.human)setTimeout(()=>{if(tg.alive)say(tg,cpick(L.accReply),true);},1000);}
+   await sleep(500);}
+ }
+}
+async function netDiscard(p,n){
+ const v=await netDecide('di',p.idx,{local:()=>new Promise(res=>{G.phase='discard';G.need=n;G.marks=new Set();G.sel=null;G.discDone=()=>{const ids=[...G.marks];G.phase='idle';G.discDone=null;render();res({ids});};render();}),
+  cancel:()=>{G.phase='idle';G.discDone=null;render();},ai:()=>netGiveUp(p),ms:30000});
+ if(netTake(p,v)){aiDiscard(p,n);return;}
+ const cs=p.hand.filter(c=>v.ids.includes(c.id));cs.forEach(c=>{takeFromHand(p,c);toDisc(c);});log('🗑 '+p.name+' 카드 '+cs.length+'장 버림');checkDragons();
+}
+async function netGame(o){
+ const st=o.settings;NET={nh:o.seats.length,seq:0,res:null,sp:st.sp||1};const n0=NET;
+ G.diff=st.ai|0;G.nP=Math.max(st.n||5,NET.nh);G.sim=false;G.instant=false;['startOv','resOv','helpOv','logOv','infoOv'].forEach(i=>$(i).classList.remove('on'));closeAsk();if(Scene.on)Scene.reset();
+ Object.assign(G,{players:[],deck:buildDeck(),disc:[],events:[],logs:[],ver:0,bc:{},over:false,winner:null,round:1,strikesUsed:0,talked:false,phase:'idle',sel:null,busy:false,capped:false,cur:null,endTurn:null,discDone:null});
+ G.roleset=ROLESET[G.nP];const roles=shuffle(G.roleset.slice()),names=shuffle(AINAMES.slice()),hs=shuffle(HEROES.slice());
+ for(let i=0;i<G.nP;i++)G.players.push({idx:i,human:i<NET.nh,name:i<NET.nh?o.seats[i].name:names[i],role:roles[i],hero:null,maxHp:0,hp:0,hand:[],eq:[],alive:true,kills:{e:0,f:0},mark:'',lastSay:0,ai:null});
+ ME=G.players[o.me];const ch=G.players.map(()=>[hs.pop()]);for(let i=0;i<NET.nh&&hs.length;i++)ch[i].push(hs.pop());
+ G.players.forEach((p,i)=>{if(!p.human){p.hero=ch[i][0];p.ai=mkAI(p);}});
+ G.king=G.players.find(p=>p.role==='K');G.kingIdx=G.king.idx;G.heroChoices=ch[o.me];document.querySelectorAll('.seat').forEach(e=>e.remove());$('spdBtn').textContent='🚪';$('spdBtn').style.background='';
+ const ps=[];for(let i=0;i<NET.nh;i++)ps.push(netDecide('he',i,{local:()=>new Promise(r=>{NET.pickHero=r;showRole();}),ai:()=>0,cancel:()=>{NET.pickHero=null;},ms:40000}));
+ const vs=await Promise.all(ps);vs.forEach((v,i)=>{G.players[i].hero=ch[i][v]||ch[i][0];});$('roleOv').classList.remove('on');if(n0!==NET)return;beginPlay();
+}
+function netPicked(h){const r=NET.pickHero;if(!r)return;NET.pickHero=null;$('heroPick').innerHTML='<div style="grid-column:1/-1;width:100%;text-align:center;padding:18px 6px">'+h.i+' <b>'+h.n+'</b><br><small>다른 사람이 고르기를 기다리는 중…</small></div>';r(G.heroChoices.indexOf(h));}
+function netFinal(){
+ G.phase='idle';G.cur=null;if(Scene.on)Scene.reset();render();const me=ME,side=G.winner,W=p=>(side==='K'&&(p.role==='K'||p.role==='L'))||(side==='R'&&p.role==='R')||(side==='U'&&p.role==='U');
+ const win=W(me),time=Math.max(1,Math.round((Date.now()-G.t0)/1000)),k=me.kills;if(win)SFX.win();else SFX.lose();const n=NET;
+ setTimeout(()=>{if(n!==NET)return;PT.gameOver({res:win?'W':'L',ai:G.nP-NET.nh,why:SIDE[side].n+' 승리',big:ROLES[me.role].i+' '+ROLES[me.role].n,table:G.players.map(p=>[(W(p)?'🏆 ':'')+ROLES[p.role].i+' '+ROLES[p.role].n,p.name+(p.idx<n.nh?'':' 🤖')+' · '+p.hero.i,(p.alive?'❤ 생존':'💀')+' · 처치 '+(p.kills.e+p.kills.f),p===me]),
+  rows:[['영웅',me.hero.n],['생존',me.alive?'생존':'탈락'],['처치','적 '+k.e+' · 아군 '+k.f],['라운드 / 시간',G.round+' / '+fmtT(time)]],
+  lines:['🃏 역할: '+ROLES[me.role].n+' · 🦸 영웅: '+me.hero.n,'❤️ '+(me.alive?'생존':'탈락')+' · ⚔️ 처치 적 '+k.e+' / 아군 '+k.f,'🔄 라운드: '+G.round+' · ⏱ 시간: '+fmtT(time)],
+  stats:{n:G.nP,r:me.role,s:side,w:win?1:0,a:me.alive?1:0,e:k.e,f:k.f,o:G.round,t:time,h:me.hero.n}});},1200);
+}
+function netHome(){NET=null;G.over=true;G.phase='idle';closeAsk();if(Scene.on)Scene.reset();['roleOv','resOv','infoOv','logOv'].forEach(i=>$(i).classList.remove('on'));$('spdBtn').textContent=G.speed===1?'⏩':'⏭';
+ try{const d=+localStorage.getItem('rowenMaskDiff');G.diff=d>=0&&d<4?d:1;const n=+localStorage.getItem('rowenMaskN');G.nP=n>=4&&n<=7?n:5;}catch(e){}$('startOv').classList.add('on');}
 function validTargets(p,c,asS){
  const k=asS?'strike':c.k;const others=G.players.filter(x=>x.alive&&x!==p);
  switch(k){
@@ -1223,6 +1283,7 @@ function onCardTap(c){
 async function humanUse(c,t){
  if(G.busy||G.phase!=='play')return;
  const asS=asStrikeSel(c);
+ if(NET){netAct({u:c.id,t:t?t.idx:null,as:asS?1:0});return;}
  G.busy=true;G.sel=null;render();
  await playCard(ME,c,t,asS);
  G.busy=false;
@@ -1242,7 +1303,8 @@ async function humanTalk(){
  if(ME.role!=='K')btns.push({l:'⚜️ “나는 폐하의 충신이다”',v:'claim',cls:'pri'});
  btns.push({l:'👉 누군가를 고발한다',v:'acc',cls:'red'},{l:'취소',v:null});
  const v=await askHuman({title:'🗣 연회장에 한마디',text:'차례마다 한 번 말할 수 있어요. AI는 말을 듣고 의심을 고칩니다… 그들도 거짓말을 하지만요.',btns});
- if(v==='claim'){G.talked=true;addEv(ME,null,'claim',1);say(ME,'나는 폐하의 충신이다. 내 칼을 믿어라!',true);reactClaim();}
+ if(NET){let a=null;if(v==='claim')a={talk:'claim'};else if(v==='acc'){const l=G.players.filter(x=>x.alive&&x!==ME&&x.role!=='K');const t=await askHuman({title:'👉 누구를 고발할까요?',btns:l.map(x=>({l:x.hero.i+' '+esc(x.name),v:x.idx})).concat([{l:'취소',v:null}])});if(t!=null)a={talk:'acc',t};}G.busy=false;if(a&&NET.res)netAct(a);else render();return;}
+ if(v==='claim'){G.talked=true;addEv(ME,null,'claim',1);say(ME,'나는 폐하의 충신이다. 내 칼을 믿어라!',true);reactClaim(ME);}
  else if(v==='acc'){
   const list=G.players.filter(x=>x.alive&&!x.human&&x.role!=='K');
   const t=await askHuman({title:'👉 누구를 고발할까요?',btns:list.map(x=>({l:x.hero.i+' '+esc(x.name),v:x.idx})).concat([{l:'취소',v:null}])});
@@ -1253,10 +1315,10 @@ async function humanTalk(){
  }
  G.busy=false;render();
 }
-function reactClaim(){
- const os=G.players.filter(x=>x.alive&&!x.human);if(!os.length)return;
+function reactClaim(who){
+ const os=G.players.filter(x=>x.alive&&!x.human&&x!==who);if(!os.length)return;
  const o=pick(os);
- setTimeout(()=>{const b=beliefs(o)[ME.idx];let trust;if(o.role==='R')trust=R()<0.6;else trust=b.L>0.4;say(o,pick(trust?L.trust:L.doubt));},1100/G.speed);
+ setTimeout(()=>{const b=beliefs(o)[who.idx];let trust;if(o.role==='R')trust=CR()<0.6;else trust=b.L>0.4;say(o,cpick(trust?L.trust:L.doubt));},1100/G.speed);
 }
 function startPray(){
  if(G.phase!=='play'||G.busy||ME.hero.id!=='nun'||ME.hp>=ME.maxHp||ME.hand.length<2)return;
@@ -1267,12 +1329,12 @@ function startPray(){
 function hpPips(p){let s='';for(let i=0;i<p.maxHp;i++)s+='<i class="pp'+(i<p.hp?'':' off')+'"></i>';return s;}
 function buildSeats(){
  document.querySelectorAll('.seat').forEach(e=>e.remove());
- for(const p of G.players){if(p.human)continue;const s=document.createElement('div');s.className='seat';s.id='seat'+p.idx;s.innerHTML='<div class="sBody"></div><div class="bub"></div>';s.querySelector('.sBody').addEventListener('click',()=>onSeatTap(p));$('table').appendChild(s);}
+ for(const p of G.players){if(p===ME)continue;const s=document.createElement('div');s.className='seat';s.id='seat'+p.idx;s.innerHTML='<div class="sBody"></div><div class="bub"></div>';s.querySelector('.sBody').addEventListener('click',()=>onSeatTap(p));$('table').appendChild(s);}
  layoutSeats();
 }
 function layoutSeats(){
  if(!G.players.length)return;
- const ais=G.players.filter(p=>!p.human);const m=ais.length;
+ const ais=G.players.map((_,k)=>G.players[(ME.idx+k)%G.players.length]).filter(p=>p!==ME);const m=ais.length;
  const tb=$('table').getBoundingClientRect();const W=tb.width,H=tb.height;
  const cx=W/2,cy=H*0.56,rx=Math.min(W/2-46,330),ry=Math.max(60,Math.min(H*0.56-60,H*0.44-14));
  const a0=m<=3?205:215,a1=180-a0;
@@ -1293,12 +1355,12 @@ function renderSeats(){
  const c=selCard();let tg=null;
  if(G.phase==='play'&&c&&!G.busy)tg=validTargets(ME,c,asStrikeSel(c));
  for(const p of G.players){
-  if(p.human)continue;const el=$('seat'+p.idx);if(!el)continue;
+  if(p===ME)continue;const el=$('seat'+p.idx);if(!el)continue;
   el.className='seat'+(p.alive?'':' dead')+(G.cur===p&&p.alive?' cur':'')+(p.role==='K'?' king':'')+(tg&&tg.includes(p)?' tgt':'')+(el.classList.contains('hit')?' hit':'');
   const badge=p.role==='K'?'👑':(!p.alive?ROLES[p.role].i:'');
   let d='';if(ME.alive&&p.alive){const dd=dist(ME,p);d='<span class="dist'+(dd<=rangeOf(ME)?' in':'')+'">↔'+dd+'</span>';}
   const eq=p.eq.map(c=>CARD[c.k].i).join('');
-  el.querySelector('.sBody').innerHTML=d+'<div class="av">'+p.hero.i+(badge?'<span class="rb">'+badge+'</span>':'')+'</div><div class="nm">'+esc(p.name)+'</div>'+
+  el.querySelector('.sBody').innerHTML=d+'<div class="av">'+p.hero.i+(badge?'<span class="rb">'+badge+'</span>':'')+'</div><div class="nm">'+(NET?(p.human?'👤':'🤖'):'')+esc(p.name)+'</div>'+
    (p.alive?'<div class="hn">'+p.hero.n+'</div><div class="hp">'+hpPips(p)+'</div><div class="st"><span class="hc">🂠'+p.hand.length+'</span>'+eq+'</div>':'<div class="hn" style="color:'+ROLES[p.role].c+';font-weight:900">💀 '+ROLES[p.role].n+'</div><div class="hn">'+p.hero.n+'</div>')+
    (p.mark?'<span class="mk">'+p.mark+'</span>':'');
  }
@@ -1322,7 +1384,7 @@ function renderHand(){
 }
 function renderHint(){
  const h=$('hint');const c=selCard();let txt='',btn='';
- if(!ME.alive){txt='💀 당신은 쓰러졌습니다. 진영의 승패를 지켜보세요.';btn='<button id="hSkip" class="pri">⏭ 결말 보기</button>';}
+ if(!ME.alive){txt='💀 당신은 쓰러졌습니다. 진영의 승패를 지켜보세요.';btn=NET?'':'<button id="hSkip" class="pri">⏭ 결말 보기</button>';}
  else if(G.phase==='discard'){txt='🗑 손패가 체력보다 많아요. 버릴 카드 <b>'+G.need+'장</b>을 고르세요 ('+G.marks.size+'/'+G.need+')';btn='<button id="hDisc" class="pri"'+(G.marks.size===G.need?'':' disabled')+'>버리기</button>';}
  else if(G.phase==='pray'){txt='🙏 새벽 기도: 버릴 카드 2장을 고르세요 ('+G.marks.size+'/2)';btn='<button id="hPray" class="pri"'+(G.marks.size===2?'':' disabled')+'>기도</button><button id="hCancel">취소</button>';}
  else if(c){
@@ -1342,7 +1404,7 @@ function renderHint(){
  b('hCancel',()=>{if(G.phase==='pray'){G.phase='play';G.marks=new Set();}G.sel=null;render();});
  b('hUse',()=>{const cc=selCard();if(cc)humanUse(cc,null);});
  b('hDisc',()=>{if(G.discDone&&G.marks.size===G.need)G.discDone();});
- b('hPray',async()=>{if(G.marks.size!==2)return;const cs=ME.hand.filter(x=>G.marks.has(x.id));G.phase='play';G.marks=new Set();G.busy=true;await doPray(ME,cs);G.busy=false;render();});
+ b('hPray',async()=>{if(G.marks.size!==2)return;const cs=ME.hand.filter(x=>G.marks.has(x.id));if(NET){netAct({pray:cs.map(x=>x.id)});return;}G.phase='play';G.marks=new Set();G.busy=true;await doPray(ME,cs);G.busy=false;render();});
  b('hSkip',()=>{G.instant=true;});
  updateActs();
 }
@@ -1393,7 +1455,7 @@ function showRole(){
  const comp=G.roleset.map(r=>ROLES[r].i).join(' ');
  $('rGoal').innerHTML=Rr.goal+'<br><span style="color:#bba584;font-size:11.5px">이번 연회의 가면: '+comp+'</span>';
  $('heroPick').innerHTML=G.heroChoices.map((h,i)=>'<button data-i="'+i+'"><div class="hi">'+h.i+'</div><div class="hnm">'+h.n+'</div><div class="hhp">❤ 체력 '+(h.hp+(ME.role==='K'?1:0))+'</div><div class="ha">✨ '+h.a+'</div><div class="hd">'+h.d+'</div></button>').join('');
- $('heroPick').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{ac();ME.hero=G.heroChoices[+b.dataset.i];$('roleOv').classList.remove('on');beginPlay();},{once:true}));
+ $('heroPick').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{ac();if(NET){netPicked(G.heroChoices[+b.dataset.i]);return;}ME.hero=G.heroChoices[+b.dataset.i];$('roleOv').classList.remove('on');beginPlay();},{once:true}));
  $('roleOv').classList.add('on');
 }
 async function beginPlay(){
@@ -1483,7 +1545,7 @@ function initUI(){
  $('scnBtn').textContent=SCN_ICON[Scene.mode];
  $('scnBtn').addEventListener('click',()=>{const ord=['all','me','off'];Scene.mode=ord[(ord.indexOf(Scene.mode)+1)%3];$('scnBtn').textContent=SCN_ICON[Scene.mode];try{localStorage.setItem('rowenMaskScene',Scene.mode);}catch(e){}const b=$('banner');b.textContent=SCN_ICON[Scene.mode]+' '+SCN_TXT[Scene.mode];b.classList.add('on');clearTimeout(b._t);b._t=setTimeout(()=>b.classList.remove('on'),1300);});
  $('scene').addEventListener('click',()=>{Scene.fast=true;});
- $('spdBtn').addEventListener('click',()=>{G.speed=G.speed===1?2:1;$('spdBtn').textContent=G.speed===1?'⏩':'⏭';$('spdBtn').style.background=G.speed===1?'':'rgba(242,196,107,.35)';});
+ $('spdBtn').addEventListener('click',()=>{if(NET){PT.askLeave();return;}G.speed=G.speed===1?2:1;$('spdBtn').textContent=G.speed===1?'⏩':'⏭';$('spdBtn').style.background=G.speed===1?'':'rgba(242,196,107,.35)';});
  $('muteBtn').addEventListener('click',()=>{muted=!muted;$('muteBtn').textContent=muted?'🔇':'🔊';});
  $('endBtn').addEventListener('click',()=>{ac();if(G.phase==='play'&&!G.busy&&G.endTurn)G.endTurn();});
  $('talkBtn').addEventListener('click',()=>{ac();humanTalk();});
@@ -1501,6 +1563,14 @@ function initUI(){
  document.addEventListener('gesturestart',e=>e.preventDefault());
 }
 initUI();
+$('netBtn').addEventListener('click',()=>{ac();PT.open();});
+PT.init({game:'masks',title:'로웬 : 황혼의 가면',emoji:'🎭',url:'https://chillermaster.github.io/flashgame/rowen-masks.html',verify:VERIFY_URL,salt:'ROWEN-MASKS-PARTY|LUCA|2026#9ac3',codeKey:'PTMASK',max:7,
+ name:()=>$('nameIn').value,setName:v=>{$('nameIn').value=v;try{localStorage.setItem('rowenMaskName',v);}catch(e){}},
+ options:[{key:'n',label:'인원 (빈자리는 AI)',items:[4,5,6,7].map(n=>({v:n,t:n+'인'})),def:5},{key:'ai',label:'AI 실력',items:DIFFS.map((d,i)=>({v:i,t:d.n})),def:1},{key:'sp',label:'진행 속도',items:[{v:1,t:'보통'},{v:1.7,t:'빠르게'}],def:1}],
+ fill:(n,s)=>{const t=Math.max(n,s.n||5);return '사람 '+n+'명'+(t>n?' + AI '+(t-n)+'명':'')+' — 가면: '+ROLESET[t].map(r=>ROLES[r].i).join(' ');},
+ notes:['역할은 무작위입니다. 국왕만 공개되고, 나머지는 쓰러질 때까지 비밀이에요. 화면을 서로 보여 주지 마세요!','선택 한 번에 50초까지 생각할 수 있어요. 넘기면 AI가 대신 합니다.'],
+ onStart:o=>{netGame(o);},onExit:netHome});
+window.__MK={G,priv(f){const n=NET;NET=null;try{return f();}finally{NET=n;}},get ME(){return ME},get NET(){return NET},netAct,netPicked,aiChoose,mkAI,lowCards,beliefs,validTargets,usableSelf,asStrikeSel};
 
 // 테스트용 AI 자동 대전 (?sim=1 일 때만)
 if(/[?&]sim=1/.test(location.search)){

@@ -191,6 +191,7 @@ const SKIN = {
       '움직일 수 없는 쪽이 생기면 남은 빈 칸은 상대 차지가 되고 게임이 끝나요.',
       '적을 뒤집을 때마다 ⚡에너지가 쌓여요. 보급 상자(⚡)를 밟아도 충전!',
       '스킬은 한 턴에 1번, 쓰고 나서도 이동할 수 있어요.',
+      '✨전향(5→7→9)과 💥폭격(8→10)은 쓸 때마다 비용이 올라요. 한 판에 전향 3번, 폭격 2번까지!',
       'Lv이 오를수록 상대 지휘관이 더 깊게 수를 읽어요.',
       '끝났을 때 유닛이 더 많은 쪽이 승리!'
     ]
@@ -348,6 +349,7 @@ const RULES = {
   shieldTurns: 2, wallRounds: 4, timerSec: 12,
   skillOrder: ['shield','wall','leap','convert','bomb'],
   skillCost: { shield:3, wall:2, leap:4, convert:5, bomb:8 },
+  skillStep: { convert:2, bomb:2 },   // 한 판에서 다시 쓸 때마다 오르는 비용 (maxEnergy를 넘으면 소진) → 전향 5·7·9 / 폭격 8·10
   // Lv.1 ~ Lv.15 AI (rand=무작위 수 확률, depth=탐색 깊이, ms=생각 시간)
   ai: [ {rand:.6,depth:1},{rand:.5,depth:1},{rand:.4,depth:1},{rand:.3,depth:1},{rand:.2,depth:1},{rand:.12,depth:1},
         {rand:.06,depth:2,ms:300},{rand:.03,depth:2,ms:400},{rand:0,depth:2,ms:500},{rand:0,depth:3,ms:600},
@@ -667,7 +669,7 @@ function newGame(o){
   Object.assign(G, {
     gid:(G.gid||0)+1, mapKey, cell:new Int8Array(NC), shield:new Int8Array(NC), wallT:new Int8Array(NC), crate:new Uint8Array(NC),
     sel:-1, skill:null, leap:false, skillUsed:false, stuck:false, hover:-1,
-    en:[0, deb.seal?0:RULES.startEnergy, o.vs==='net'?RULES.startEnergy:0], turns:0, round:0, skillsUsed:0,
+    en:[0, deb.seal?0:RULES.startEnergy, o.vs==='net'?RULES.startEnergy:0], turns:0, round:0, skillsUsed:0, used:[{},{},{}],
     vs:o.vs||'ai', me:o.me||1, opp:o.opp||'', sub:false, subAt:-1, act:0, rq:[], log:[], rng:o.rng||null, rstuck:false,
     t0:performance.now(), timerLeft:0, over:false, side:1, phase:'intro'
   });
@@ -790,11 +792,13 @@ function onTap(i){
   if(G.sel>=0){ const k=targetsFrom(G.sel).get(i); if(k){ netAct({ty:'mv',f:G.sel,to:i,k}); doMove(G.me,G.sel,i,k); return; } }
   G.sel=-1;
 }
+function costOf(k,side){ const u=G.used&&G.used[side||G.me||1]; return RULES.skillCost[k] + (RULES.skillStep[k]||0)*((u&&u[k])||0); }
+function usedUp(k,side){ return costOf(k,side)>RULES.maxEnergy; }
 function canUseAnySkill(side){
   side=side||G.me||1;
   if(deb.seal || G.skillUsed) return false;
   const vis=visibility();
-  return ['convert','bomb'].some(k=>G.en[side]>=RULES.skillCost[k] && skillTargets(k,vis,side).size>0);
+  return ['convert','bomb'].some(k=>G.en[side]>=costOf(k,side) && skillTargets(k,vis,side).size>0);
 }
 function skillTargets(k, vis, side){
   side=side||G.me||1; const op=3-side;
@@ -812,7 +816,8 @@ function onSkillBtn(k){
   const sk=SKIN.skills[k];
   if(deb.seal){ toast('🔒 봉인 디버프로 스킬을 쓸 수 없어요'); return; }
   if(G.skillUsed){ toast('스킬은 한 턴에 1번만'); return; }
-  if(G.en[G.me]<RULES.skillCost[k]){ toast('⚡ 에너지가 부족해요'); return; }
+  if(usedUp(k)){ toast(sk.icon+' '+sk.name+'은 이번 판에 다 썼어요'); return; }
+  if(G.en[G.me]<costOf(k)){ toast('⚡ 에너지가 부족해요'); return; }
   if(k==='leap'){
     if(deb.nojump){ toast('⛓️ 발 묶임 디버프로 도약 불가'); return; }
     if(G.stuck){ toast('도약할 수 있는 칸이 없어요'); return; }
@@ -825,13 +830,14 @@ function onSkillBtn(k){
 async function useSkill(k,i,side){
   side=side||G.me||1; const op=3-side;
   const gid=G.gid; G.act++; G.log.push('s'+k[0]+i);
-  G.en[side]-=RULES.skillCost[k]; G.skillUsed=true; if(side===G.me) G.skillsUsed++; G.skill=null; hideHint(); G.phase='anim';
+  G.en[side]-=costOf(k,side); G.used[side][k]=(G.used[side][k]||0)+1; G.skillUsed=true; if(side===G.me) G.skillsUsed++; G.skill=null; hideHint(); G.phase='anim';
   if(side!==G.me) floatText(i,SKIN.skills[k].icon,'#ffffff');
   if(k==='shield'){ G.shield[i]=RULES.shieldTurns; burst(i,SKIN.colors.shield); }
   else if(k==='wall'){ G.crate[i]=0; G.cell[i]=3; G.wallT[i]=RULES.wallRounds; burst(i,SKIN.colors.wall); }
   else if(k==='convert'){ G.cell[i]=side; burst(i,SKIN.sides[side].color); updHUD(); await tween({type:'flip',cells:[i],from:op,to:side,dur:340}); if(gid!==G.gid) return; }
   else if(k==='bomb'){ for(const c of [i,...N1[i]]) if(G.cell[c]===op){ G.cell[c]=0; burst(c,'#ffae3b'); } shake=10; }
   const seat=seatOf(side); G.phase=seat==='me'?'player':seat==='remote'?'remote':'ai'; updHUD();
+  if(side===G.me&&RULES.skillStep[k]) toast(SKIN.skills[k].icon+' '+(usedUp(k)?SKIN.skills[k].name+' 소진':'다음 '+SKIN.skills[k].name+' 비용 ⚡'+costOf(k)));
   const [a,b,e]=counts(), opc=op===1?a:b;
   if(opc===0 || e===0){ fillAndEnd(side); return; }
   if(seat==='me'&&G.stuck){ if(sideMoves(side).length){ G.stuck=false; $('stuck').style.display='none'; } else fillAndEnd(op); }
@@ -847,7 +853,7 @@ function procRemote(){
   if(a.ty==='mv'){ const f=a.f|0, to=a.to|0, k=a.k; const near=(k==='clone'?N1:k==='jump'?N2:N3)[f]||[];
     if(G.cell[f]!==side||G.cell[to]!==0||!near.includes(to)||(k==='leap'&&G.en[side]<RULES.skillCost.leap)||G.rstuck) return bad();
     doMove(side,f,to,k); return; }
-  if(a.ty==='sk'){ const k=a.k, i=a.i|0; if(G.skillUsed||!RULES.skillCost[k]||G.en[side]<RULES.skillCost[k]||k==='leap'||!skillTargets(k,vis,side).has(i)) return bad(); useSkill(k,i,side); return; }
+  if(a.ty==='sk'){ const k=a.k, i=a.i|0; if(G.skillUsed||!RULES.skillCost[k]||G.en[side]<costOf(k,side)||k==='leap'||!skillTargets(k,vis,side).has(i)) return bad(); useSkill(k,i,side); return; }
   if(a.ty==='end'){ if(!G.rstuck) return bad(); G.phase='anim'; fillAndEnd(op); }
 }
 function finishNet(res,why){
@@ -1151,7 +1157,8 @@ function updHUD(thinking){
   pips.insertAdjacentHTML('beforeend','<span style="margin-left:4px">⚡'+G.en[G.me]+'</span>');
   RULES.skillOrder.forEach(k=>{
     const b=$('sk_'+k); if(!b) return;
-    const ok = G.phase==='player' && !deb.seal && !G.skillUsed && G.en[G.me]>=RULES.skillCost[k] && !(k==='leap'&&(deb.nojump||G.stuck));
+    const ok = G.phase==='player' && !deb.seal && !G.skillUsed && !usedUp(k) && G.en[G.me]>=costOf(k) && !(k==='leap'&&(deb.nojump||G.stuck));
+    b.querySelector('i').textContent = usedUp(k)?'소진':costOf(k);
     b.disabled=!ok; b.classList.toggle('on', G.skill===k || (k==='leap'&&G.leap));
   });
 }
@@ -1217,12 +1224,12 @@ document.addEventListener('dblclick',e=>e.preventDefault());
 /* ---------- 시작 ---------- */
 try{ $('nm').value=localStorage.getItem('hexflip_name')||''; const lv=parseInt(localStorage.getItem('hexflip_lv'),10); if(lv>=0&&lv<THEMES.length) MENU.diff=lv; }catch(e){}
 buildThemeList(); buildMenu(); buildBoard('plain'); layout(); requestAnimationFrame(render);
-MP.init({game:'hexflip',title:'헥스 점령전',emoji:'⬡',url:'https://chillermaster.github.io/flashgame/hex-flip.html',verify:VERIFY_URL,salt:'hexflip-vs|2026|mx',codeKey:'VSHEX',
+MP.init({game:'hexflip',ver:2,title:'헥스 점령전',emoji:'⬡',url:'https://chillermaster.github.io/flashgame/hex-flip.html',verify:VERIFY_URL,salt:'hexflip-vs|2026|mx',codeKey:'VSHEX',
   name:()=>($('nm').value||'').trim(),setName:v=>{$('nm').value=v;try{localStorage.setItem('hexflip_name',v)}catch(e){}},
   sides:['왼쪽 진영 · 선공','오른쪽 진영 · 후공'],
   options:[{key:'theme',label:'테마',items:THEMES.map((T,i)=>({v:i,t:T.names[0]+' vs '+T.names[1]})),def:0},
            {key:'map',label:'맵',items:RULES.mapOrder.map((k,i)=>({v:i,t:SKIN.mapNames[k]})),def:0}],
-  notes:['두 사람 모두 같은 규칙으로 ⚡에너지를 모으고 스킬을 씁니다. 디버프는 없습니다.','보급 상자는 두 기기에서 같은 자리에 나타납니다.'],
+  notes:['두 사람 모두 같은 규칙으로 ⚡에너지를 모으고 스킬을 씁니다. 디버프는 없습니다.','전향(5→7→9)과 폭격(8→10)은 쓸 때마다 비용이 오릅니다.','보급 상자는 두 기기에서 같은 자리에 나타납니다.'],
   onStart:o=>{G.diff=o.settings.theme|0;deb={};newGame({vs:'net',me:o.me>0?1:2,opp:o.oppName,map:o.settings.map|0,rng:o.rng})},
   onMsg:d=>{ if(G.vs!=='net'||G.over||G.sub) return; if(d.t==='act'){ G.rq.push(d); procRemote(); } else if(d.t==='resign') finishNet('W','상대 항복'); },
   onLost:()=>{ if(G.vs!=='net'||G.over) return; G.sub=true; G.subAt=G.act; G.rq.length=0; MP.toast('상대와 연결이 끊겼어요 — AI가 이어서 둡니다'); if(G.phase==='remote'){ if(G.rstuck){ G.phase='anim'; fillAndEnd(G.me); } else { G.phase='ai'; setTimeout(aiTurn,300); } } },

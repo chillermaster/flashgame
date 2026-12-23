@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>패왕의 협로 — 점수검증기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+body{background:#1b1512;color:#f3e9d2;font-family:Galmuri11,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;min-height:100vh;padding:14px}
+.wrap{max-width:520px;margin:0 auto}
+h1{text-align:center;color:#ffd06a;font-size:21px;text-shadow:2px 2px 0 #4a2a10}
+.sub{text-align:center;color:#c8b08a;font-size:12px;margin:4px 0 12px}
+textarea{width:100%;height:230px;background:#140f0c;border:2px solid #8a6a3a;border-radius:8px;color:#fff;font-family:inherit;font-size:13px;padding:10px;line-height:1.5;resize:vertical}
+button{width:100%;margin-top:8px;padding:12px;font-family:inherit;font-size:15px;color:#fff6dc;background:linear-gradient(#b8742a,#8a5218);border:2px solid #f0b860;border-radius:8px;cursor:pointer}
+.res{margin-top:12px;border-radius:10px;padding:12px;display:none;border:2px solid}
+.res.ok{display:block;background:#16301a;border-color:#5ad06a}
+.res.bad{display:block;background:#3a1612;border-color:#ff6a5a}
+.res h2{font-size:17px;margin-bottom:6px}
+table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
+td{padding:4px 3px;border-bottom:1px solid rgba(255,255,255,.08)}
+td:first-child{color:#c8b08a;width:42%}
+.chk{font-size:12.5px;margin-top:8px;line-height:1.7}
+.note{font-size:11.5px;color:#a8946e;margin-top:14px;line-height:1.6}
+a{color:#ffd06a}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🔎 패왕의 협로 점수검증기</h1>
+  <div class="sub">게임에서 복사한 전투 기록을 그대로 붙여 넣으세요</div>
+  <textarea id="inp" placeholder="[패왕의 협로] 전투 기록&#10;👤 이름: ...&#10;...&#10;🔐 검증코드: ..."></textarea>
+  <button id="go">✅ 검증하기</button>
+  <div class="res" id="res"></div>
+  <div class="note">
+    🔐 검증코드는 이름·난이도·결과·전장·처치 수·점수 등 기록의 모든 항목으로 만들어집니다. 숫자 하나라도 바뀌면 코드가 맞지 않습니다.<br>
+    ⭐ 최종 점수 = (처치 점수 + 클리어 보너스 + 성문 보너스) × 난이도 배율 (견습 ×0.7 · 정규 ×1 · 정예 ×1.5 · 지옥 ×2.2)<br>
+    🛡️ 성문 보너스는 승리했을 때만 남은 성문 내구도만큼 붙습니다.<br>
+    ⚔️ 게임 하러 가기: <a href="https://chillermaster.github.io/flashgame/poker-pass.html" target="_blank" rel="noopener">패왕의 협로</a>
+  </div>
+</div>
+<script>
+document.addEventListener('dblclick', e=>e.preventDefault(), {passive:false});
+const SALT='PASS-OF-HANDS::chillermaster::2026';
+const MULT={'견습':0.7,'정규':1.0,'정예':1.5,'지옥':2.2};
+function cyrb53(str, seed=0){
+  let h1=0xdeadbeef^seed, h2=0x41c6ce57^seed;
+  for (let i=0;i<str.length;i++){ const ch=str.charCodeAt(i); h1=Math.imul(h1^ch,2654435761); h2=Math.imul(h2^ch,1597334677); }
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);
+  h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+  return 4294967296*(2097151&h2)+(h1>>>0);
+}
+function grab(t, label){ const m=t.match(new RegExp(label+'\\s*:\\s*(.+)')); return m? m[1].trim() : null; }
+function num(v){ if(v==null) return NaN; const m=String(v).match(/-?\d+/); return m? parseInt(m[0],10) : NaN; }
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+document.getElementById('go').onclick=()=>{
+  const t=document.getElementById('inp').value, R=document.getElementById('res');
+  const f={
+    name:grab(t,'이름'), diff:grab(t,'난이도'), result:grab(t,'결과'),
+    stageTxt:grab(t,'도달 전장'), kills:num(grab(t,'처치 수')), boss:num(grab(t,'보스 격파')), best:grab(t,'최고 족보'),
+    gate:num(grab(t,'성문 내구도')), time:num(grab(t,'전투 시간')), k:num(grab(t,'처치 점수')), c:num(grab(t,'클리어 보너스')),
+    g:num(grab(t,'성문 보너스')), score:num(grab(t,'최종 점수')), code:grab(t,'검증코드')
+  };
+  const missing=Object.entries(f).filter(([k,v])=>v==null||(typeof v==='number'&&isNaN(v))).map(([k])=>k);
+  if (missing.length){ R.className='res bad'; R.innerHTML='<h2>❌ 기록을 읽을 수 없습니다</h2><div class="chk">게임에서 복사한 기록 전체를 그대로 붙여 넣어 주세요.</div>'; return; }
+  const sm=f.stageTxt.match(/(\d+)\s*\/\s*(\d+).*?(\d+)\s*파/); const stage=sm?+sm[1]:NaN, total=sm?+sm[2]:NaN, wave=sm?+sm[3]:NaN;
+  const sig=[f.name,f.diff,f.result,stage,wave,f.kills,f.boss,f.best,f.gate,f.time,f.k,f.c,f.g,f.score].join('|');
+  const expect=cyrb53(sig+'|'+SALT,7).toString(36).toUpperCase().padStart(11,'0');
+  const mult=MULT[f.diff];
+  const checks=[];
+  const codeOK= (f.code||'').replace(/\s/g,'').toUpperCase()===expect; checks.push(['검증코드 일치', codeOK]);
+  const scoreOK= mult!=null && Math.round((f.k+f.c+f.g)*mult)===f.score; checks.push(['점수 계산 일치', scoreOK]);
+  const gateOK= f.result==='승리' ? f.g===f.gate : (f.result==='패배' && f.g===0); checks.push(['성문 보너스 규칙', gateOK]);
+  const stageOK= stage>=1 && stage<=total && (total===5||total===10) && wave>=0 && wave<=6 && (f.result!=='승리' || (stage===total&&wave===6)); checks.push(['전장·파 범위', stageOK]);
+  const all=checks.every(c=>c[1]);
+  R.className='res '+(all?'ok':'bad');
+  R.innerHTML=`<h2>${all?'✅ 유효한 기록입니다':'❌ 기록이 맞지 않습니다'}</h2>
+  <table>
+   <tr><td>👤 이름</td><td>${esc(f.name)}</td></tr>
+   <tr><td>⚔️ 난이도</td><td>${esc(f.diff)} (×${mult??'?'})</td></tr>
+   <tr><td>🏁 결과</td><td>${esc(f.result)}</td></tr>
+   <tr><td>🗺️ 도달 전장</td><td>${esc(f.stageTxt)}</td></tr>
+   <tr><td>💀 처치 수 / 👑 보스</td><td>${f.kills} / ${f.boss}</td></tr>
+   <tr><td>🃏 최고 족보</td><td>${esc(f.best)}</td></tr>
+   <tr><td>⏱️ 전투 시간</td><td>${f.time}초</td></tr>
+   <tr><td>🗡️+🏆+🛡️</td><td>${f.k} + ${f.c} + ${f.g}</td></tr>
+   <tr><td>⭐ 최종 점수</td><td><b>${f.score.toLocaleString()}</b></td></tr>
+  </table>
+  <div class="chk">${checks.map(([n,o])=>`${o?'✅':'❌'} ${n}`).join('<br>')}</div>`;
+};
+</script>
+</body>
+</html>

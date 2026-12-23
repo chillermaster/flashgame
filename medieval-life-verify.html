@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>중세 살아남기 — 점수검증기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#1d1420;color:#3b2616;font-family:'Galmuri11','Apple SD Gothic Neo','Malgun Gothic',sans-serif;touch-action:manipulation}
+.wrap{max-width:500px;margin:0 auto;padding:16px 12px 28px}
+.card{background:#f5e3bd;border:3px solid #2b1b1a;border-radius:8px;box-shadow:inset 0 0 0 3px #c99a5a,0 6px 0 #0008;overflow:hidden}
+h1{margin:0;font-size:17px;font-weight:normal;text-align:center;color:#ffe9b8;background:#7a3226;padding:11px;border-bottom:3px solid #2b1b1a}
+.in{padding:14px}
+.sub{text-align:center;font-size:13px;color:#7a5a3a;margin-bottom:10px;line-height:1.6;word-break:keep-all}
+textarea{width:100%;height:250px;font-size:13px;line-height:1.5;font-family:inherit;border-radius:5px;border:2px solid #a8793e;padding:8px;background:#fffaf0;resize:vertical;color:#3b2616}
+.btns{display:flex;gap:8px;margin:12px 0 4px}
+.btn{flex:1;border:2px solid #2b1b1a;border-radius:6px;padding:10px;font-size:15px;cursor:pointer;font-family:inherit;touch-action:manipulation;box-shadow:0 3px 0 #2b1b1a;color:#fff;background:#4f8a3c}.btn.k{background:#7a6650;flex:.45}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #2b1b1a}
+.v{font-size:18px;text-align:center;padding:12px;border-radius:6px;margin:14px 0 10px;border:2px solid}
+.ok{background:#dcefd0;color:#27672d;border-color:#4f8a3c}.bad{background:#f6d8d0;color:#a42a1f;border-color:#c2554a}
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin-bottom:8px}td{padding:6px 4px;border-bottom:1px solid #b98a4a55;vertical-align:top;word-break:keep-all}td:first-child{color:#7a5a3a;white-space:nowrap;width:30%}td:last-child{text-align:right}
+ul{margin:0;padding:0;list-style:none;font-size:12.5px;line-height:1.8}li.x{color:#a42a1f}
+.foot{text-align:center;font-size:13px;margin-top:16px}.foot a{color:#ffd23a}
+</style>
+</head>
+<body>
+<div class="wrap"><div class="card"><h1>🔍 중세 살아남기 점수검증기</h1><div class="in">
+<div class="sub">게임이 끝난 뒤 복사한 기록을 그대로 붙여 넣어 주세요.<br>검증코드와 점수 계산, 엔딩 조건이 맞는지 확인해요.</div>
+<textarea id="inp" placeholder="🏰 중세 살아남기 기록 (v1)&#10;이름: ...&#10;엔딩: ...&#10;...&#10;검증코드: XXXX-XXXX-XXXX"></textarea>
+<div class="btns"><button class="btn" id="go">✅ 검증하기</button><button class="btn k" id="clr">지우기</button></div>
+<div id="result"></div></div></div>
+<div class="foot">🏰 <a href="https://chillermaster.github.io/flashgame/medieval-life.html" target="_blank" rel="noopener">중세 살아남기 하러 가기</a></div></div>
+<script>
+(()=>{
+'use strict';
+const SALT='Medieval!Crown#Milo2026',ENDS={"sage": ["성군의 시대", 9000], "tyrant": ["철의 폭군", 7000], "usurper": ["찬탈왕", 8000], "conqueror": ["두 왕관의 정복왕", 10000], "executed": ["반역자의 새벽", 1500], "fallen": ["이름 새겨진 방패", 1200], "grave": ["이름 없는 무덤", 0], "general": ["왕국의 검", 5500], "duke": ["그림자 섭정", 5000], "magnate": ["대륙의 거상", 5000], "innk": ["황금 등불 여관", 4500], "smithm": ["전설의 명장", 4500], "weaver": ["왕실의 바늘", 4500], "brewm": ["취한 성자", 4500], "chef": ["천 개의 냄비", 4500], "harvest": ["황금 들녘의 주인", 4500], "hunterk": ["숲의 왕", 4500], "angler": ["강물의 은자", 4500], "mason": ["성을 지은 사람", 4500], "monk": ["고요한 종소리", 4000], "love": ["작은 집, 큰 웃음", 4000], "saint": ["백성의 벗", 4200], "traitor": ["국경 너머의 저택", 2500], "baron": ["언덕 위의 영주", 3500], "plain": ["평범한 하루들", 1000]},RANKS=["시민", "길드 장인", "종자", "기사", "남작", "백작", "공작", "국왕"],JOBS=["농부", "대장장이", "사냥꾼", "낚시꾼", "건축가", "여관주인", "양조사", "재봉사", "요리사", "전사"],HOMES=["오두막", "돌집", "저택"];
+function cyrb53(str,seed){let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(let i=0;i<str.length;i++){const ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677);}h1=Math.imul(h1^(h1>>>16),2246822507);h1^=Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507);h2^=Math.imul(h1^(h1>>>13),3266489909);return 4294967296*(2097151&h2)+(h1>>>0);}
+function mkCode(p){const a=cyrb53(SALT+'|'+p,7).toString(36).toUpperCase().padStart(11,'0');const b=cyrb53(p+'|'+SALT,131).toString(36).toUpperCase().padStart(11,'0');const s=a.slice(-6)+b.slice(-6);return s.slice(0,4)+'-'+s.slice(4,8)+'-'+s.slice(8,12);}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=n=>n.toLocaleString('en-US');
+const field=(t,l)=>{const m=t.match(new RegExp('^\\s*'+l+'\\s*:\\s*(.*)$','m'));return m?m[1].trim():null;};
+const num=(s,re)=>{const m=s&&s.replace(/,/g,'').match(re);return m?parseInt(m[1],10):NaN;};
+const NEED=['이름','엔딩','점수','계급','재산','명성','전투','직업','영지','납품','생존','플레이 시간','일시','검증코드'];
+function verify(raw){const txt=raw.replace(/\r/g,''),ver=(txt.match(/기록\s*\((v\d+)\)/)||[])[1];if(ver!=='v1')return{fatal:'기록 형식을 읽을 수 없어요. 게임에서 복사한 기록 전체를 붙여 넣었는지 확인해 주세요.'};
+ const L={};for(const k of NEED){L[k]=field(txt,k);if(L[k]===null)return{fatal:`「${k}」 줄이 빠졌어요. 기록 전체를 붙여 넣어 주세요.`};}
+ const end=Object.keys(ENDS).find(k=>L['엔딩'].endsWith(ENDS[k][0]));if(!end)return{fatal:'엔딩 줄을 읽을 수 없어요.'};
+ const rank=RANKS.indexOf(L['계급']),home=HOMES.findIndex(h=>L['영지'].startsWith(h));if(rank<0||home<0)return{fatal:'계급이나 영지 줄을 읽을 수 없어요.'};
+ const jl=JOBS.map(j=>num(L['직업'],new RegExp(j+'\\s*(\\d+)')));
+ const r={end,rank,gold:num(L['재산'],/^(\d+)/),merit:num(L['명성'],/공적\s*(\d+)/),pop:num(L['명성'],/민심\s*(\d+)/),fav:num(L['명성'],/신임\s*(\d+)/),wins:num(L['전투'],/^(\d+)승/),losses:num(L['전투'],/(\d+)패/),kills:num(L['전투'],/처치\s*(\d+)/),jl,lv:jl.reduce((a,b)=>a+b,0),home,blds:num(L['영지'],/건물\s*(\d+)채/),orders:num(L['납품'],/^(\d+)/),days:num(L['생존'],/^(\d+)일/),secs:num(L['플레이 시간'],/\((\d+)초\)/)},sc=num(L['점수'],/^(\d+)/);
+ if([sc,...Object.values(r).filter(v=>typeof v==='number'),...jl].some(isNaN))return{fatal:'기록의 숫자 부분을 읽을 수 없어요.'};
+ const pay=['MEDIEVAL',ver,L['이름'],end,sc,rank,r.gold,r.merit,r.pop,r.fav,r.wins,r.losses,r.kills,jl.join('.'),home,r.blds,r.orders,r.days,r.secs,L['일시']].join('|');
+ const E=ENDS[end][1],calc=Math.floor(r.gold/10)+rank*1200+r.merit*6+r.pop*15+r.fav*10+r.wins*350+r.kills*8+r.lv*90+r.blds*250+home*400+r.orders*40+E;
+ const C=[],add=(ok,m)=>C.push([!!ok,m]);const j=k=>jl[JOBS.indexOf(k)];
+ add(mkCode(pay)===L['검증코드'].toUpperCase(),'검증코드가 기록 내용과 일치');
+ add(calc===sc,`점수 다시 계산: ${fmt(calc)}점`);
+ const EC={sage:()=>rank===7&&r.pop>=55,tyrant:()=>rank===7,usurper:()=>rank===7&&r.wins>=1,conqueror:()=>rank===7&&r.wins>=1,executed:()=>rank===6,general:()=>rank>=3&&r.wins>=6,duke:()=>rank===6,baron:()=>rank>=4,magnate:()=>r.gold>=40000,innk:()=>j('여관주인')>=7&&r.blds>=1,smithm:()=>j('대장장이')>=8,weaver:()=>j('재봉사')>=8,brewm:()=>j('양조사')>=8,chef:()=>j('요리사')>=8,harvest:()=>j('농부')>=8,hunterk:()=>j('사냥꾼')>=8,angler:()=>j('낚시꾼')>=8,mason:()=>j('건축가')>=8,saint:()=>r.pop>=80&&rank<=2,love:()=>home>=1};
+ add(!EC[end]||EC[end](),`엔딩 조건 충족: ${ENDS[end][0]}`);
+ add(r.days>=1&&r.days<=84,`생존 ${r.days}일 (최대 84일)`);
+ add(r.pop<=100&&r.fav<=100&&jl.every(x=>x>=1&&x<=10)&&r.blds<=9,'민심·신임·직업 레벨·건물 수가 가능한 범위');
+ add(r.wins+r.losses<=Math.floor(r.days/5)+3,'날짜에 비해 전투 횟수가 가능한 범위');
+ add(rank<2||r.wins>=[0,0,1,2,2,4,5,5][rank],'계급에 필요한 전투 승리 수');
+ add(r.secs>=(r.days-1)*3,'날짜에 비해 플레이 시간이 가능한 범위');
+ add(r.orders<=r.days*8+8,'납품 수가 가능한 범위');
+ return{ok:C.every(c=>c[0]),C,L,r,sc,E};}
+const out=document.getElementById('result');
+document.getElementById('go').onclick=()=>{const v=document.getElementById('inp').value.trim();if(!v){out.innerHTML='<div class="v bad">기록을 먼저 붙여 넣어 주세요</div>';return;}const R=verify(v);if(R.fatal){out.innerHTML=`<div class="v bad">확인할 수 없어요</div><div class="sub">${esc(R.fatal)}</div>`;return;}
+ const row=(a,b)=>`<tr><td>${a}</td><td>${b}</td></tr>`;out.innerHTML=`<div class="v ${R.ok?'ok':'bad'}">${R.ok?'✅ 진짜 기록이에요!':'❌ 기록이 맞지 않아요'}</div><table>${row('👤 이름',esc(R.L['이름']))}${row('📜 엔딩',esc(R.L['엔딩']))}${row('🏆 점수','<b>'+fmt(R.sc)+'점</b>')}${row('🎖️ 계급',esc(R.L['계급']))}${row('💰 재산',esc(R.L['재산']))}${row('⚔️ 전투',esc(R.L['전투']))}${row('🔨 직업',esc(R.L['직업']))}${row('🏠 영지',esc(R.L['영지']))}${row('⏳ 생존',esc(R.L['생존']))}${row('📅 일시',esc(R.L['일시']))}</table><ul>${R.C.map(c=>`<li class="${c[0]?'':'x'}">${c[0]?'✔️':'✖️'} ${esc(c[1])}</li>`).join('')}</ul>`;};
+document.getElementById('clr').onclick=()=>{document.getElementById('inp').value='';out.innerHTML='';};
+document.addEventListener('dblclick',e=>{if(e.target.id!=='inp')e.preventDefault();},{passive:false});
+})();
+</script>
+</body>
+</html>

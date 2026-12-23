@@ -157,6 +157,7 @@ table.rt .c{display:inline-block;width:9px;height:9px;border-radius:3px;margin-r
    🏃 급수 구간에선 목이 말라 <b>최고속도 80%</b> — 기능키로 물 마시기(2초)하면 회복!
   </div>
   <button id="startBtn" class="big">🏁 출발!</button>
+  <button id="netBtn" class="big" style="background:linear-gradient(#7db8ff,#4c86e8);margin-top:8px">👥 친구들과 대전 (2~8명)</button>
   <div id="bests"></div>
   <a class="vl" id="vlink1" target="_blank" rel="noopener">🔎 점수검증기 열기</a>
  </div>
@@ -175,6 +176,8 @@ table.rt .c{display:inline-block;width:9px;height:9px;border-radius:3px;margin-r
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="rowen-net.js"></script>
+<script src="rowen-party.js"></script>
 <script>
 (function(){
 'use strict';
@@ -493,11 +496,13 @@ function updParts(dt){
 }
 
 /* ---------- 게임 상태 ---------- */
+const NET={on:false,done:false,T0:0,map:[],inv:[],nh:0,sendT:0,fin:0,endT:0,why:''};
 const G={state:'title',t:0,diff:store.get('iron_tri_diff',1),countT:0,lastCount:-1,afterT:0,frameNow:performance.now(),shake:0,bannerT:0,boardT:0,span:1,rec:null};
 let FAST=false;
 let playerName=sanitize(store.get('iron_tri_name',''))||'';
 function nowT(){return G.t+Math.min(.1,(performance.now()-G.frameNow)/1000);}
 function resetAthlete(a){
+ a.net=false;a.human=false;a.cpu=a!==player;a.sn=null;
  Object.assign(a,{z:0,v:0,vt:0,phase:'wait',stageIdx:0,lastSide:0,lastT:-9,lockUntil:0,actT0:-9,actUntil:-9,obsIdx:0,
   thirsty:false,drinking:false,drinkT0:0,curZone:-1,zoneSeen:[false,false],split:[0,0,0],finishT:0,perfect:0,miss:0,crash:0,combo:0,maxCombo:0,
   nextP:0,cpuDecided:-1,cpuGo:false,cpuLead:.2,cpuDrinkAt:Infinity,cpuWait:false,transT0:0,
@@ -588,6 +593,7 @@ function checkZones(a,t){
 }
 function updAthlete(a,dt,t){
  if(a.phase==='wait')return;
+ if(a.net){netMove(a,dt,t);return;}
  if(a.phase==='done'){if(a.v>0){a.v=Math.max(0,a.v-10*dt);a.z+=a.v*dt;}return;}
  if(a.phase==='trans'){
   const zs=STG[a.stageIdx].z1,u=(t-a.transT0)/(TL/TSPEED);
@@ -677,7 +683,7 @@ function setGauge(si){const s=STG[si],span=s.D+s.G+.18,pc=v=>(v/span*100)+'%';G.
 function onStageStart(si){const s=STG[si];setGauge(si);SFX.stage();
  const sub=si===0?'◀ ▶ 번갈아 팔젓기 · 부유물은 기능키로 잠수':si===1?'◀ ▶ 번갈아 페달 · 웅덩이는 기능키로 점프':'◀ ▶ 번갈아 달리기 · 돌멩이 점프 · 급수 구간 물 마시기';
  banner(s.icon+' '+s.name+'!',sub);}
-function onPlayerFinish(){SFX.finish();const st=standings();banner('🏁 골인!',(st.indexOf(player)+1)+'위 · '+fmt(player.finishT*100));G.state='after';G.afterT=0;}
+function onPlayerFinish(){SFX.finish();const st=standings();banner('🏁 골인!',(NET.on?'기록 ':(st.indexOf(player)+1)+'위 · ')+fmt(player.finishT*100));G.state='after';G.afterT=0;if(NET.on)netSend(true);}
 function setCls(el,cls){if(el._c!==cls){el._c=cls;el.classList.remove('next','now','lock');if(cls)el.classList.add(cls);}}
 function updHUD(dt){
  const p=player,t=G.t,s=STG[p.stageIdx];
@@ -766,14 +772,17 @@ async function copyText(txt){try{if(navigator.clipboard&&window.isSecureContext)
  try{const ta=document.createElement('textarea');ta.value=txt;ta.style.cssText='position:fixed;left:0;top:0;opacity:0';document.body.appendChild(ta);ta.focus();ta.select();const ok=document.execCommand('copy');ta.remove();return ok;}catch(e){return false;}}
 
 function setupRace(){
- genObstacles();buildObsMeshes();
+ if(NET.on){const o=Math.random;Math.random=NET.rng;try{genObstacles();}finally{Math.random=o;}}else genObstacles();buildObsMeshes();
  const d=DIFFS[G.diff],names=shuffle(CPU_NAMES.slice());let ni=0;
  athletes.forEach(a=>{resetAthlete(a);if(a.cpu){a.name=names[ni++];a.pow=rand(d.pow[0],d.pow[1]);a.ai={miss:d.miss,pr:d.pr,gr:d.gr,fail:d.fail,react:rand(d.react[0],d.react[1]),drink:d.drink,zmiss:d.zmiss,smart:d.smart};}else{a.name=playerName;a.pow=1;}});
+ if(NET.on)netSeats();
+ athletes.forEach(a=>{if(a!==player){const old=a.tag.material.map,h=a.human;a.tag.material.map=h?nameTex(a.name,a.color):laneTex(a.id,a.color);a.tag.material.needsUpdate=true;if(old)old.dispose();h?a.tag.scale.set(1.9,.83,1):a.tag.scale.set(.6,.6,1);}});
  setPlayerTag();setGauge(0);
  parts.forEach(p=>{p.life=0;p.m.visible=false;});lines.forEach(l=>{l.life=0;l.m.visible=false;});
  G.t=0;G.rec=null;G.afterT=0;G.shake=0;G.boardT=0;
 }
 function startGame(){
+ if(NET.on||PT.shown)return;
  if(G.state==='count'||G.state==='race'||G.state==='after')return;
  ac();playerName=sanitize(nameIn.value)||'선수';nameIn.value=playerName;store.set('iron_tri_name',playerName);nameIn.blur();
  setupRace();
@@ -783,7 +792,7 @@ function startGame(){
  H.actp.className='hide';H.thirst.classList.add('hide');H.cd.textContent='';
  try{canvas.focus();}catch(e){}
 }
-function go(){G.state='race';G.t=0;G.frameNow=performance.now();
+function go(){G.state='race';G.t=0;if(NET.on)netSend(true);G.frameNow=performance.now();
  athletes.forEach(a=>{a.phase='race';a.lastT=-9;a.nextP=a.cpu?a.ai.react:0;});
  SFX.go();H.cd.textContent='GO!';H.cd.classList.remove('pop');void H.cd.offsetWidth;H.cd.classList.add('pop');setTimeout(()=>{if(H.cd.textContent==='GO!')H.cd.textContent='';},800);
  onStageStart(0);}
@@ -805,6 +814,63 @@ function endRace(){
  $('recBox').value=recordText(r);$('copyMsg').textContent='';
  $('result').classList.remove('hide');H.touch.classList.add('hide');
 }
+/* ================= 친구 대전 ================= */
+/* 각자 자기 선수를 자기 기기에서 달리고, 방장은 AI 선수도 계산해 모두에게 상태를 보냅니다. */
+function netSeats(){
+ const n=NET.nh,me=PT.me;NET.map=[];NET.inv=[];let ln=0;NET.map[me]=PLAYER_LANE;
+ for(let c=0;c<NL;c++){if(c===me)continue;if(ln===PLAYER_LANE)ln++;NET.map[c]=ln++;}
+ NET.map.forEach((l,c)=>NET.inv[l]=c);
+ for(let c=0;c<NL;c++){const a=athletes[NET.map[c]];if(c<n){a.human=true;a.name=PT.seats[c].name;a.pow=1;a.cpu=false;if(c!==me)a.net=true;}
+  else{a.name=NET.names[c-n];if(!PT.isHost){a.net=true;a.cpu=false;a.pow=1;}}}
+}
+const r2=v=>Math.round(v*100)/100;
+function netPack(a){return [NET.inv[a.id],r2(G.t),r2(a.z),r2(a.v),['wait','race','trans','done'].indexOf(a.phase),a.stageIdx,a.lastSide,r2(a.actT0),r2(a.actUntil),a.drinking?1:0,r2(a.armT[0]),r2(a.armT[1]),r2(a.crankT),r2(a.phiT),r2(a.hitT),a.hitKind==='crash'?1:0,a.finishT,a.split[0],a.split[1],a.perfect,a.miss,r2(a.transT0)];}
+function netSend(now){if(!NET.on||NET.done)return;NET.sendT=.12;const L=athletes.filter(a=>!a.net).map(netPack);PT.send({t:'st',l:L});}
+function netRecv(q){const a=athletes[NET.map[q[0]]];if(!a||!a.net)return;if(a.sn&&q[1]<a.sn[1])return;a.sn=q;
+ const ph=['wait','race','trans','done'][q[4]];if(a.phase==='wait'&&ph!=='wait')a.z=q[2];
+ if(ph!==a.phase||q[5]!==a.stageIdx){a.phase=ph;a.stageIdx=q[5];setModel(a,ph==='trans'||ph==='done'?'run':STG[q[5]].key);}
+ a.lastSide=q[6];a.actT0=q[7];a.actUntil=q[8];a.drinking=!!q[9];
+ [[a.armT,0,q[10]],[a.armT,1,q[11]]].forEach(x=>x[0][x[1]]=x[2]);a.crankT=q[12];if(ph==='race')a.phiT=q[13];a.hitT=q[14];a.hitKind=q[15]?'crash':'miss';
+ a.finishT=q[16];a.split[0]=q[17];a.split[1]=q[18];if(ph==='done')a.split[2]=q[16];a.perfect=q[19];a.miss=q[20];a.transT0=q[21];}
+function netMove(a,dt,t){const q=a.sn;if(!q)return;const age=clamp(t-q[1],0,1.2);let tz=q[2]+q[3]*Math.min(age,.6);if(a.phase!=='done')tz=Math.min(tz,STG[a.stageIdx].z1+(a.stageIdx<2?TL:0)+.5);
+ a.v=q[3];const err=tz-a.z;a.z+=q[3]*dt*(a.phase==='done'&&q[3]<.1?0:1)+(err-q[3]*dt)*Math.min(1,dt*7);if(a.phase==='done')a.v=Math.max(0,a.v-10*age);if(a.phase==='trans')a.phiT+=dt*TSPEED*1.15;}
+function toCpu(a){if(a.phase==='done'){a.net=false;return;}const d=DIFFS[G.diff];a.net=false;a.cpu=true;a.pow=a.human?1:rand(d.pow[0],d.pow[1]);a.ai={miss:d.miss,pr:d.pr,gr:d.gr,fail:d.fail,react:.3,drink:d.drink,zmiss:d.zmiss,smart:d.smart};
+ a.lockUntil=0;a.lastT=G.t;a.vt=a.v;a.nextP=G.t+.2;a.cpuDecided=-1;a.cpuGo=false;const L=OBS[a.stageIdx];a.obsIdx=0;while(a.obsIdx<L.length&&L[a.obsIdx].z+L[a.obsIdx].h+.45<a.z)a.obsIdx++;
+ if(a.stageIdx===2)for(let i=0;i<ZONES.length;i++)if(a.z>=ZONES[i].z0)a.zoneSeen[i]=true;if(a.phase==='wait'&&G.state!=='count')a.phase='race';}
+function netTick(dt){
+ if(G.state==='race'||G.state==='after'){NET.sendT-=dt;if(NET.sendT<=0)netSend();}
+ if(!PT.isHost||G.state!=='race'&&G.state!=='after')return;
+ const hs=athletes.filter(a=>a.human&&!a.cpu),dn=hs.filter(a=>a.phase==='done');
+ if(dn.length&&!NET.endT)NET.endT=G.t+75;
+ if(hs.every(a=>a.phase==='done'&&G.t-a.finishT>2.2)||NET.endT&&G.t>NET.endT){
+  FAST=true;let t=G.t,g=0;const L=athletes.filter(a=>a.cpu);while(L.some(a=>a.phase!=='done')&&g++<60*400){t+=1/60;for(const a of L)if(a.phase!=='done')updAthlete(a,1/60,t);}FAST=false;
+  const tb=athletes.map(a=>({c:NET.inv[a.id],f:a.phase==='done'?Math.round(a.finishT*100):0,z:r2(a.z),s:[Math.round(a.split[0]*100),Math.round(a.split[1]*100)],p:a.perfect,m:a.miss}));
+  tb.sort((x,y)=>x.f&&y.f?x.f-y.f||x.c-y.c:x.f?-1:y.f?1:y.z-x.z);PT.send({t:'end',tb});netEnd(tb);}
+}
+function netEnd(tb){if(NET.done)return;NET.done=true;G.state='result';H.touch.classList.add('hide');const me=PT.me,i=tb.findIndex(x=>x.c===me),q=tb[i],nm=c=>athletes[NET.map[c]].name,ft=x=>x.f?fmt(x.f):'미완주 '+Math.round(x.z)+'m';
+ const sp=q.f?[q.s[0],q.s[1]-q.s[0],q.f-q.s[1]]:[0,0,0];
+ PT.gameOver({rk:i+1,of:NL,ai:NL-NET.nh,why:q.f?'':'미완주',big:q.f?'⏱ '+fmt(q.f):'미완주',
+  table:tb.map((x,k)=>[k+1+'위',nm(x.c)+(x.c<NET.nh?'':' 🤖'),ft(x),x.c===me]),
+  rows:q.f?[['🏊 수영',fmt(sp[0])],['🚴 자전거',fmt(sp[1])],['🏃 달리기',fmt(sp[2])],['PERFECT / 실수',player.perfect+' / '+player.miss]]:[['PERFECT / 실수',player.perfect+' / '+player.miss]],
+  lines:(q.f?['⏱ 총 기록: '+fmt(q.f),'🏊 '+fmt(sp[0])+' · 🚴 '+fmt(sp[1])+' · 🏃 '+fmt(sp[2])]:['⏱ 미완주 ('+Math.round(q.z)+'m)']).concat(['✨ PERFECT '+player.perfect+' · ❌ 실수 '+player.miss]),
+  stats:{f:q.f,sp,p:player.perfect,m:player.miss,z:q.z}});}
+function netHome(){NET.on=false;NET.done=true;H.hud.classList.add('hide');H.touch.classList.add('hide');$('result').classList.add('hide');$('title').classList.remove('hide');G.state='title';renderBests();}
+$('netBtn').addEventListener('click',()=>{ac();playerName=sanitize(nameIn.value);store.set('iron_tri_name',playerName);PT.open();});
+PT.init({game:'tri',title:'아이언 레이스',emoji:'🏊🚴🏃',url:'https://chillermaster.github.io/flashgame/iron-triathlon.html',verify:VERIFY_URL,salt:'IRON-TRI-PARTY|LUCA|2026#8e21',codeKey:'PTTRI',max:8,
+ name:()=>nameIn.value||playerName,setName:v=>{playerName=v;nameIn.value=v;store.set('iron_tri_name',v);},exit:'left:10px;top:calc(104px + env(safe-area-inset-top));opacity:.85;',
+ options:[{key:'diff',label:'AI 선수 실력',items:DIFFS.map((d,i)=>({v:i,t:d.emo+' '+d.name})),def:1}],
+ fill:n=>'사람 '+n+'명 + AI '+(8-n)+'명이 달립니다',
+ notes:['같은 순간에 출발하고, 기록은 각자 기기에서 재서 비교합니다. 통신이 느려도 불리하지 않아요.','사람이 처음 골인한 뒤 75초가 지나면 경기를 끝냅니다.'],
+ onStart:o=>{Object.assign(NET,{on:true,done:false,T0:o.at+3600,nh:o.seats.length,sendT:0,endT:0,rng:o.rng});G.diff=o.settings.diff|0;
+  const nm=CPU_NAMES.slice();for(let i=nm.length-1;i>0;i--){const j=Math.floor(o.rng()*(i+1));[nm[i],nm[j]]=[nm[j],nm[i]];}NET.names=nm;playerName=o.seats[o.me].name;ac();setupRace();
+  $('title').classList.add('hide');$('result').classList.add('hide');H.hud.classList.remove('hide');if(isTouch)H.touch.classList.remove('hide');
+  G.state='count';G.countT=9;G.lastCount=-1;banner('🏊 수영부터 출발!','◀ ▶ 번갈아 · 초록 칸 타이밍 = PERFECT');H.actp.className='hide';H.thirst.classList.add('hide');H.cd.textContent='';},
+ onMsg:(d,f)=>{if(!NET.on||NET.done)return;if(d.t==='st')d.l.forEach(q=>{if(f===0||q[0]===f)netRecv(q);});else if(d.t==='end'&&f===0)netEnd(d.tb);},
+ onLeave:s=>{if(PT.isHost)toCpu(athletes[NET.map[s]]);},
+ onSolo:()=>{athletes.forEach(a=>{if(a!==player)toCpu(a);});},
+ onExit:()=>{G.diff=store.get('iron_tri_diff',1);netHome();}});
+window.__TRI={NET,G,STG,get player(){return player},athletes,inputSide,inputAct,nowT,timeToNext,inZone,avoiding,standings};
+
 function recordText(r){return [
  '🏊🚴🏃 '+GAME_TITLE,
  '👤 이름: '+r.name,
@@ -856,13 +922,15 @@ function loop(now){
  requestAnimationFrame(loop);
  let dt=(now-last)/1000;last=now;if(dt>.1)dt=.1;if(dt<=0)return;
  G.frameNow=performance.now();const tt=now/1000;
+ if(NET.on&&!NET.done)netTick(dt);
  if(G.state==='count'){
-  G.countT-=dt;const n=Math.ceil(G.countT);
+  if(NET.on)G.countT=(NET.T0-PT.now())/1000;else G.countT-=dt;const n=Math.ceil(G.countT);
   if(n!==G.lastCount&&n<=3&&n>=1){G.lastCount=n;H.cd.textContent=n;H.cd.classList.remove('pop');void H.cd.offsetWidth;H.cd.classList.add('pop');SFX.count();}
   if(G.countT<=0)go();
  }else if(G.state==='race'||G.state==='after'){
-  G.t+=dt;for(const a of athletes)updAthlete(a,dt,G.t);
-  if(G.state==='after'){G.afterT+=dt;if(G.afterT>5.5||athletes.every(a=>a.phase==='done'&&a.v<.5)){if(G.afterT>1.5)endRace();}}
+  if(NET.on){const T=(PT.now()-NET.T0)/1000;let g=0;while(G.t<T-1e-4&&g++<2400){const h=Math.min(.034,T-G.t);G.t+=h;for(const a of athletes)updAthlete(a,h,G.t);}if(G.state==='after')G.afterT+=dt;}
+  else{G.t+=dt;for(const a of athletes)updAthlete(a,dt,G.t);}
+  if(G.state==='after'&&!NET.on){G.afterT+=dt;if(G.afterT>5.5||athletes.every(a=>a.phase==='done'&&a.v<.5)){if(G.afterT>1.5)endRace();}}
  }else if(G.state==='result'){G.t+=dt;for(const a of athletes)updAthlete(a,dt,G.t);}
  const at=G.state==='title'?tt:G.t;
  for(const a of athletes)animAthlete(a,dt,at,tt);

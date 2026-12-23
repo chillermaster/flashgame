@@ -42,6 +42,8 @@ a.game{display:block;text-align:center;margin-top:14px;color:#7fffd0;font-weight
  <div id="out"></div>
  <a class="game" href="https://chillermaster.github.io/flashgame/witch-cauldron.html" target="_blank" rel="noopener">🥘 마녀솥 회합 하러 가기</a>
 </div>
+<script src="rowen-net.js"></script>
+<script src="rowen-party.js"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -57,6 +59,13 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 function fail(msg){$('out').innerHTML=`<div class="verdict bad">❌ 검증 실패<small>${esc(msg)}</small></div>`}
 function line(text,re){const m=text.match(re);return m?m[1].trim():null}
 function verify(){
+ const __vs=PT.verify($('inp').value,{codeKey:'PTWITCH',salt:'WITCH-CAULDRON-PARTY|LUCA|2026#e3b8',game:'witch',
+ setRows:q=>[['난이도',['견습 마녀','숙련 마녀','대마녀'][q.d]||'?']],
+ statRows:p=>{const s=p.st;return [['인원',s.n+'인'],['역할',s.r?'🕷️ 첩자 마녀':'🧙 선량한 마녀'],['스프','성공 '+s.ok+' · 실패 '+s.f],['투표','적중 '+s.h+' · 오판 '+s.m],['생존',s.a?'생존':'추방됨'],['플레이 시간',Math.floor(s.t/60)+'분 '+(s.t%60)+'초']]},
+ check:p=>{const r={bad:[],good:[]},s=p.st;if(![s.n,s.r,s.w,s.ok,s.f,s.h,s.m,s.a,s.t,s.e].every(x=>Number.isInteger(x)&&x>=0)||s.n<8||s.n>12){r.bad.push('통계 값이 올바르지 않습니다.');return r}
+  if(s.ok+s.f!==s.e||s.ok>3||s.f>3||s.e>5)r.bad.push('스프 결과가 규칙과 맞지 않습니다.');if(p.res!==(s.w?'W':'L'))r.bad.push('승패가 기록과 다릅니다.');
+  if(s.ok>=3&&(s.r?s.w:!s.w)&&s.f<3)r.bad.push('스프 3솥 성공이면 마녀 팀의 승리여야 합니다.');if(s.f>=3&&(s.r?!s.w:s.w)&&s.ok<3)r.bad.push('스프 3솥 실패면 첩자 팀의 승리여야 합니다.');
+  if(s.h+s.m>s.e)r.bad.push('투표 횟수가 재판 수보다 많습니다.');if(p.o.length+1+p.ai!==s.n)r.bad.push('인원 수가 맞지 않습니다.');if(!r.bad.length)r.good.push('스프·투표·승패가 서로 맞습니다.');return r}});if(__vs){$('out').innerHTML=__vs;return}
  const text=$('inp').value.trim();if(!text){fail('기록을 붙여넣어 주세요.');return}
  const m=text.match(/WC1\.([A-Za-z0-9_-]+)\.([0-9A-Z]{22})/);if(!m){fail('검증코드(WC1.…)를 찾지 못했습니다.');return}
  let payload;try{payload=b64d(m[1])}catch(e){fail('검증코드가 손상되었습니다.');return}

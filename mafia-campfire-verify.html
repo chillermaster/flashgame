@@ -39,6 +39,8 @@ a{color:#ffcf8a}
  <div class="box" id="out" style="display:none"></div>
  <p class="note">검증코드에는 이름·승패·생존·투표·능력 성과·진행 일수·공개 방식·직업·플레이 시간이 암호화되어 들어 있습니다. 검증기는 코드를 풀어 서명을 확인하고, 점수를 다시 계산해 적힌 점수와 맞는지 확인합니다. 기록 본문의 이름·점수를 고쳐 쓰면 ‘본문 불일치’로 표시됩니다.<br>🎮 게임: <a href="https://chillermaster.github.io/flashgame/mafia-campfire.html" target="_blank" rel="noopener">마피아 : 모닥불 재판</a></p>
 </div>
+<script src="rowen-net.js"></script>
+<script src="rowen-party.js"></script>
 <script>
 (()=>{
 const SALT='MAFIA·모닥불재판·c4f2';
@@ -52,7 +54,14 @@ function decode(code){const m=code.match(/MFC1\.([A-Za-z0-9_-]+)\.([0-9a-z]+)/);
  try{let b=m[1].replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';const bin=atob(b);const key=new TextEncoder().encode(SALT);const by=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)by[i]=bin.charCodeAt(i)^key[i%key.length]^((i*31+7)&255);
   const js=new TextDecoder().decode(by);const obj=JSON.parse(js);return{obj,sig:cyrb53(SALT+js).toString(36)===m[2]};}catch(e){return{err:'검증코드가 손상되었거나 위조되었습니다.'};}}
 const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
-function run(){const txt=document.getElementById('inp').value;const out=document.getElementById('out');out.style.display='block';const d=decode(txt);
+function run(){
+ const __vs=PT.verify(document.getElementById('inp').value,{codeKey:'PTMAFIA',salt:'MAFIA-CAMPFIRE-PARTY|LUCA|2026#0b6d',game:'mafia',
+ setRows:q=>[['토론 시간',q.tk+'초'],['사망자 공개',q.rv==='fac'?'세력만 공개':'직업 공개']],
+ statRows:p=>{const s=p.st,N={mafia:'마피아',spy:'스파이',thief:'도둑',gisaeng:'기생',pickpocket:'소매치기',ghoul:'구울',zombie:'좀비',alien:'외계인',killer:'연쇄살인마',police:'경찰',doctor:'의사',coroner:'검시관',witness:'목격자',reporter:'기자',detective:'탐정',veteran:'퇴역군인',amnesiac:'기억상실자',guard:'경비원',merc:'용병',sniper:'저격수',hunter:'사냥꾼',recruit:'신병',hypno:'최면술사'};return [['직업',(N[s.ro]||s.ro)+(s.fr!==s.ro?' → '+(N[s.fr]||s.fr):'')],['생존',s.a?'생존':'사망'],['투표','정확 '+s.c+' / 아군 '+s.w],['능력 성과',s.s+'회'],['진행',s.d+'일차 · '+Math.floor(s.t/60)+'분 '+(s.t%60)+'초']]},
+ check:p=>{const r={bad:[],good:[]},s=p.st;if(![s.a,s.c,s.w,s.s,s.d,s.t].every(x=>Number.isInteger(x)&&x>=0)||!/^(C|M|N|alien|draw)$/.test(s.r)){r.bad.push('통계 값이 올바르지 않습니다.');return r}
+  const M=['mafia','spy','thief','gisaeng','pickpocket'],Z=['ghoul','zombie','alien','killer'],f=M.includes(s.fr)?'M':Z.includes(s.fr)?'N':'C';
+  if(s.r==='draw'?p.res!=='D':s.r==='C'?(f==='C')!==(p.res==='W'):s.r==='M'?(f==='M')!==(p.res==='W'):s.r==='alien'?(s.fr==='alien')!==(p.res==='W'):(f!=='N'&&p.res==='W'))r.bad.push('직업과 승리 세력에 맞지 않는 승패입니다.');
+  if(s.c+s.w>Math.max(0,s.d-1))r.bad.push('투표 횟수가 진행 일수보다 많습니다.');if(s.d>17||p.o.length+1+p.ai!==11)r.bad.push('진행 일수나 인원이 맞지 않습니다.');if(!r.bad.length)r.good.push('직업·승리 세력·승패가 서로 맞습니다.');return r}});if(__vs){(document.getElementById('out').style.display='block',document.getElementById('out')).innerHTML=__vs;return}const txt=document.getElementById('inp').value;const out=document.getElementById('out');out.style.display='block';const d=decode(txt);
  if(d.err){out.innerHTML=`<div class="verdict bad">❌ 검증 실패</div><p style="text-align:center">${d.err}</p>`;return;}
  const o=d.obj,ck=[];ck.push([d.sig,'서명(해시) 확인']);
  const num=x=>Number.isInteger(x)&&x>=0;

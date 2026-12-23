@@ -36,6 +36,8 @@ h3{font-size:14px;margin:14px 0 6px;opacity:.9}
  <div id="out"></div>
  <a class="btn" href="https://chillermaster.github.io/flashgame/bp-marathon.html" target="_blank" rel="noopener">🏃 게임 하러 가기</a>
 </div>
+<script src="rowen-net.js"></script>
+<script src="rowen-party.js"></script>
 <script>
 'use strict';
 const DIFF={'순한 맛':{id:'mild',mul:'0.80'},'보통 맛':{id:'normal',mul:'1.00'},'혈압 MAX':{id:'max',mul:'1.30'}};
@@ -72,6 +74,13 @@ function parse(txt){
  return r;
 }
 function verify(){
+ const __vs=PT.verify(document.getElementById('t').value,{codeKey:'PTBPM',salt:'BP-MARATHON-PARTY|LUCA|2026#5d3e',game:'bpm',
+ setRows:q=>[['AI 방해 강도',['순한 맛','보통 맛','혈압 MAX'][q.ai]||'?']],
+ statRows:p=>{const s=p.st;return [['바퀴',s.l+' / 1000'],['시간',Math.floor(s.t/600)+':'+((s.t%600)/10).toFixed(1).padStart(4,'0')],['처치 / 방해',s.k+' / '+s.i],['골인 / 사망 / 리롤',s.g+' / '+s.d+' / '+s.r],['잭팟 / 꽝 / 함정',s.j+' / '+s.u+' / '+s.p],['최고 혈압',s.b]]},
+ check:p=>{const r={bad:[],good:[]},s=p.st;if(!['l','w','k','i','g','r','d','j','u','p','b','t'].every(k=>Number.isInteger(s[k])&&s[k]>=0)||p.of<2||p.of>12){r.bad.push('통계 값이 올바르지 않습니다.');return r}
+  if(p.why==='우승'?(p.rk!==1||s.l!==1000):p.why==='완주 실패'?(p.rk<2||s.w!==1000):(s.t<8990||s.l>=1000))r.bad.push('결과와 순위·바퀴 수가 맞지 않습니다.');
+  if(s.l>s.g*400+(s.g+s.d+s.r+1)*130)r.bad.push('골인 횟수로 얻을 수 없는 바퀴 수입니다.');if(s.t<s.g*30)r.bad.push('골인 간격이 너무 짧습니다.');if(s.j+s.u+s.p>s.g+s.d+s.r+4)r.bad.push('받은 유닛 수가 맞지 않습니다.');if(s.b<120||s.b>240)r.bad.push('혈압 값이 범위를 벗어났습니다.');if(p.o.length+1+p.ai!==p.of)r.bad.push('인원 수가 맞지 않습니다.');
+  if(!r.bad.length)r.good.push('바퀴·골인·시간이 서로 맞습니다.');return r}});if(__vs){document.getElementById('out').innerHTML=__vs;return}
  const out=document.getElementById('out'),r=parse(document.getElementById('t').value);
  if(!r){out.innerHTML='<div class="vd ng">❌ 기록을 읽을 수 없어요</div><p class="s">게임에서 복사한 기록 전체를 붙여넣어 주세요.</p>';return;}
  const need=['score','status','rank','N','laps','time','diff','mult','bLaps','rb','tb','base','kills','disrupt','goals','rerolls','deaths','jackpot','dud','trap','maxBp','date','code'];

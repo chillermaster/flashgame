@@ -48,6 +48,8 @@ a{color:#9fd0ff;font-weight:800;text-decoration:none}
  </div>
  <a class="gl" href="https://chillermaster.github.io/flashgame/rowen-masks.html" target="_blank" rel="noopener">🕯 게임 하러 가기</a>
 </div></div>
+<script src="rowen-net.js"></script>
+<script src="rowen-party.js"></script>
 <script>
 (function(){
 'use strict';
@@ -86,6 +88,14 @@ function parse(txt){
 }
 const inp=document.getElementById('inp'),out=document.getElementById('out');
 function verify(){
+ const __vs=PT.verify(inp.value,{codeKey:'PTMASK',salt:'ROWEN-MASKS-PARTY|LUCA|2026#9ac3',game:'masks',
+ setRows:q=>[['AI 실력',DIFFS[q.ai]?DIFFS[q.ai].n:'?']],
+ statRows:p=>{const s=p.st;return [['인원',s.n+'인'],['역할 / 영웅',(ROLE_N[s.r]||'?')+' / '+s.h],['승리 진영',SIDE_N[s.s]||'?'],['생존',s.a?'생존':'탈락'],['처치','적 '+s.e+' / 아군 '+s.f],['라운드 / 시간',s.o+' / '+fmtT(s.t)]]},
+ check:p=>{const r={bad:[],good:[]},s=p.st,I=x=>Number.isInteger(x)&&x>=0;if(![s.n,s.e,s.f,s.o,s.t].every(I)||!ROLESET[s.n]||!SIDE_N[s.s]){r.bad.push('통계 값이 올바르지 않습니다.');return r}
+  if(!ROLESET[s.n].includes(s.r))r.bad.push('이 인원에는 없는 역할입니다.');if(!HEROES.includes(s.h))r.bad.push('존재하지 않는 영웅입니다.');
+  const w=(s.s==='K'&&(s.r==='K'||s.r==='L'))||(s.s==='R'&&s.r==='R')||(s.s==='U'&&s.r==='U');if((w?1:0)!==s.w||p.res!==(w?'W':'L'))r.bad.push('역할과 승리 진영에 맞지 않는 승패입니다.');
+  if(s.e+s.f>s.n-1)r.bad.push('처치 수가 인원보다 많습니다.');if(s.o<=60&&(s.r==='K'?(s.s==='K')!==(s.a===1):false))r.bad.push('국왕의 생존과 결과가 맞지 않습니다.');if(p.o.length+1+p.ai!==s.n)r.bad.push('인원 수가 맞지 않습니다.');
+  if(!r.bad.length)r.good.push('역할·진영·승패가 서로 맞습니다.');return r}});if(__vs){out.innerHTML=__vs;return}
  const txt=inp.value;if(!txt.trim()){out.innerHTML='<div class="verdict warn">⚠ 기록을 붙여넣어 주세요</div>';return;}
  const r=parse(txt);
  const miss=[];[['name','이름'],['diff','난이도'],['n','인원'],['role','역할'],['hero','영웅'],['win','결과'],['side','승리 진영'],['alive','생존'],['e','적 처치'],['f','아군 처치'],['rounds','라운드'],['time','시간'],['score','점수'],['code','검증코드']].forEach(([k,l])=>{if(r[k]==null||r[k]===-1||(typeof r[k]==='number'&&isNaN(r[k])))miss.push(l);});

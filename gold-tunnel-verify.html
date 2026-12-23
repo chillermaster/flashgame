@@ -42,6 +42,8 @@ a{color:#ffd77e}
   <div class="box" id="out" style="display:none"></div>
   <p class="note">검증코드에는 이름·라운드별 역할과 승패·금맥 연결 여부·원석·고발 결과·난이도·플레이 시간이 암호화되어 들어 있습니다. 검증기는 코드를 풀어 서명을 확인한 뒤, 라운드 기록으로 금괴와 점수를 다시 계산해 적힌 점수와 맞는지 확인합니다. 기록 본문의 이름·점수를 고쳐 쓰면 ‘본문 불일치’로 표시됩니다.<br>⛏️ 게임: <a href="https://chillermaster.github.io/flashgame/gold-tunnel.html" target="_blank" rel="noopener">황금 갱도 — 곡괭이와 배신자</a></p>
 </div>
+<script src="rowen-net.js"></script>
+<script src="rowen-party.js"></script>
 <script>
 (()=>{
 const SALT='GOLD·TUNNEL·곡괭이와배신자·3c9';
@@ -55,7 +57,14 @@ function decode(code){const m=code.match(/GTN1\.([A-Za-z0-9_-]+)\.([0-9a-z]+)/);
 function roundGold(r){const[role,win,sab,conn]=r;if(!win)return 0;return role===0?2+(conn?2:0):(sab===1?5:3);}
 function fmt(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
 const isInt=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
-function run(){const txt=document.getElementById('inp').value,out=document.getElementById('out');out.style.display='block';const d=decode(txt);
+function run(){const txt=document.getElementById('inp').value,out=document.getElementById('out');out.style.display='block';
+ const __vs=PT.verify(txt,{codeKey:'PTGOLD',salt:'GOLD-TUNNEL-PARTY|LUCA|2026#d1f7',game:'goldtunnel',
+ setRows:q=>[['라운드',q.rd+'라운드'],['AI 실력',['견습','숙련','베테랑','전설의 갱장'][q.ai]||'?']],
+ statRows:p=>{const s=p.st;return [['점수',s.b+'점'],['금괴 / 원석',s.g+' / '+s.e],['고발','적중 '+s.h+' / 오발 '+s.x],['라운드별',s.r.map((x,j)=>(j+1)+'R '+(x[0]?'배신자':'광부')+' '+(x[1]?'승':'패')+' +'+x[7]).join(' · ')],['플레이 시간',Math.floor(s.t/60)+'분 '+(s.t%60)+'초']]},
+ check:p=>{const r={bad:[],good:[]},s=p.st,I=x=>Number.isInteger(x)&&x>=0;if(![s.g,s.e,s.h,s.x,s.b,s.t].every(I)||!Array.isArray(s.r)||s.r.length!==p.set.rd||!Array.isArray(s.o)||s.o.length!==5||p.of!==6){r.bad.push('통계 값이 올바르지 않습니다.');return r}
+  const S=k=>s.r.reduce((a,x)=>a+x[k],0);if(S(7)!==s.g||S(4)!==s.e||S(5)!==s.h||S(6)!==s.x)r.bad.push('라운드 기록의 합이 총합과 다릅니다.');
+  s.r.forEach((x,j)=>{const e=x[1]?(x[0]?(x[2]===1?5:3):2+(x[3]?2:0)):0;if(e!==x[7])r.bad.push((j+1)+'라운드에 받은 금이 규칙과 다릅니다.')});
+  if(Math.max(0,s.g*10+s.e*3+s.h*5-s.x*3)!==s.b)r.bad.push('다시 계산한 점수가 다릅니다.');if(1+s.o.filter(x=>x>s.b).length!==p.rk)r.bad.push('점수로 계산한 순위가 기록과 다릅니다.');if(!r.bad.length)r.good.push('라운드 기록으로 점수와 순위를 다시 계산해 맞았습니다.');return r}});if(__vs){out.innerHTML=__vs;return}const d=decode(txt);
  if(d.err){out.innerHTML=`<div class="verdict bad">❌ 검증 실패</div><p style="text-align:center">${d.err}</p>`;return;}
  const o=d.obj,checks=[];checks.push([d.sig,'서명(해시) 확인']);
  const R=Array.isArray(o.r)?o.r:[];
