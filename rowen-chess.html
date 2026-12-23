@@ -196,7 +196,7 @@ a{color:#3d6fc8;font-weight:700}
   <div class="row"><button class="btn" id="nBack">↩ 나가기</button></div>
   <details><summary>친구 대전 안내</summary><ul>
     <li>방장이 흑 진영(마족 쪽)을 고르고, 첫 판은 방장이 로웬 원정군(백·선공)입니다. 재대결마다 진영이 바뀝니다.</li>
-    <li>처음 연결할 때만 PeerJS 공용 연결 서버를 거치고, 그다음 수는 두 기기가 직접 주고받습니다.</li>
+    <li>두 기기가 직접 수를 주고받고, 통신망 때문에 직접 이어지지 않으면 중계 서버를 거칩니다.</li>
     <li>무르기는 없습니다. 대국 중 연결이 끊기면 상대 자리는 로웬 AI가 이어서 둡니다.</li>
     <li>친구 대전은 점수 대신 승패 기록과 검증코드가 남습니다.</li>
     <li>회사·학교 망이나 일부 공용 와이파이에서는 연결이 막힐 수 있어요. 그럴 땐 휴대폰 데이터로 바꿔 보세요.</li>
@@ -405,6 +405,7 @@ return{think:think,evaluate:evaluate};
 })(RCE);
 
 </script>
+<script src="rowen-net.js"></script>
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
@@ -1088,7 +1089,7 @@ const NET=(()=>{
    const s=document.createElement('script');s.src=urls[i++];s.async=true;s.onload=()=>test()?res():next();s.onerror=()=>{s.remove();next()};document.head.appendChild(s)};next()});
   return loading[k]}
  function mkCode(){const a=new Uint32Array(5);try{crypto.getRandomValues(a)}catch(e){for(let i=0;i<5;i++)a[i]=Math.floor(Math.random()*1e9)}let s='';for(let i=0;i<5;i++)s+=AB[a[i]%AB.length];return s}
- const peerOpts=o=>Object.assign({debug:0},window.NET_PEER_OPTS||{},o||{});
+ const peerOpts=o=>Object.assign({debug:0,config:MP.ice()},window.NET_PEER_OPTS||{},o||{});
  const st=(t,k)=>{if(N.cfg)N.cfg.status(t,k||'')};
  const cleanName=s=>String(s||'').replace(/[~\n\r<>&"']/g,'').trim().slice(0,12);
  function send(o){if(N.conn&&N.conn.open){try{N.conn.send(o);return true}catch(e){}}return false}
@@ -1115,13 +1116,13 @@ const NET=(()=>{
   p.on('error',e=>{if(N.peer!==p)return;if(e&&e.type==='unavailable-id'&&N.tries++<4){try{p.destroy()}catch(x){}openRoom();return}if(e&&e.type==='peer-unavailable')return;netErr(e)});
   p.on('disconnected',()=>{if(N.peer===p&&!p.destroyed)setTimeout(()=>{if(N.peer===p&&!p.destroyed&&p.disconnected){try{p.reconnect()}catch(e){}}},1500)})}
  function host(cfg){stop();N.cfg=cfg;N.on=true;N.host=true;N.tries=0;st('방을 여는 중…','wait');
-  return load(PEER_URLS,()=>!!window.Peer).then(()=>{if(N.cfg===cfg&&N.on)openRoom()}).catch(()=>st('연결 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요','err'))}
+  return Promise.all([load(PEER_URLS,()=>!!window.Peer),MP.relay()]).then(()=>{if(N.cfg===cfg&&N.on)openRoom()}).catch(()=>st('연결 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요','err'))}
  function join(cfg,code){stop();N.cfg=cfg;code=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(code.length!==5){st('방 코드 5자리를 확인해 주세요','err');cfg.onFail();return Promise.resolve()}
   N.on=true;N.host=false;N.code=code;st('방을 찾는 중…','wait');
-  return load(PEER_URLS,()=>!!window.Peer).then(()=>{if(N.cfg!==cfg||!N.on)return;let p;try{p=new Peer(peerOpts())}catch(e){st('이 브라우저는 대전 연결을 지원하지 않아요','err');cfg.onFail();return}N.peer=p;
+  return Promise.all([load(PEER_URLS,()=>!!window.Peer),MP.relay()]).then(()=>{if(N.cfg!==cfg||!N.on)return;let p;try{p=new Peer(peerOpts())}catch(e){st('이 브라우저는 대전 연결을 지원하지 않아요','err');cfg.onFail();return}N.peer=p;
    p.on('open',()=>{if(N.peer!==p||N.conn)return;bind(p.connect(cfg.prefix+code,{reliable:true,serialization:'json'}));
-    N.to=setTimeout(()=>{if(N.peer===p&&!N.ready){st('연결하지 못했어요. 같은 코드로 다시 시도하거나, 휴대폰 데이터로 바꿔 보세요','err');stop();cfg.onFail()}},16000)});
+    N.to=setTimeout(()=>{if(N.peer===p&&!N.ready){st(MP.failMsg(),'err');stop();cfg.onFail()}},25000)});
    p.on('error',e=>{if(N.peer!==p)return;netErr(e);stop();cfg.onFail()})}).catch(()=>{st('연결 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요','err');cfg.onFail()})}
  function qr(text,el){el.innerHTML='';return load(QR_URLS,()=>!!window.qrcode).then(()=>{const q=qrcode(0,'M');q.addData(text);q.make();el.innerHTML=q.createSvgTag({cellSize:4,margin:8,scalable:true,alt:'방 참가 QR 코드'})}).catch(()=>{el.innerHTML=''})}
  addEventListener('pagehide',()=>{if(N.ready)send({t:'bye'})});

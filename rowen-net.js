@@ -31,10 +31,21 @@ function load(urls,test){if(test())return Promise.resolve();var k=urls[0];if(loa
 function mkCode(){var a=new Uint32Array(5),s='';try{crypto.getRandomValues(a)}catch(e){for(var i=0;i<5;i++)a[i]=Math.floor(Math.random()*1e9)}for(var j=0;j<5;j++)s+=AB[a[j]%AB.length];return s}
 
 /* ---------- connection ---------- */
+/* 중계 서버(TURN): 통신사 망처럼 두 기기가 직접 이어지지 못할 때 사용. 접속 정보는 rowen-turn.txt 에서 읽습니다. */
+var BASE=(document.currentScript&&document.currentScript.src||'').replace(/[^\/]*$/,'');
+var STUN={urls:'stun:stun.l.google.com:19302'},TURN=[],turnP=null;
+function parseTurn(txt){var Q='["\'`\u2018\u2019\u201c\u201d]',out=[];
+ function val(b,k){var m=b.match(new RegExp('(?:'+k+')'+Q+'?\\s*:\\s*'+Q+'([^"\'`\\u2018\\u2019\\u201c\\u201d]+)','i'));return m?m[1].trim():''}
+ (String(txt||'').match(/\{[^{}]*\}/g)||[]).forEach(function(b){var urls=(b.match(/\bturns?:[^\s"'`,\]}\u2018\u2019\u201c\u201d]+/gi)||[]),u=val(b,'username'),c=val(b,'credential|password');
+  if(urls.length&&u&&c)out.push({urls:urls,username:u,credential:c})});return out}
+function relay(){if(!turnP)turnP=Promise.race([fetch(BASE+'rowen-turn.txt',{cache:'no-cache'}).then(function(r){return r.ok?r.text():''}),new Promise(function(r){setTimeout(function(){r('')},5000)})])
+  .catch(function(){return''}).then(function(t){TURN=parseTurn(t);if(!TURN.length)turnP=null;return TURN});return turnP}
+function ice(){return{iceServers:[STUN].concat(TURN)}}
+function failMsg(){return TURN.length?'연결하지 못했어요. 방장이 방을 연 채로 있는지 확인하고, 같은 코드로 다시 시도해 보세요':'연결하지 못했어요. 지금은 같은 와이파이나 테더링에서만 연결할 수 있어요'}
 var N={on:false,host:false,code:'',peer:null,conn:null,ready:false,lastRx:0,hb:null,to:null,tries:0};
 var C=null;            /* game config */
 var S={opp:'',hs:0,pick:{},again:0,inGame:false,last:null,view:'',seed:0,started:false};
-function peerOpts(o){var r={debug:0};var x=window.NET_PEER_OPTS||{};for(var k in x)r[k]=x[k];for(k in(o||{}))r[k]=o[k];return r}
+function peerOpts(o){var r={debug:0,config:ice()};var x=window.NET_PEER_OPTS||{};for(var k in x)r[k]=x[k];for(k in(o||{}))r[k]=o[k];return r}
 function send(o){if(N.conn&&N.conn.open){try{N.conn.send(o);return true}catch(e){}}return false}
 function drop(){clearInterval(N.hb);N.hb=null;clearTimeout(N.to);N.to=null;var c=N.conn;N.conn=null;N.ready=false;if(c){try{c.close()}catch(e){}}}
 function stop(){if(N.ready)send({t:'bye'});drop();if(N.peer){try{N.peer.destroy()}catch(e){}}N.peer=null;N.on=false;N.host=false;N.code=''}
@@ -55,14 +66,14 @@ function openRoom(){var code=mkCode(),p;N.code=code;try{p=new Peer(C.prefix+code
  p.on('error',function(e){if(N.peer!==p)return;if(e&&e.type==='unavailable-id'&&N.tries++<4){try{p.destroy()}catch(x){}openRoom();return}if(e&&e.type==='peer-unavailable')return;netErr(e)});
  p.on('disconnected',function(){if(N.peer===p&&!p.destroyed)setTimeout(function(){if(N.peer===p&&!p.destroyed&&p.disconnected){try{p.reconnect()}catch(e){}}},1500)})}
 function host(){stop();N.on=true;N.host=true;N.tries=0;S.hs=0;status('방을 여는 중…','wait');
- load(PEER_URLS,function(){return!!window.Peer}).then(function(){if(N.on&&N.host)openRoom()}).catch(function(){status('연결 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요','err')})}
+ Promise.all([load(PEER_URLS,function(){return!!window.Peer}),relay()]).then(function(){if(N.on&&N.host)openRoom()}).catch(function(){status('연결 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요','err')})}
 function joinFail(){var b=$('mpJoin');if(b)b.disabled=false}
 function join(code){stop();code=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
  if(code.length!==5){status('방 코드 5자리를 확인해 주세요','err');joinFail();return}
  N.on=true;N.host=false;N.code=code;status('방을 찾는 중…','wait');
- load(PEER_URLS,function(){return!!window.Peer}).then(function(){if(!N.on||N.host)return;var p;try{p=new Peer(peerOpts())}catch(e){status('이 브라우저는 대전 연결을 지원하지 않아요','err');joinFail();return}N.peer=p;
+ Promise.all([load(PEER_URLS,function(){return!!window.Peer}),relay()]).then(function(){if(!N.on||N.host)return;var p;try{p=new Peer(peerOpts())}catch(e){status('이 브라우저는 대전 연결을 지원하지 않아요','err');joinFail();return}N.peer=p;
   p.on('open',function(){if(N.peer!==p||N.conn)return;bind(p.connect(C.prefix+code,{reliable:true,serialization:'json'}));
-   N.to=setTimeout(function(){if(N.peer===p&&!N.ready){status('연결하지 못했어요. 같은 코드로 다시 시도하거나, 휴대폰 데이터로 바꿔 보세요','err');stop();joinFail()}},16000)});
+   N.to=setTimeout(function(){if(N.peer===p&&!N.ready){status(failMsg(),'err');stop();joinFail()}},25000)});
   p.on('error',function(e){if(N.peer!==p)return;netErr(e);stop();joinFail()})}).catch(function(){status('연결 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요','err');joinFail()})}
 function shareLink(){return (C.url||location.href.split('?')[0].split('#')[0])+'?room='+N.code}
 
@@ -226,8 +237,9 @@ function verifyVs(text,v){
 
 /* ---------- public API ---------- */
 var MP={
+ relay:relay,ice:ice,failMsg:failMsg,
  init:function(cfg){C=cfg;C.ver=C.ver||1;C.emoji=C.emoji||'🎮';C.prefix=C.prefix||('rowen-'+C.game+'-');C.codeKey=C.codeKey||('VS'+C.game.toUpperCase());build();
-  var rules=['방장이 대전 설정을 고르고, 첫 판은 방장이 '+((C.sides||['선공'])[0])+'입니다. 재대결마다 바뀝니다.','처음 연결할 때만 PeerJS 공용 연결 서버를 거치고, 그다음은 두 기기가 직접 주고받습니다.','대전 중 연결이 끊기면 상대 자리는 AI가 이어서 둡니다.','친구 대전은 점수 대신 승패 기록과 검증코드가 남습니다.','회사·학교 망이나 일부 공용 와이파이에서는 연결이 막힐 수 있어요. 그럴 땐 휴대폰 데이터로 바꿔 보세요.'].concat(C.notes||[]);
+  var rules=['방장이 대전 설정을 고르고, 첫 판은 방장이 '+((C.sides||['선공'])[0])+'입니다. 재대결마다 바뀝니다.','두 기기가 직접 신호를 주고받고, 통신망 때문에 직접 이어지지 않으면 중계 서버를 거칩니다.','대전 중 연결이 끊기면 상대 자리는 AI가 이어서 둡니다.','친구 대전은 점수 대신 승패 기록과 검증코드가 남습니다.','회사·학교 망이나 일부 공용 와이파이에서는 연결이 막힐 수 있어요. 그럴 땐 휴대폰 데이터로 바꿔 보세요.'].concat(C.notes||[]);
   $('mpRules').innerHTML=rules.map(function(x){return'<li>'+esc(x)+'</li>'}).join('');
   var q=(new URLSearchParams(location.search).get('room')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(q.length===5){var go=function(){view('join');$('mpIn').value=q;if(cleanName(C.name())){status('초대받은 방에 들어가는 중…','wait');setTimeout(function(){$('mpJoin').click()},300)}else{status('이름을 적고 참가하기를 눌러 주세요','');setTimeout(function(){$('mpName').focus()},300)}};

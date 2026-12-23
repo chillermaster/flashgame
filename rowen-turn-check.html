@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>친구 대전 중계 서버 확인</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:#1b1712;color:#3a2a18;font:16px/1.6 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;touch-action:manipulation}
+main{width:100%;max-width:420px;background:#f8ecd0;border:3px solid #c9973a;border-radius:16px;padding:24px 20px}
+h1{font-size:20px;color:#6d2316;margin-bottom:14px}
+#big{font-size:19px;font-weight:800;padding:14px;border-radius:12px;background:#fffaf0;border:2px solid #d8c08a;margin-bottom:14px}
+#big.ok{background:#e3f4dc;border-color:#5c9a48;color:#24551a}
+#big.bad{background:#fbe2dc;border-color:#c0563f;color:#7c2413}
+ol{padding-left:22px}li{margin:6px 0}
+button{margin-top:16px;width:100%;min-height:48px;border:2px solid #6d4a1c;border-radius:12px;background:#e8bd55;color:#3a2408;font:inherit;font-weight:800}
+button:disabled{opacity:.5}
+p{margin-top:12px;font-size:14px;color:#5e4a30}
+</style>
+</head>
+<body>
+<main>
+<h1>📡 친구 대전 중계 서버 확인</h1>
+<div id="big" role="status">확인하는 중…</div>
+<ol id="log"></ol>
+<button id="again">다시 확인</button>
+<p>와이파이를 끄고 통신사 데이터(LTE·5G)로 열면 실제로 친구와 만날 때와 같은 조건으로 확인할 수 있어요.</p>
+</main>
+<script src="rowen-net.js"></script>
+<script>
+const $=i=>document.getElementById(i),wait=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))]);
+const log=t=>{const l=document.createElement('li');l.textContent=t;$('log').append(l)};
+const big=(t,k)=>{$('big').textContent=t;$('big').className=k||''};
+async function run(){
+ $('again').disabled=true;$('log').innerHTML='';big('확인하는 중…');let a,b;
+ try{
+  const T=await MP.relay();
+  if(!T.length){log('rowen-turn.txt 에서 접속 정보를 찾지 못했어요');big('❌ 중계 서버 정보가 아직 없어요','bad');return}
+  log('설정 파일 읽음 · 중계 주소 '+T.reduce((n,x)=>n+x.urls.length,0)+'개');
+  const cfg={iceServers:T,iceTransportPolicy:'relay'};a=new RTCPeerConnection(cfg);b=new RTCPeerConnection(cfg);
+  let got=0,err='';a.onicecandidate=e=>{if(e.candidate){got++;b.addIceCandidate(e.candidate).catch(()=>{})}};b.onicecandidate=e=>{if(e.candidate)a.addIceCandidate(e.candidate).catch(()=>{})};
+  a.onicecandidateerror=e=>{if(e.errorCode===401||e.errorCode===403||e.errorCode===486)err=e.errorCode};
+  const ch=a.createDataChannel('t'),open=new Promise(r=>ch.onopen=r);b.ondatachannel=e=>{e.channel.onmessage=m=>e.channel.send(m.data)};
+  await a.setLocalDescription(await a.createOffer());await b.setRemoteDescription(a.localDescription);await b.setLocalDescription(await b.createAnswer());await a.setRemoteDescription(b.localDescription);
+  try{await wait(open,20000)}catch(e){
+   if(err)log('중계 서버가 접속 정보를 거절했어요 (코드 '+err+'). 새로 복사해 붙여넣어 주세요');else log(got?'중계 서버는 찾았지만 신호가 지나가지 못했어요':'중계 서버가 응답하지 않았어요. 방금 만들었다면 2분쯤 뒤에 다시 해 보세요');
+   big('❌ 중계 서버로 연결하지 못했어요','bad');return}
+  log('중계 서버 연결 성공');const ts=[];
+  for(let i=0;i<8;i++){const t0=performance.now();const back=new Promise(r=>ch.onmessage=r);ch.send('p'+i);await wait(back,5000);ts.push(performance.now()-t0);await new Promise(r=>setTimeout(r,80))}
+  ts.sort((x,y)=>x-y);const ms=Math.round(ts[4]);
+  log('신호 왕복 시간 약 '+ms+'ms'+(ms<200?' · 실시간 게임도 무난해요':ms<450?' · 턴제는 무난하고 실시간은 조금 늦게 보일 수 있어요':' · 턴제 위주로 하는 게 좋아요'));
+  big('✅ 준비됐어요. 다른 통신망끼리도 만날 수 있어요','ok');
+ }catch(e){log('오류: '+(e&&e.message||e));big('❌ 확인하지 못했어요','bad')}
+ finally{try{a&&a.close();b&&b.close()}catch(e){}$('again').disabled=false}
+}
+$('again').onclick=run;run();
+</script>
+</body>
+</html>
