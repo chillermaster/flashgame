@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>맹약의 결계판 2048 — 점수검증기</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#1a1526;color:#f4ecff;font-family:'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;touch-action:manipulation}
+.wrap{max-width:480px;margin:0 auto;padding:16px 12px 28px}
+.card{background:linear-gradient(#2c2142,#1b1329);border:2px solid #ffd77a;border-radius:16px;padding:18px 16px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+h1{margin:0 0 4px;font-size:20px;text-align:center;color:#ffd77a}
+.sub{text-align:center;font-size:13px;opacity:.85;margin-bottom:12px;line-height:1.55}
+textarea{width:100%;height:250px;font-size:13px;line-height:1.45;font-family:inherit;border-radius:10px;border:2px solid #8a6a3a;padding:8px;background:#fff8ea;resize:vertical;color:#2a1a10}
+.btns{text-align:center;margin:10px 0}
+.btn{border:2px solid #ffe3a0;border-radius:10px;padding:10px 18px;font-size:15px;cursor:pointer;margin:3px;font-family:inherit;touch-action:manipulation;color:#fff}
+.b1{background:linear-gradient(#e7ab33,#a8680f);font-weight:bold}.b2{background:#3a2d52;border-color:#8a7aa8}
+#result{display:none;margin-top:6px}
+.verdict{font-size:18px;text-align:center;padding:12px;border-radius:10px;margin-bottom:10px;font-weight:bold}
+.ok{background:#1f4a2c;color:#9cf0b0;border:1px solid #5ad07a}.bad{background:#4a1a22;color:#ffb0b0;border:1px solid #ff6a6a}
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin-bottom:10px}
+td{padding:6px 4px;border-bottom:1px solid rgba(255,215,120,.15);vertical-align:top}
+td:first-child{opacity:.75;white-space:nowrap;width:30%}
+ul{margin:0;padding-left:4px;list-style:none;font-size:13px;line-height:1.75}
+.foot{text-align:center;font-size:13px;margin-top:14px}
+.foot a{color:#9fd2ff}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="card">
+  <h1>🔍 맹약의 결계판 2048 점수검증기</h1>
+  <div class="sub">게임이 끝난 뒤 복사한 기록을 그대로 붙여 넣어 주세요.<br>검증코드와 점수·스테이지·처치 수·플레이 시간이 서로 맞는지 확인해요.</div>
+  <textarea id="inp" placeholder="🔮 맹약의 결계판 2048 기록 (v1)&#10;이름: ...&#10;결과: ...&#10;...&#10;검증코드: XXXX-XXXX-XXXX"></textarea>
+  <div class="btns"><button class="btn b1" id="go">✅ 검증하기</button><button class="btn b2" id="clr">지우기</button></div>
+  <div id="result"></div>
+ </div>
+ <div class="foot">🔮 <a href="https://chillermaster.github.io/flashgame/rowen-2048.html" target="_blank" rel="noopener">맹약의 결계판 2048 하러 가기</a></div>
+</div>
+<script>
+(()=>{
+'use strict';
+const SALT='Rowen2048!Ward#Milo2026',STAGES=50,NORMAL_DUR=25,BOSS_DELAY=1.5,BOSS_CLEAR=2.5;
+const RES={'🏆 맹약 복원':'win','💥 결계 붕괴':'limit','⏰ 보스 처치 실패':'boss','🏳️ 중도 포기':'quit'};
+const REGIONS=['하르딘 평원','엘름 고목숲','실버린 강','붉은 사구','회색이빨 산맥','검은물 늪','폭풍 해안','서리왕관 빙하','재의 산 이그니르','검은 첨탑 심연'];
+const DEBUFFS=[{k:'H',n:'첨탑의 그림자',p:30},{k:'W',n:'광폭한 무리',p:25},{k:'N',n:'좁은 결계',p:25},{k:'G',n:'궁핍한 원정',p:20},{k:'B',n:'성급한 보스',p:20},{k:'C',n:'저주의 땅',p:15}];
+const CLS={
+ knight:{e:'⚔️',names:['견습 기사','서약 기사','은빛 돌격기사','철벽 수호기사','성기사','용살자','태양검 원수','태양왕 아르덴']},
+ archer:{e:'🏹',names:['사냥꾼','녹엽 척후','녹엽 궁수','쌍시 궁수','매의 눈 저격수','바람 순찰대장','별사냥꾼','폭풍 궁신']},
+ mage:{e:'🔥',names:['불씨 견습생','서리 마법사','번개 술사','룬 각인사','화염 대마법사','비전 학자','성운 마도사','별의 현자 엘시온']},
+ shaman:{e:'🌿',names:['늪뿌리 주술사','가시뿌리 주술사','저주 가면술사','까마귀 주술사','뼈토템 주술사','조상 토템 주술사','역병 무당','영혼 사슬술사']},
+ priest:{e:'✨',names:['순례 사제','약초 수녀','새벽 수녀','성수지기','성가대장','성역의 주교','빛의 대주교','새벽의 성녀 이리스']},
+ rogue:{e:'🗡️',names:['소매치기','잿빛 단검수','독침 암살자','지붕 위의 여우','그림자 칼날','밤까마귀','독초 부인 벨라돈','회색 왕 그라벤']},
+};
+function cyrb53(str,seed){let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(let i=0;i<str.length;i++){const ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677);}h1=Math.imul(h1^(h1>>>16),2246822507);h1^=Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507);h2^=Math.imul(h1^(h1>>>13),3266489909);return 4294967296*(2097151&h2)+(h1>>>0);}
+function mkCode(p){const a=cyrb53(SALT+'|'+p,7).toString(36).toUpperCase().padStart(11,'0');const b=cyrb53(p+'|'+SALT,131).toString(36).toUpperCase().padStart(11,'0');const s=a.slice(-6)+b.slice(-6);return s.slice(0,4)+'-'+s.slice(4,8)+'-'+s.slice(8,12);}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function field(txt,label){const m=txt.match(new RegExp('^\\s*'+label+'\\s*:\\s*(.*)$','m'));return m?m[1].trim():null;}
+const num=(s,re)=>{const m=s&&s.replace(/,/g,'').match(re);return m?parseInt(m[1],10):NaN;};
+const fmt=n=>n.toLocaleString('ko-KR');
+const regionOf=s=>Math.min(9,Math.floor((s-1)/5));
+function verify(raw){
+ const txt=raw.replace(/\r/g,'');
+ const ver=(txt.match(/결계판 2048 기록\s*\((v\d+)\)/)||[])[1];
+ if(ver!=='v1')return{fatal:'기록 형식을 읽을 수 없어요. 게임에서 복사한 기록 전체를 붙여 넣었는지 확인해 주세요.'};
+ const L={};for(const k of['이름','결과','점수','도달','처치','최고 수호자','소환·합성','디버프','플레이 시간','일시','검증코드'])L[k]=field(txt,k);
+ if(Object.values(L).some(v=>v===null))return{fatal:'기록 형식을 읽을 수 없어요. 빠진 줄이 없는지 확인해 주세요.'};
+ const result=RES[L['결과']];if(!result)return{fatal:'결과 줄을 읽을 수 없어요.'};
+ const score=num(L['점수'],/^(\d+)점/),stage=num(L['도달'],/^(\d+)스테이지/),cleared=num(L['도달'],/클리어\s*(\d+)/);
+ const regName=(L['도달'].match(/·\s*(.+?)\s*\(/)||[])[1];
+ const kills=num(L['처치'],/마물\s*(\d+)/),bossKills=num(L['처치'],/보스\s*(\d+)/);
+ const bm=L['최고 수호자'].replace(/,/g,'').match(/^(\d+)\s*·\s*(\S+)\s+(.+)$/);
+ if(!bm)return{fatal:'최고 수호자 줄을 읽을 수 없어요.'};
+ const bestVal=parseInt(bm[1],10),bestTier=Math.round(Math.log2(bestVal)),bestName=bm[3].trim();
+ const bestCls=Object.keys(CLS).find(k=>CLS[k].e===bm[2]&&CLS[k].names[bestTier-1]===bestName);
+ const summons=num(L['소환·합성'],/소환\s*(\d+)회/),merges=num(L['소환·합성'],/합성\s*(\d+)회/);
+ const ts=num(L['플레이 시간'],/\((\d+)초\)/);
+ const nums=[score,stage,cleared,kills,bossKills,summons,merges,ts];
+ if(nums.some(isNaN))return{fatal:'기록의 숫자 부분을 읽을 수 없어요.'};
+ const dbs=DEBUFFS.filter(d=>L['디버프'].indexOf(d.n)>=0);const db={};dbs.forEach(d=>db[d.k]=1);
+ const pct=dbs.reduce((a,d)=>a+d.p,0),dbCode=dbs.map(d=>d.k).join('')||'-';
+ const multShown=(L['디버프'].match(/×\s*(\d+\.\d+)/)||[])[1];
+ const name=L['이름'],stamp=L['일시'],code=L['검증코드'];
+ const payload=['R2048',ver,name,result,stage,cleared,kills,bossKills,bestTier,bestCls||'?',summons,merges,dbCode,pct,score,ts,stamp].join('|');
+ const checks=[],add=(ok,msg)=>checks.push([!!ok,msg]);
+ add(mkCode(payload)===code.toUpperCase(),'검증코드 일치');
+ const base=cleared*400+kills*10+bossKills*2500+(result==='win'?20000:0);
+ const calc=Math.round(base*(100+pct)/100);
+ add(score===calc,`점수 = (클리어×400 + 처치×10 + 보스×2,500${result==='win'?' + 완주 20,000':''}) × ${(1+pct/100).toFixed(2)} (${fmt(calc)}점)`);
+ add(multShown===(1+pct/100).toFixed(2),'디버프 배율 표기');
+ add(stage>=1&&stage<=STAGES&&cleared>=0&&cleared<=stage&&cleared>=stage-1,'스테이지 범위');
+ add(cleared<stage||stage%5===0,'클리어 = 도달 스테이지는 보스 처치 직후만 가능');
+ add(regName===REGIONS[regionOf(stage)],'도달 스테이지의 원정지 이름');
+ add(bossKills===Math.floor(cleared/5),'보스 처치 수 = 클리어한 보스 스테이지 수');
+ if(result==='win')add(stage===STAGES&&cleared===STAGES,'결과 정합성 (50스테이지 완주)');
+ else if(result==='boss')add(stage%5===0&&cleared===stage-1,'결과 정합성 (보스 스테이지에서 제한시간 초과)');
+ else add(true,'결과 정합성');
+ const N=s=>Math.floor((10+Math.floor(s/2))*(db.W?1.25:1)),limit=db.N?45:60,bossLim=db.B?45:60;
+ let kMax=0,kMin=0,tMax=3,tMin=-2;
+ for(let s=1;s<=stage;s++){const boss=s%5===0;kMax+=boss?91:N(s);tMax+=boss?BOSS_DELAY+bossLim+BOSS_CLEAR+.2:NORMAL_DUR+.2;}
+ for(let s=1;s<=cleared;s++){const boss=s%5===0;if(!boss)kMin+=N(s);tMin+=boss?1:8;}
+ kMin+=bossKills-(limit+1);
+ add(kills<=kMax,`처치 수 ≤ 도달까지 나올 수 있는 마물 수 (${fmt(kMax)})`);
+ add(kills>=kMin,`처치 수 ≥ 클리어 스테이지 마물 − 결계 한도 (${fmt(Math.max(0,kMin))})`);
+ add(ts>=tMin&&ts<=tMax,`플레이 시간 범위 (${Math.max(0,Math.floor(tMin))}~${Math.floor(tMax)}초)`);
+ add(!!bestCls&&bestTier>=1&&bestTier<=8&&2**bestTier===bestVal,'최고 수호자 숫자·이름 일치');
+ add(bestTier<=1+bossKills+Math.log2(4*summons+2)+1e-9,'최고 수호자 단계 ≤ 소환·별의 파편으로 가능한 단계');
+ add(merges<=summons+2,'합성 횟수 ≤ 소환 + 시작 수호자');
+ add(summons*8<=60+kills*13+bossKills*500+stage*30,'소환 횟수 ≤ 벌 수 있는 금화');
+ const allOk=checks.every(c=>c[0]);
+ const mm=Math.floor(ts/60);
+ const rows=[['이름',esc(name)],['결과',esc(L['결과'])],['점수','<b>'+fmt(score)+'</b>점'],['도달',`${stage}스테이지 · ${esc(regName||'?')} (클리어 ${cleared})`],
+  ['처치',`마물 ${fmt(kills)} · 보스 ${bossKills}`],['최고 수호자',esc(L['최고 수호자'])],['소환·합성',`소환 ${fmt(summons)}회 · 합성 ${fmt(merges)}회`],
+  ['디버프',esc(L['디버프'])],['플레이 시간',(mm?mm+'분 ':'')+(ts%60)+'초'],['일시',esc(stamp)]];
+ return{allOk,checks,rows};}
+document.getElementById('go').addEventListener('click',()=>{
+ const r=verify(document.getElementById('inp').value),out=document.getElementById('result');out.style.display='block';
+ if(r.fatal){out.innerHTML=`<div class="verdict bad">⚠️ 확인 불가</div><p>${esc(r.fatal)}</p>`;return;}
+ out.innerHTML=`<div class="verdict ${r.allOk?'ok':'bad'}">${r.allOk?'✅ 정상 기록이에요':'❌ 위조 또는 변조된 기록이에요'}</div>
+ <table>${r.rows.map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join('')}</table>
+ <ul>${r.checks.map(c=>`<li>${c[0]?'✅':'❌'} ${esc(c[1])}</li>`).join('')}</ul>`;});
+document.getElementById('clr').addEventListener('click',()=>{document.getElementById('inp').value='';document.getElementById('result').style.display='none';});
+})();
+</script>
+</body>
+</html>
