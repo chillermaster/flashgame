@@ -101,4 +101,6 @@ window.GAMES = [
   { title:"패왕의 협로 : 포커 협곡 물량전", sub:"7장 중 5장으로 족보를 맞춰 군대를 소집하라! 테르모필레부터 이치까지 실제 전장 10곳 · 1장 교환 · 병과 상성 · 끊임없이 몰려오는 대군 · 2D 도트 물량전", tags:["디펜스","카드","전략","포커","역사","도트"], post:81, play:"poker-pass.html", verify:"poker-pass-verify.html", new:true },
   { title:"중세 살아남기 : 시민에서 왕까지", sub:"농사·대장간·사냥·낚시·양조·재봉·여관까지 직업 10가지 중세판 생활 타이쿤! 징집과 약탈을 버티고 시민에서 왕으로 · 3년 84일 · 엔딩 25가지 · 저장 슬롯 3개", tags:["롤플레잉","일반","타이쿤","농사","생존","중세","도트"], post:82, play:"medieval-life.html", verify:"medieval-life-verify.html", new:true },
   { title:"맹약의 결계판 2048 : 로웬 원정 디펜스", sub:"같은 숫자 수호자를 밀어 합쳐라! 2048 × 디펜스 · 결계를 빙글빙글 도는 마물 · 6결사 48인 각성 · 50스테이지 보스 10 · 강화석·별의 파편·저주석 · 3배속", tags:["디펜스","퍼즐","2048","합치기","로웬","3D"], post:83, play:"rowen-2048.html", verify:"rowen-2048-verify.html", new:true },
+  { title:"최후의 파수 : 잿불", sub:"세상에 마지막 남은 인간의 다섯 밤! 베어도 베어도 몰려오는 2D 도트 핵앤슬래시 디펜스 · 기술 20종 · 고증 유물 66종 · 디버프 30종 · 최종보스 아바돈", tags:["액션","디펜스","롤플레잉","생존","고딕","도트"], post:84, play:"last-vigil.html", verify:"last-vigil-verify.html", new:true },
+  { title:"저승차사 키우기", sub:"원혼을 수습하며 십대왕의 시험을 넘어라! 끝없는 2D 도트 방치형 RPG · 차사단 12명 오토배틀 · 10관문마다 대왕 · 막히면 환생해 전생을 쌓고 · 환생해도 남는 신물 12종", tags:["롤플레잉","일반","방치형","키우기","환생","신화","도트"], post:85, play:"chasa-raise.html", verify:"chasa-raise-verify.html", new:true },
 ];

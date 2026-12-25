@@ -8,11 +8,9 @@
 'use strict';
 if(window.PT)return;
 var PEER_URLS=['https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js','https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'],QR_URLS=['https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js','https://unpkg.com/qrcode-generator@1.4.4/qrcode.js'];
-var AB='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function rnd32(){return (Math.random()*4294967296)>>>0}
-function mkCode(){var a=new Uint8Array(5),s='';crypto.getRandomValues(a);for(var i=0;i<5;i++)s+=AB[a[i]%AB.length];return s}
 function load(urls,ok){if(ok())return Promise.resolve();return urls.reduce(function(p,u){return p.catch(function(){return new Promise(function(res,rej){var s=document.createElement('script');s.src=u;s.onload=function(){ok()?res():rej()};s.onerror=rej;document.head.appendChild(s)})})},Promise.reject())}
 function copy(o){return JSON.parse(JSON.stringify(o||{}))}
 function today(){var d=new Date();return ''+d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2)}
@@ -21,6 +19,25 @@ var C=null;
 /* members: 방장이 관리하는 명단. seat = 이번 판의 사람 번호(0=방장) */
 var N={on:false,host:false,code:'',peer:null,conn:null,ready:false,lastRx:0,hb:null,to:null,tries:0,mem:[],me:0,uid:0};
 var S={view:'',set:{},inGame:false,seats:[],me:0,gone:{},solo:false,sub:'',seed:0,rnd:null,gid:0,rdy:{},last:null};
+/* 방 코드는 숫자 6자리 — 숫자판만 뜨므로 한글 자판·대소문자·비슷한 글자(5/S, 8/B) 문제가 없습니다. */
+function mkCode(){var a=new Uint32Array(6),s='',i;try{crypto.getRandomValues(a)}catch(e){for(i=0;i<6;i++)a[i]=Math.floor(Math.random()*1e9)}for(i=0;i<6;i++)s+=a[i]%10;return s}
+function showCode(c){return c.length===6?c.slice(0,3)+' '+c.slice(3):c}
+function readCode(v){v=String(v||'');try{v=v.normalize('NFKC')}catch(e){}var m=v.match(/room=([A-Za-z0-9]{5,6})/);return m?m[1].toUpperCase():v.toUpperCase().replace(/[^A-Z0-9]/g,'')}
+function okCode(c){return /^\d{6}$|^[A-Z0-9]{5}$/.test(c)}
+/* 입력칸: 글자를 조합하는 중에는 건드리지 않고(손대면 휴대폰 키보드에서 글자가 겹침), 6자리가 차면 바로 참가 */
+function codeBox(inp,go){var comp=false,last='';
+ function digits(v){var m=v.match(/room=(\d{6})/);if(m)return m[1];try{v=v.normalize('NFKC')}catch(e){}return v.replace(/\D/g,'').slice(0,6)}
+ function done(){comp=false;var v=digits(inp.value);if(v!==inp.value)inp.value=v;if(v.length<6){last='';return}if(v===last)return;last=v;inp.blur();go()}
+ inp.addEventListener('compositionstart',function(){comp=true});
+ inp.addEventListener('compositionend',function(){comp=false;setTimeout(done,0)});
+ inp.addEventListener('input',function(e){if(comp||e.isComposing){if(digits(inp.value).length===6)inp.blur();return}done()});
+ inp.addEventListener('blur',function(){setTimeout(done,0)});
+ inp.addEventListener('keydown',function(e){if(e.key==='Enter'){last='';done()}})}
+/* 방장이 메신저를 열거나 화면을 껐다 돌아오면 접속 서버에 같은 코드로 바로 다시 등록 */
+var hidAt=0;
+function wake(){var p=N.peer;if(!N.on||!N.host||!N.opened||!p||p.destroyed)return;var away=hidAt&&Date.now()-hidAt>10000;hidAt=0;try{if(!p.disconnected&&away)p.disconnect();if(p.disconnected)p.reconnect()}catch(e){}}
+document.addEventListener('visibilitychange',function(){if(document.hidden)hidAt=Date.now();else wake()});
+window.addEventListener('pageshow',wake);window.addEventListener('online',function(){hidAt=1;wake()});
 var CK={off:0,best:1e9,n:0,rtt:0};
 function now(){return performance.now()+CK.off}
 function peerOpts(){var r={debug:0,config:MP.ice()},x=window.NET_PEER_OPTS||{};for(var k in x)r[k]=x[k];return r}
@@ -34,11 +51,11 @@ function toAll(o,ex){N.mem.forEach(function(m){if(m.conn&&m!==ex)raw(m.conn,o)})
 function gameAll(o,ex){N.mem.forEach(function(m){if(m.conn&&m!==ex&&m.seat>=0&&!m.wait)raw(m.conn,o)})}
 
 /* ---------- 연결 ---------- */
-function stop(){clearInterval(N.hb);clearTimeout(N.to);N.hb=N.to=null;
+function stop(){clearInterval(N.hb);clearTimeout(N.to);clearTimeout(N.rt);N.opened=false;N.hb=N.to=null;
  if(N.host)toAll({t:'bye'});else if(N.conn)toHost({t:'bye'});
  var cs=N.mem.map(function(m){return m.conn}).concat([N.conn]),p=N.peer;N.mem=[];N.conn=null;N.peer=null;N.on=false;N.host=false;N.ready=false;N.code='';
  setTimeout(function(){cs.forEach(function(c){if(c)try{c.close()}catch(e){}});if(p)try{p.destroy()}catch(e){}},120)}
-function netErr(e){var t=e&&e.type;status(t==='peer-unavailable'?'그 코드의 방을 찾을 수 없어요. 코드를 다시 확인해 주세요':t==='browser-incompatible'?'이 브라우저는 대전 연결을 지원하지 않아요':
+function netErr(e){var t=e&&e.type;status(t==='peer-unavailable'?'이 코드의 방을 찾지 못했어요. 숫자가 맞는지, 같은 게임인지, 방장이 방 화면을 켜 두었는지 확인해 주세요':t==='browser-incompatible'?'이 브라우저는 대전 연결을 지원하지 않아요':
  (t==='network'||t==='server-error'||t==='socket-error'||t==='socket-closed')?'연결 서버에 닿지 못했어요. 인터넷 연결을 확인해 주세요':'연결 오류가 났어요 ('+(t||'?')+')','err')}
 function prep(){return Promise.all([load(PEER_URLS,function(){return!!window.Peer}),MP.relay()])}
 function noTool(){status('연결 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요','err');joinOn()}
@@ -47,12 +64,12 @@ function myPick(){return C.pick?C.pick():null}
 function host(){stop();CK={off:0,best:1e9,n:0,rtt:0};N.on=true;N.host=true;N.tries=0;N.uid=0;N.mem=[{id:0,name:clean(C.name())||'방장',pick:myPick(),conn:null,seat:-1,rdy:true}];N.me=0;status('방을 여는 중…','wait');renderMem();
  prep().then(function(){if(N.on&&N.host)openRoom()}).catch(noTool)}
 function openRoom(){var code=mkCode(),p;N.code=code;try{p=new Peer('rowen-p-'+C.game+'-'+code,peerOpts())}catch(e){status('이 브라우저는 대전 연결을 지원하지 않아요','err');return}N.peer=p;
- p.on('open',function(){if(N.peer!==p)return;N.ready=true;$('ptCode').textContent=code;$('ptQrCap').textContent='휴대폰 카메라로 찍으면 바로 참가';
+ p.on('open',function(){if(N.peer!==p)return;if(N.opened){if(S.view==='host')lobbyNote();return}N.opened=true;N.ready=true;$('ptCode').textContent=showCode(code);$('ptQrCap').textContent='휴대폰 카메라로 찍으면 바로 참가';
   load(QR_URLS,function(){return!!window.qrcode}).then(function(){var q=qrcode(0,'M');q.addData(shareLink());q.make();$('ptQr').innerHTML=q.createSvgTag({cellSize:4,margin:8,scalable:true,alt:'방 참가 QR 코드'})}).catch(function(){$('ptQr').innerHTML='';$('ptQrCap').textContent=''});
   lobbyNote()});
  p.on('connection',function(c){if(N.peer!==p)return;accept(c)});
- p.on('error',function(e){if(N.peer!==p)return;if(e&&e.type==='unavailable-id'&&N.tries++<4){try{p.destroy()}catch(x){}openRoom();return}if(e&&e.type==='peer-unavailable')return;if(!S.inGame)netErr(e)});
- p.on('disconnected',function(){if(N.peer===p&&!p.destroyed)setTimeout(function(){if(N.peer===p&&!p.destroyed&&p.disconnected){try{p.reconnect()}catch(e){}}},1500)});
+ p.on('error',function(e){if(N.peer!==p)return;if(e&&e.type==='unavailable-id'&&N.opened)return;if(e&&e.type==='unavailable-id'&&N.tries++<4){try{p.destroy()}catch(x){}openRoom();return}if(e&&e.type==='peer-unavailable'||N.opened)return;if(!S.inGame)netErr(e)});
+ p.on('disconnected',function(){if(N.peer!==p||p.destroyed)return;if(N.opened&&S.view==='host')status('접속 서버와 다시 잇는 중…','wait');setTimeout(function(){if(N.peer===p&&!p.destroyed&&p.disconnected){try{p.reconnect()}catch(e){}}},1500)});
  clearInterval(N.hb);N.hb=setInterval(function(){var t=Date.now();N.mem.slice().forEach(function(m){if(!m.conn)return;raw(m.conn,{t:'ping'});if(t-m.rx>40000)gone(m,'timeout')})},4000)}
 function accept(c){var m=null,box={},t0=Date.now();
  c.on('open',function(){setTimeout(function(){if(!m)try{c.close()}catch(e){}},15000)});
@@ -69,12 +86,13 @@ function uniq(n){var k=n,i=2;while(N.mem.some(function(x){return x.name===k}))k=
 function gone(m,why){var i=N.mem.indexOf(m);if(i<0)return;N.mem.splice(i,1);try{m.conn.close()}catch(e){}
  if(S.inGame&&m.seat>=0&&!m.wait){toAll({t:'left',s:m.seat});seatLeft(m.seat)}
  roster();if(!S.inGame){lobbyNote();if(S.view==='result')rnote(m.name+' 님이 나갔어요','err')}}
-function join(code){stop();code=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(code.length!==5){status('방 코드 5자리를 확인해 주세요','err');joinOn();return}
+function join(code){stop();code=readCode(code);N.tries=0;if(!okCode(code)){status('방 코드 숫자 6자리를 넣어 주세요','err');joinOn();return}
  N.on=true;N.host=false;N.code=code;CK={off:0,best:1e9,n:0,rtt:0};status('방을 찾는 중…','wait');
  prep().then(function(){if(!N.on||N.host||N.code!==code)return;var p;try{p=new Peer(peerOpts())}catch(e){status('이 브라우저는 대전 연결을 지원하지 않아요','err');joinOn();return}N.peer=p;
-  p.on('open',function(){if(N.peer!==p||N.conn)return;bind(p.connect('rowen-p-'+C.game+'-'+code,{reliable:true,serialization:'json'}));
+  function dial(){if(N.peer!==p||N.ready||p.destroyed)return;var o=N.conn;N.conn=null;if(o)try{o.close()}catch(e){}if(p.disconnected)return;bind(p.connect('rowen-p-'+C.game+'-'+code,{reliable:true,serialization:'json'}))}
+  p.on('open',function(){if(N.peer!==p||N.conn)return;dial();
    N.to=setTimeout(function(){if(N.peer===p&&!N.ready){status(MP.failMsg(),'err');stop();joinOn()}},25000)});
-  p.on('error',function(e){if(N.peer!==p||N.ready)return;netErr(e);stop();joinOn()})}).catch(noTool)}
+  p.on('error',function(e){if(N.peer!==p||N.ready)return;if(e&&e.type==='peer-unavailable'&&N.tries++<1){clearTimeout(N.rt);N.rt=setTimeout(dial,1000);status('아직 방이 안 보여요 — 다시 찾는 중… 숫자가 맞는지도 확인해 주세요','wait');return}netErr(e);stop();joinOn()})}).catch(noTool)}
 function bind(c){var box={};N.conn=c;
  c.on('open',function(){if(N.conn!==c)return;N.lastRx=Date.now();raw(c,{t:'hello',name:C.name(),v:C.ver,g:C.game,pick:myPick()});
   for(var i=0;i<6;i++)setTimeout(ck,250+i*300);var k=0;clearInterval(N.hb);N.hb=setInterval(function(){if(N.conn!==c)return;if(++k%2)ck();else raw(c,{t:'ping'});if(Date.now()-N.lastRx>40000)hostLost()},3000)});
@@ -169,9 +187,9 @@ var CSS='#ptx{position:fixed;inset:0;z-index:2147483000;display:flex;align-items
 '#ptx .mp-btn.pri{background:linear-gradient(#ffe08a,#e0b34a)}#ptx .mp-btn:active{transform:translateY(2px);box-shadow:0 1px 0 #6b4520}#ptx .mp-btn:disabled{opacity:.5}'+
 '#ptx label.mp-nm{display:flex;gap:8px;align-items:center;font-weight:700;margin:6px 0}'+
 '#ptx label.mp-nm input{flex:1;min-width:0;font:inherit;font-size:16px;padding:7px 10px;border-radius:9px;border:2px solid #6b4520;background:#fffaf0;color:#2b1d12;-webkit-user-select:text;user-select:text}'+
-'#ptx #mpIn{text-transform:uppercase;letter-spacing:.25em;font-size:22px;font-weight:700;text-align:center}'+
+'#ptx #ptIn{letter-spacing:.16em;font-size:24px;font-weight:700;text-align:center}#ptx #ptIn::placeholder{font-size:15px;letter-spacing:0;font-weight:400;opacity:.6}'+
 '#ptx .mp-code{text-align:center;margin:4px 0}#ptx .mp-code small{display:block;font-size:12.5px;color:#6b5236}'+
-'#ptx .mp-code b{display:block;font-size:44px;letter-spacing:.2em;color:#4a2470;line-height:1.15;font-weight:900;-webkit-user-select:all;user-select:all}'+
+'#ptx .mp-code b{display:block;font-size:44px;letter-spacing:.1em;white-space:nowrap;font-variant-numeric:lining-nums tabular-nums;color:#4a2470;line-height:1.15;font-weight:900;-webkit-user-select:all;user-select:all}'+
 '#ptx .mp-qr{width:148px;height:148px;margin:4px auto 2px;border-radius:10px;overflow:hidden;background:#fff;border:2px solid #6b4520}#ptx .mp-qr:empty{display:none}#ptx .mp-qr svg{display:block;width:100%;height:100%}'+
 '#ptx .mp-cap{text-align:center;font-size:12px;color:#6b5236}'+
 '#ptx .mp-st{text-align:center;font-weight:700;min-height:1.6em;margin:8px 0 4px;color:#4a3420}'+
@@ -210,7 +228,7 @@ function build(){if(built)return;built=true;var st=document.createElement('style
  '<div class="mp-row" id="ptPick"><button class="mp-btn pri" id="ptHost">🏰 방 만들기</button><button class="mp-btn" id="ptJoinT">🔑 코드로 참가</button></div>'+
  '<div id="ptHostV" class="mp-hide"><div class="mp-code"><small>방 코드 — 친구들에게 알려주세요</small><b id="ptCode">·····</b></div><div class="mp-qr" id="ptQr"></div><div class="mp-cap" id="ptQrCap"></div>'+
  '<div class="mp-row"><button class="mp-btn" id="ptCopyCode">코드 복사</button><button class="mp-btn" id="ptCopyLink">참가 링크 복사</button></div></div>'+
- '<div id="ptJoinV" class="mp-hide"><label class="mp-nm">방 코드 <input id="ptIn" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="·····" style="text-transform:uppercase;letter-spacing:.25em;font-size:22px;font-weight:700;text-align:center"></label><div class="mp-row"><button class="mp-btn pri" id="ptJoin">참가하기</button></div></div>'+
+ '<div id="ptJoinV" class="mp-hide"><label class="mp-nm">방 코드 <input id="ptIn" type="tel" inputmode="numeric" pattern="[0-9 ]*" autocomplete="off" placeholder="숫자 6자리"></label><div class="mp-row"><button class="mp-btn pri" id="ptJoin">참가하기</button></div></div>'+
  '<div id="ptMemV" class="mp-hide"><div class="mp-sub" id="ptMemT"></div><div class="pt-mem" id="ptMem"></div></div>'+
  '<div class="mp-st" id="ptSt" role="status"></div>'+
  '<div id="ptSet" class="mp-hide"><div class="mp-sub" id="ptSetT"></div><div id="ptOpts"></div><div class="mp-row" id="ptStartR"><button class="mp-btn pri" id="ptStart">⚔ 시작</button></div></div>'+
@@ -228,12 +246,11 @@ function build(){if(built)return;built=true;var st=document.createElement('style
  $('ptHost').onclick=function(){C.setName(clean($('ptName').value));$('ptCode').textContent='·····';$('ptQr').innerHTML='';$('ptQrCap').textContent='';N.on=true;N.host=true;view('host');host()};
  $('ptJoinT').onclick=function(){view('join');status('','');setTimeout(function(){$('ptIn').focus()},50)};
  $('ptJoin').onclick=function(){C.setName(clean($('ptName').value));$('ptJoin').disabled=true;join($('ptIn').value)};
- $('ptIn').addEventListener('keydown',function(e){if(e.key==='Enter')$('ptJoin').click()});
- $('ptIn').addEventListener('input',function(e){var v=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);if(v!==e.target.value)e.target.value=v});
+ codeBox($('ptIn'),function(){$('ptJoin').disabled=false;$('ptJoin').click()});
  $('ptCopyCode').onclick=function(){if(N.code)clip(N.code,$('ptCopyCode'),'코드 복사')};$('ptCopyLink').onclick=function(){if(N.code)clip(shareLink(),$('ptCopyLink'),'참가 링크 복사')};
  $('ptStart').onclick=start;$('ptBack').onclick=leave;$('ptLeave').onclick=leave;$('ptCopy').onclick=function(){clip($('ptRec').textContent,$('ptCopy'),'기록 복사하기')};
  $('ptAgain').onclick=function(){if(N.host)start();else if(N.ready){S.iRdy=!S.iRdy;toHost({t:'rdy',v:S.iRdy});againUI()}};
- $('ptLob').onclick=function(){if(!N.host)return;toAll({t:'lobby'});view('host');$('ptCode').textContent=N.code;lobbyNote()}}
+ $('ptLob').onclick=function(){if(!N.host)return;toAll({t:'lobby'});view('host');$('ptCode').textContent=showCode(N.code);lobbyNote()}}
 function view(v){build();S.view=v;$('ptx').classList.remove('mp-hide');var r=v==='result';$('ptLobby').classList.toggle('mp-hide',r);$('ptRes').classList.toggle('mp-hide',!r);if(r)return;
  function h(i,x){$(i).classList.toggle('mp-hide',x)}h('ptPick',v!=='pick');h('ptHostV',v!=='host');h('ptJoinV',v!=='join');var inr=v==='host'||v==='guest';h('ptMemV',!inr);h('ptSet',!inr);h('ptStartR',v!=='host');
  $('ptSetT').textContent=v==='host'?'게임 설정 (방장)':'방장이 고르는 게임 설정';$('ptName').value=C.name();$('ptName').disabled=inr;$('ptJoin').disabled=false;if(v==='pick')status('','');renderMine();if(inr){renderMem();renderOpts();renderStart()}}
@@ -295,8 +312,8 @@ window.PT={
  init:function(cfg){C=cfg;C.ver=C.ver||1;C.emoji=C.emoji||'🎮';C.max=C.max||8;C.min=C.min||2;build();
   $('ptLead').innerHTML='한 사람이 방을 만들고, 나머지는 코드로 들어옵니다.<br>최대 '+C.max+'명'+(C.ai===false?'':' · 빈자리는 AI가 채워요');
   $('ptRules').innerHTML=['방장이 설정을 고르고 시작합니다. 결과 화면에서 같은 멤버로 바로 다시 할 수 있어요.','게임 중에 누가 나가면 그 자리는 AI가 이어받습니다. 방장이 나가면 각자 AI와 이어서 끝냅니다.','게임 중에 들어온 사람은 다음 판부터 함께합니다.','게임하는 동안 화면을 끄거나 다른 앱으로 나가지 마세요. 진행이 멈출 수 있어요.','점수 대신 순위·승패 기록과 검증코드가 남습니다.'].concat(C.notes||[]).map(function(x){return'<li>'+esc(x)+'</li>'}).join('');
-  var q=(new URLSearchParams(location.search).get('room')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
-  if(q.length===5){var go=function(){view('join');$('ptIn').value=q;if(clean(C.name())){status('초대받은 방에 들어가는 중…','wait');setTimeout(function(){$('ptJoin').click()},300)}else{status('이름을 적고 참가하기를 눌러 주세요','');setTimeout(function(){$('ptName').focus()},300)}};
+  var q=readCode(new URLSearchParams(location.search).get('room'));
+  if(okCode(q)){var go=function(){view('join');$('ptIn').value=q;if(clean(C.name())){status('초대받은 방에 들어가는 중…','wait');setTimeout(function(){$('ptJoin').click()},300)}else{status('이름을 적고 참가하기를 눌러 주세요','');setTimeout(function(){$('ptName').focus()},300)}};
    if(document.readyState==='complete')setTimeout(go,400);else addEventListener('load',function(){setTimeout(go,400)})}},
  open:function(){S.set=S.set||{};view('pick')},close:hide,leave:leave,askLeave:askLeave,send:send,sendHost:sendHost,sendTo:sendTo,decide:decide,now:now,toast:toast,gameOver:gameOver,verify:verify,
  behind:behind,rand:function(){return S.rnd()},gone:function(s){return !!S.gone[s]},

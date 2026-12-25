@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>저승차사 키우기 — 점수검증기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#17111f;color:#2f2219;font-family:Galmuri11,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;font-size:12px;line-height:1.6;touch-action:manipulation}
+.wrap{max-width:480px;margin:0 auto;padding:16px 12px 28px}
+.card{background:#efe3c8;border:3px solid #000;box-shadow:inset 0 0 0 3px #5b4530,0 6px 0 #0008;padding:20px 16px}
+h1{margin:0 0 6px;font-size:24px;font-weight:400;line-height:1.3;text-align:center;color:#b5322c}
+.sub{text-align:center;color:#7a6248;margin-bottom:12px;word-break:keep-all}
+textarea{width:100%;height:236px;font:inherit;line-height:1.55;border:2px solid #5b4530;padding:9px;background:#fffaf0;resize:vertical;color:#2f2219}
+.btns{display:grid;grid-template-columns:2fr 1fr;gap:7px;margin:9px 0}
+.btn{font:inherit;min-height:42px;cursor:pointer;color:#fff;border:2px solid #14322e;background:#24756a;box-shadow:inset 0 2px 0 #ffffff38,0 2px 0 #14322e;touch-action:manipulation}
+.btn.b{background:#8d8168;border-color:#5a503d;box-shadow:inset 0 2px 0 #ffffff38,0 2px 0 #5a503d}
+.btn:focus-visible,textarea:focus-visible{outline:2px solid #e3a93a}
+#result{display:none;margin-top:10px}
+.verdict{font-family:Galmuri14,Galmuri11,sans-serif;font-size:15px;text-align:center;padding:12px;margin-bottom:10px;border:2px solid}
+.ok{background:#dcebdc;color:#1f5e35;border-color:#1f5e35}.bad{background:#f3dad5;color:#9a251d;border-color:#9a251d}
+table{width:100%;border-collapse:collapse;margin-bottom:10px;background:#fff8e6;border:2px solid #5b4530}
+td{padding:6px 8px;border-bottom:1px solid #5b453030;vertical-align:top}td:first-child{color:#7a6248;white-space:nowrap;width:34%}
+ul{margin:0;padding:0;list-style:none}li{padding:2px 0;word-break:keep-all}
+.foot{text-align:center;margin-top:16px}.foot a{color:#ffd86a}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="card">
+  <h1>저승차사 키우기<br>점수검증기</h1>
+  <div class="sub">게임에서 복사한 근무 기록을 그대로 붙여 넣어 주세요.<br>검증코드와 점수식, 관문·대왕·원혼 수가 서로 맞는지 확인해요. 업데이트 전(v1) 기록도 읽을 수 있어요.</div>
+  <textarea id="inp" placeholder="⚖️ 저승차사 키우기 기록 (v2)&#10;이름: ...&#10;점수: ...&#10;...&#10;검증코드: XXXX-XXXX-XXXX"></textarea>
+  <div class="btns"><button class="btn" id="go">🔍 검증하기</button><button class="btn b" id="clr">지우기</button></div>
+  <div id="result"></div>
+ </div>
+ <div class="foot">⚖️ <a href="https://chillermaster.github.io/flashgame/chasa-raise.html" target="_blank" rel="noopener">저승차사 키우기 하러 가기</a></div>
+</div>
+<script>
+(()=>{'use strict';
+const SALT='Chasa!Raise#Milo2026',FMIN=40,NMIN=250,HELL=['도산지옥','화탕지옥','한빙지옥','검수지옥','발설지옥','독사지옥','거해지옥','철상지옥','풍도지옥','흑암지옥'];
+function cyrb53(str,seed){let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(let i=0;i<str.length;i++){const ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507);h1^=Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507);h2^=Math.imul(h1^(h1>>>13),3266489909);return 4294967296*(2097151&h2)+(h1>>>0)}
+function mkCode(p){const a=cyrb53(SALT+'|'+p,7).toString(36).toUpperCase().padStart(11,'0'),b=cyrb53(p+'|'+SALT,131).toString(36).toUpperCase().padStart(11,'0'),s=a.slice(-6)+b.slice(-6);return s.slice(0,4)+'-'+s.slice(4,8)+'-'+s.slice(8,12)}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),fmt=n=>n.toLocaleString('ko-KR');
+const field=(t,l)=>{const m=t.match(new RegExp('^\\s*'+l+'\\s*:\\s*(.*)$','m'));return m?m[1].trim():null};
+const num=(s,re)=>{const m=s&&s.replace(/,/g,'').match(re);return m?parseInt(m[1],10):NaN};
+const hms=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?h+'시간 '+m+'분':m?m+'분 '+(s%60)+'초':s+'초'};
+function verify(raw){
+ const txt=raw.replace(/\r/g,''),ver=(txt.match(/저승차사 키우기 기록\s*\((v\d+)\)/)||[])[1];
+ if(ver!=='v1'&&ver!=='v2')return{fatal:'기록 형식을 읽을 수 없어요. 게임에서 복사한 기록 전체를 붙여 넣었는지 확인해 주세요.'};
+ const v2=ver==='v2',L={};for(const k of['이름','점수','최고 관문','대왕 통과','환생',...(v2?['신물']:[]),'수습한 원혼','전투력','근무 시간','일시','검증코드'])L[k]=field(txt,k);
+ if(Object.values(L).some(v=>v===null))return{fatal:'빠진 줄이 있어요. 기록 전체를 붙여 넣어 주세요.'};
+ const sc=num(L['점수'],/^(\d+)$/),best=num(L['최고 관문'],/^(\d+)/),kings=num(L['대왕 통과'],/^(\d+)번/),reb=num(L['환생'],/^(\d+)번/),nir=num(L['환생'],/해탈\s*:\s*(\d+)번/),kills=num(L['수습한 원혼'],/^(\d+)명/),ts=num(L['근무 시간'],/\((\d+)초\)/),uq=v2?num(L['신물'],/^(\d+)/):0,pw=(L['전투력'].match(/\[(\d+\.\d\d)\]/)||[])[1];
+ if([sc,best,kings,reb,nir,kills,ts,uq].some(isNaN)||!pw)return{fatal:'기록의 숫자 부분을 읽을 수 없어요.'};
+ const name=L['이름'],stamp=L['일시'],checks=[],add=(o,m)=>checks.push([!!o,m]);
+ add(mkCode(['CHASA',ver,name,sc,best,kings,reb,nir,...(v2?[uq]:[]),kills,pw,ts,stamp].join('|'))===L['검증코드'].toUpperCase(),'검증코드 일치');
+ const calc=best*1000+kings*50+reb*200+nir*20000+uq*500;add(sc===calc,`점수 = 최고 관문×1,000 + 대왕×50 + 환생×200 + 해탈×20,000${v2?' + 신물×500':''} (${fmt(calc)}점)`);
+ const loc=`(제${Math.floor((best-1)/100)+1}겁 ${HELL[Math.floor((best-1)/10)%10]} ${(best-1)%10+1}관문)`;add(L['최고 관문'].endsWith(loc),'관문 번호와 지옥 이름 '+loc);
+ add(kings>=Math.floor((best-1)/10),`최고 관문까지 지나야 하는 대왕 수 (${Math.floor((best-1)/10)}번 이상)`);
+ let need=0;for(let f=1;f<best&&f<2e6;f++)need+=f%5===0?1:10;add(kills>=need,`최고 관문까지 필요한 원혼 수 (${fmt(need)}명 이상)`);
+ if(v2){const mx=best>200?12:best>150?11:Math.min(10,Math.floor((best-1)/10));add(uq<=Math.max(mx,best>20?1:0)&&uq<=Math.max(kings,1),`최고 관문에서 얻을 수 있는 신물 수 (${Math.max(mx,best>20?1:0)}개 이하)`)}
+ add(reb===0||best>=FMIN,`환생은 ${FMIN}관문부터`);add(nir===0||best>=NMIN,`해탈은 ${NMIN}관문부터`);
+ add(L['근무 시간'].startsWith(hms(ts)),'근무 시간 표기');
+ add(ts>=(reb||nir?best/90:(best-1)*.45),'근무 시간 대비 관문 수');
+ add(ts>=(reb+nir)*2,'근무 시간 대비 환생 횟수');
+ add(/^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(stamp),'일시 형식');
+ return{ok:checks.every(c=>c[0]),checks,rows:[['이름',esc(name)],['점수','<b>'+fmt(sc)+'</b>점'],['최고 관문',esc(L['최고 관문'])],['대왕 통과',fmt(kings)+'번'],['환생 · 해탈',fmt(reb)+'번 · '+fmt(nir)+'번'],...(v2?[['신물',uq+'개']]:[]),['수습한 원혼',fmt(kills)+'명'],['전투력',esc(L['전투력'])],['근무 시간',hms(ts)],['일시',esc(stamp)]]}}
+const out=document.getElementById('result'),inp=document.getElementById('inp');
+document.getElementById('go').onclick=()=>{const r=verify(inp.value);out.style.display='block';if(r.fatal){out.innerHTML=`<div class="verdict bad">⚠️ 확인할 수 없어요</div><p>${esc(r.fatal)}</p>`;return}
+ out.innerHTML=`<div class="verdict ${r.ok?'ok':'bad'}">${r.ok?'✅ 정상 기록이에요':'❌ 위조되었거나 변경된 기록이에요'}</div><table>${r.rows.map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join('')}</table><ul>${r.checks.map(c=>`<li>${c[0]?'✅':'❌'} ${esc(c[1])}</li>`).join('')}</ul>`};
+document.getElementById('clr').onclick=()=>{inp.value='';out.style.display='none'};
+})();
+</script>
+</body>
+</html>
