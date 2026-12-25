@@ -103,4 +103,6 @@ window.GAMES = [
   { title:"맹약의 결계판 2048 : 로웬 원정 디펜스", sub:"같은 숫자 수호자를 밀어 합쳐라! 2048 × 디펜스 · 결계를 빙글빙글 도는 마물 · 6결사 48인 각성 · 50스테이지 보스 10 · 강화석·별의 파편·저주석 · 3배속", tags:["디펜스","퍼즐","2048","합치기","로웬","3D"], post:83, play:"rowen-2048.html", verify:"rowen-2048-verify.html", new:true },
   { title:"최후의 파수 : 잿불", sub:"세상에 마지막 남은 인간의 다섯 밤! 베어도 베어도 몰려오는 2D 도트 핵앤슬래시 디펜스 · 기술 20종 · 고증 유물 66종 · 디버프 30종 · 최종보스 아바돈", tags:["액션","디펜스","롤플레잉","생존","고딕","도트"], post:84, play:"last-vigil.html", verify:"last-vigil-verify.html", new:true },
   { title:"저승차사 키우기", sub:"원혼을 수습하며 십대왕의 시험을 넘어라! 끝없는 2D 도트 방치형 RPG · 차사단 12명 오토배틀 · 10관문마다 대왕 · 막히면 환생해 전생을 쌓고 · 환생해도 남는 신물 12종", tags:["롤플레잉","일반","방치형","키우기","환생","신화","도트"], post:85, play:"chasa-raise.html", verify:"chasa-raise-verify.html", new:true },
+  { title:"해무도 : 마지막 신호", sub:"안개 낀 섬에 갇힌 최대 100명, 마지막 한 사람만 배에 오른다! 폴더폰 화면으로 즐기는 2D 도트 턴제 배틀로얄 · 바뀌는 제한구역 · 움직이는 섬 · 직업 6종 · 결말 6가지", tags:["전략","롤플레잉","생존","배틀로얄","스토리","도트"], post:86, play:"haemudo.html", verify:"haemudo-verify.html", new:true },
+  { title:"직장인 타이쿤 : 인턴에서 사장까지", sub:"복사 심부름부터 사장실까지! 부탁·개인·팀·사내 프로젝트·거래처 협상·해외 출장으로 승진하는 2D 도트 회사 생활 타이쿤 · 직급 8단계 · 출장 도시 6곳 · 결말 5가지 · 저장 슬롯 3개", tags:["일반","타이쿤","경영","직장인","도트"], post:88, play:"office-tycoon.html", verify:"office-tycoon-verify.html", new:true },
 ];

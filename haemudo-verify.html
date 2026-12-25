@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>해무도: 마지막 신호 — 점수검증기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#1b2933;color:#e8eceb;font-family:'Galmuri11','Apple SD Gothic Neo','Malgun Gothic',sans-serif;touch-action:manipulation}
+.wrap{max-width:480px;margin:0 auto;padding:16px 12px 28px}
+.shell{background:linear-gradient(100deg,#aeb4b6,#e4e6e3 16%,#c9cdcc 55%,#8e9597);border-radius:22px 22px 12px 12px;padding:22px 16px 18px;box-shadow:inset 0 0 0 2px #f6f7f4,0 12px 28px #0008;position:relative}
+.shell:before{content:'';position:absolute;left:50%;top:9px;width:60px;height:5px;margin-left:-30px;border-radius:4px;background:#3c4245}
+.lcd{background:#121a26;border-radius:5px;box-shadow:0 0 0 5px #15181d;overflow:hidden}
+h1{margin:0;font-size:15px;font-weight:normal;padding:9px 11px;background:linear-gradient(#3b6786,#27475f)}
+.in{padding:12px}
+.sub{font-size:13px;color:#a9bcc7;margin-bottom:10px;line-height:1.6;word-break:keep-all}
+textarea{width:100%;height:230px;font-size:14px;line-height:1.5;font-family:inherit;border:1px solid #4a6478;padding:8px;background:#0b1018;resize:vertical;color:#e8eceb;border-radius:2px;outline:none}
+textarea:focus{border-color:#ffcf5a}
+.btns{display:flex;gap:8px;margin:12px 0 2px}
+.btn{flex:1;border:0;border-radius:7px;padding:11px;font-size:15px;cursor:pointer;font-family:inherit;color:#33424b;background:linear-gradient(#f4f5f2,#cfd3d1);box-shadow:0 0 0 1px #6f777a,0 2px 0 #737b7e;touch-action:manipulation}.btn.k{flex:.45}.btn:active{transform:translateY(2px);box-shadow:0 0 0 1px #6f777a}
+.v{font-size:17px;text-align:center;padding:11px;margin:14px 0 10px}.ok{background:#24563c;color:#c8f5c0}.bad{background:#6f2226;color:#ffd0c4}
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin-bottom:8px}td{padding:6px 2px;border-bottom:1px solid #26354a;vertical-align:top;word-break:keep-all}td:first-child{color:#93a8b4;white-space:nowrap;width:32%}td:last-child{text-align:right}td b{color:#ffcf5a;font-weight:normal;font-size:16px}
+ul{margin:0;padding:0;list-style:none;font-size:12.5px;line-height:1.8;color:#b9cad3}li.x{color:#ff9d8a}
+.foot{text-align:center;font-size:13px;margin-top:16px}.foot a{color:#ffcf5a}
+</style>
+</head>
+<body>
+<div class="wrap"><div class="shell"><div class="lcd"><h1>📱 해무도 점수검증기</h1><div class="in">
+<div class="sub">게임이 끝난 뒤 복사한 기록을 그대로 붙여 넣어 주세요. 검증코드와 점수 계산, 결말 조건이 맞는지 확인합니다.</div>
+<textarea id="inp" placeholder="📱 해무도: 마지막 신호 기록 (v1)&#10;이름: ...&#10;결말: ...&#10;...&#10;검증코드: XXXX-XXXX-XXXX"></textarea>
+<div class="btns"><button class="btn" id="go">✅ 검증하기</button><button class="btn k" id="clr">지우기</button></div>
+<div id="result"></div></div></div></div>
+<div class="foot">🏝️ <a href="https://chillermaster.github.io/flashgame/haemudo.html" target="_blank" rel="noopener">해무도: 마지막 신호 하러 가기</a></div></div>
+<script>
+(()=>{
+'use strict';
+const SALT='Haemudo#LastSignal@Milo2005';
+const ENDS={truth:['해무도는 섬이 아니었다',6000],clean:['피 묻지 않은 손',5500],two:['두 사람의 이름',5000],last:['마지막 신호',4000],time:['아무도 타지 않은 배',500],dead:['꺼진 단말기',0]};
+const MODES={50:[4,1],75:[5,1.3],100:[6,1.6]},JOBS=['택배기사','간호사','예비역 중사','요리사','등산객','영업사원'];
+function cyrb53(str,seed){let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(let i=0;i<str.length;i++){const c=str.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677);}h1=Math.imul(h1^(h1>>>16),2246822507);h1^=Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507);h2^=Math.imul(h1^(h1>>>13),3266489909);return 4294967296*(2097151&h2)+(h1>>>0);}
+function mkCode(p){const a=cyrb53(SALT+'|'+p,7).toString(36).toUpperCase().padStart(11,'0'),b=cyrb53(p+'|'+SALT,131).toString(36).toUpperCase().padStart(11,'0'),s=a.slice(-6)+b.slice(-6);return s.slice(0,4)+'-'+s.slice(4,8)+'-'+s.slice(8,12);}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),fmt=n=>n.toLocaleString('en-US');
+const field=(t,l)=>{const m=t.match(new RegExp('^\\s*'+l+'\\s*:\\s*(.*)$','m'));return m?m[1].trim():null;};
+const num=(s,re)=>{const m=s&&s.replace(/,/g,'').match(re);return m?parseInt(m[1],10):NaN;};
+const NEED=['이름','직업','참가','결말','점수','순위','생존','처치','선행','기록 조각','청소부','탐험','구조','사인','플레이 시간','일시','검증코드'];
+function verify(raw){const t=raw.replace(/\r/g,''),ver=(t.match(/기록\s*\((v\d+)\)/)||[])[1];if(ver!=='v1')return{fatal:'기록 형식을 읽을 수 없어요. 게임에서 복사한 기록 전체를 붙여 넣었는지 확인해 주세요.'};
+ const L={};for(const k of NEED){L[k]=field(t,k);if(L[k]===null)return{fatal:`「${k}」 줄이 빠졌어요. 기록 전체를 붙여 넣어 주세요.`};}
+ const end=Object.keys(ENDS).find(k=>ENDS[k][0]===L['결말']);if(!end)return{fatal:'결말 줄을 읽을 수 없어요.'};
+ const r={N:num(L['참가'],/^(\d+)명/),rank:num(L['순위'],/^(\d+)위/),turn:num(L['생존'],/\((\d+)턴\)/),kills:num(L['처치'],/^(\d+)/),good:num(L['선행'],/^(\d+)/),fr:num(L['기록 조각'],/^(\d+)/),vis:num(L['탐험'],/^(\d+)/),sv:num(L['구조'],/^(\d+)/),secs:num(L['플레이 시간'],/\((\d+)초\)/)},sc=num(L['점수'],/^(\d+)/),clk=L['청소부']==='처치'?1:0;
+ if([sc,...Object.values(r)].some(isNaN)||!MODES[r.N])return{fatal:'기록의 숫자 부분을 읽을 수 없어요.'};
+ const M=MODES[r.N],lim=M[0]*18,win=!['time','dead'].includes(end);
+ const pay=['HAEMUDO',ver,L['이름'],L['직업'],r.N,end,sc,r.rank,r.turn,r.kills,r.good,r.fr,clk,r.vis,r.sv,L['사인'],r.secs,L['일시']].join('|');
+ const calc=Math.floor(((win?lim:r.turn)*20+r.kills*120+(r.N-r.rank)*12+r.fr*300+r.good*150+r.vis*25+clk*800+(end==='truth'?r.sv*60:0)+ENDS[end][1])*M[1]);
+ const C=[],add=(ok,m)=>C.push([!!ok,m]);
+ add(mkCode(pay)===L['검증코드'].toUpperCase(),'검증코드가 기록 내용과 일치');add(calc===sc,`점수 다시 계산: ${fmt(calc)}점`);
+ add(JOBS.includes(L['직업']),'있는 직업');add(win===(r.rank===1),win?'우승 결말과 1위가 일치':'순위와 결말이 일치');
+ add(r.rank>=1&&r.rank<=r.N&&r.kills<=r.N-r.rank,'순위에 비해 처치 수가 가능한 범위');
+ add(r.turn<=lim&&(end!=='time'||r.turn===lim),`생존 ${r.turn}턴 (기한 ${lim}턴)`);
+ add(r.fr<=5&&r.vis>=1&&r.vis<=64&&r.vis<=r.turn*2+1,'기록 조각과 탐험 구역이 가능한 범위');
+ if(end==='truth')add(r.fr>=4&&clk===1&&r.sv+r.kills<=r.N-1,'진실 결말 조건: 기록 조각 4개와 카드키');if(end==='two')add(r.fr>=2&&r.sv===1,'두 사람 결말 조건: 기록 조각 2개');if(end==='clean')add(r.kills===0,'한 명도 처치하지 않음');if(end==='last')add(r.kills>=1,'마지막 신호 결말 조건');
+ add(r.secs>=r.turn*.5,'턴 수에 비해 플레이 시간이 가능한 범위');
+ return{ok:C.every(c=>c[0]),C,L,sc};}
+const out=document.getElementById('result'),inp=document.getElementById('inp');
+document.getElementById('go').onclick=()=>{const v=inp.value.trim();if(!v){out.innerHTML='<div class="v bad">기록을 먼저 붙여 넣어 주세요</div>';return;}const R=verify(v);if(R.fatal){out.innerHTML=`<div class="v bad">확인할 수 없어요</div><div class="sub">${esc(R.fatal)}</div>`;return;}
+ const row=(a,b)=>`<tr><td>${a}</td><td>${b}</td></tr>`,L=R.L;out.innerHTML=`<div class="v ${R.ok?'ok':'bad'}">${R.ok?'✅ 진짜 기록이에요!':'❌ 기록이 맞지 않아요'}</div><table>${row('👤 이름',esc(L['이름'])+' · '+esc(L['직업']))}${row('🏆 점수','<b>'+fmt(R.sc)+'점</b>')}${row('📜 결말',esc(L['결말']))}${row('🥇 순위',esc(L['순위']))}${row('⏳ 생존',esc(L['생존']))}${row('⚔️ 처치',esc(L['처치']))}${row('🤝 선행',esc(L['선행']))}${row('📼 기록 조각',esc(L['기록 조각']))}${row('🧥 청소부',esc(L['청소부']))}${row('🧭 탐험',esc(L['탐험']))}${row('☠️ 사인',esc(L['사인']))}${row('🕒 플레이 시간',esc(L['플레이 시간']))}${row('📅 일시',esc(L['일시']))}</table><ul>${R.C.map(c=>`<li class="${c[0]?'':'x'}">${c[0]?'✔️':'✖️'} ${esc(c[1])}</li>`).join('')}</ul>`;};
+document.getElementById('clr').onclick=()=>{inp.value='';out.innerHTML='';};
+document.addEventListener('dblclick',e=>{if(e.target.id!=='inp')e.preventDefault();},{passive:false});
+})();
+</script>
+</body>
+</html>
