@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>벌거벗은 임금님 : 왕실 재단사 점수검증기</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<style>
+@font-face{font-family:'Galmuri14';src:url(https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/Galmuri14.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Galmuri11 Bold';src:url(https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/Galmuri11-Bold.woff2) format('woff2');font-display:swap}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#48101f;color:#2b1620;font-family:'Galmuri14','DungGeunMo','Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:15px;line-height:1.5;touch-action:manipulation;word-break:keep-all;overflow-wrap:anywhere}
+.wrap{max-width:580px;margin:0 auto;padding:16px 12px 28px}.card{background:#f1e4c6;padding:18px 16px}
+.tp{height:18px;background:repeating-linear-gradient(90deg,#a97b14 0 1px,#f3c233 1px 12px)}
+h1{margin:0 0 4px;font-family:'Galmuri11 Bold','Galmuri14',sans-serif;font-weight:400;font-size:25px;line-height:1.25}.sub{font-size:14px;color:#573c31;margin:0 0 12px}
+textarea{width:100%;height:236px;font:14px/1.5 inherit;font-family:inherit;border:2px solid #2b1620;padding:10px;background:#fbf4e0;color:#2b1620;resize:vertical;border-radius:0}
+.btns{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin:10px 0}button{padding:11px 12px 14px;font:inherit;cursor:pointer;touch-action:manipulation;border:0;border-radius:0;background:#fbf4e0;color:#2b1620;box-shadow:inset 0 0 0 2px #2b1620,inset 0 -5px 0 rgba(43,22,32,.16)}#go{background:#c32f3c;color:#fff4e6}
+button:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid #2f5f8c;outline-offset:1px}
+#result{display:none;margin-top:14px}.verdict{font-family:'Galmuri11 Bold','Galmuri14',sans-serif;font-size:21px;text-align:center;padding:12px;margin-bottom:10px}.ok{background:#cfe3c4;color:#1e5235}.bad{background:#f0c4b8;color:#8a1b26}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:10px}td{padding:6px 2px;border-bottom:2px dashed #c4ab7c;vertical-align:top}td:first-child{color:#573c31;white-space:nowrap;padding-right:14px}
+ul{margin:0;padding:0;list-style:none;font-size:14px;line-height:1.8}.foot{text-align:center;margin-top:14px}.foot a{color:#f3c233}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="tp"></div>
+ <div class="card">
+  <h1>왕실 재단사 점수검증기</h1>
+  <p class="sub">게임이 끝난 뒤 복사한 기록을 그대로 붙여 넣으세요. 점수를 다시 계산하고 검증코드를 맞춰 봅니다.</p>
+  <textarea id="inp" aria-label="게임 기록" placeholder="👑 벌거벗은 임금님 : 왕실 재단사 기록 (v1)&#10;이름: ...&#10;결말: ...&#10;...&#10;검증코드: XXXX-XXXX-XXXX"></textarea>
+  <div class="btns"><button id="go">검증하기</button><button id="clr">지우기</button></div>
+  <div id="result" role="status"></div>
+ </div>
+ <p class="foot"><a href="https://chillermaster.github.io/flashgame/naked-king-tailor.html" target="_blank" rel="noopener">벌거벗은 임금님 : 왕실 재단사 하러 가기</a></p>
+</div>
+<script>
+'use strict';
+(()=>{
+const fmt=n=>Math.round(n).toLocaleString('ko-KR');
+const END={"dew": {"n": "형장의 이슬", "i": "💧", "pt": 0}, "flee": {"n": "야반도주", "i": "🌙", "pt": 1500}, "trend": {"n": "벌거벗은 유행", "i": "🩲", "pt": 4500}, "royal": {"n": "왕실 수석 재단사", "i": "👑", "pt": 6500}, "minist": {"n": "유행 장관", "i": "👗", "pt": 6000}, "sans": {"n": "긴 바지의 혁명", "i": "✊", "pt": 6000}, "book": {"n": "복식 백과의 저자", "i": "📚", "pt": 7000}, "trade": {"n": "바다 건너 옷감 상인", "i": "⛵", "pt": 5000}, "alley": {"n": "골목의 작은 옷가게", "i": "🧵", "pt": 2500}, "quit": {"n": "중도 사직", "i": "🏳️", "pt": 0}};
+const DIFF={"easy": {"k": "easy", "n": "견습 재단사", "mul": 1, "days": 4, "rm": 0.7}, "normal": {"k": "normal", "n": "궁정 재단사", "mul": 1.5, "days": 3, "rm": 1}, "hard": {"k": "hard", "n": "왕의 재단사", "mul": 2.2, "days": 3, "rm": 1.35}};
+const RTN={"none": "없음", "plot": "공범", "truth": "폭로", "cover": "망토"},CXN=49;
+function calcScore(r){let b=r.kd*2500+r.q*28+r.a*18+Math.min(r.sd,20)*600+r.rep*70+Math.min(4000,Math.floor(Math.sqrt(r.gold)*120))+(100-r.rage)*50+r.cx*150-r.late*900+END[r.end].pt+(r.rt==='truth'?1500:r.rt==='cover'?2000:0);return Math.max(0,Math.round(b*DIFF[r.diff].mul));}
+const SALT='NakedKing!Tailor#Milo1837';
+function cyrb53(str,seed){let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(let i=0;i<str.length;i++){const ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677);}h1=Math.imul(h1^(h1>>>16),2246822507);h1^=Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507);h2^=Math.imul(h1^(h1>>>13),3266489909);return 4294967296*(2097151&h2)+(h1>>>0);}
+function mkCode(p){const a=cyrb53(SALT+'|'+p,7).toString(36).toUpperCase().padStart(11,'0');const b=cyrb53(p+'|'+SALT,131).toString(36).toUpperCase().padStart(11,'0');const s=a.slice(-6)+b.slice(-6);return s.slice(0,4)+'-'+s.slice(4,8)+'-'+s.slice(8,12);}
+const payload=R=>['NKTAILOR','v1',R.name,R.end,R.diff,R.score,R.kd,R.q,R.a,R.sd,R.rep,R.gold,R.rage,R.late,R.cx,R.rt,R.ts,R.stamp].join('|');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const field=(t,l)=>{const m=t.match(new RegExp('^\\s*'+l+'\\s*:\\s*(.*)$','m'));return m?m[1].trim():null;};
+const num=(s,re)=>{const m=s&&s.replace(/,/g,'').match(re);return m?parseInt(m[1],10):NaN;};
+function verify(raw){
+ const txt=raw.replace(/\r/g,'');if(!/벌거벗은 임금님[^\n]*기록\s*\(v1\)/.test(txt))return{fatal:'기록 형식을 읽을 수 없습니다. 게임에서 복사한 기록 전체를 붙여 넣었는지 확인하세요.'};
+ const L={};for(const k of['이름','결말','점수','난이도','왕의 옷','솜씨 합계','고증 합계','손님의 일','평판','금화','임금님 심기','늦은 날','도감','행차','플레이 시간','일시','검증코드'])L[k]=field(txt,k);
+ const miss=Object.keys(L).filter(k=>L[k]===null);if(miss.length)return{fatal:'빠진 줄이 있습니다: '+miss.join(', ')};
+ const end=Object.keys(END).find(k=>END[k].n===L['결말']);if(!end)return{fatal:'결말 줄을 읽을 수 없습니다.'};
+ const D=Object.values(DIFF).find(d=>d.n===L['난이도']);if(!D)return{fatal:'난이도 줄을 읽을 수 없습니다.'};
+ const rt=Object.keys(RTN).find(k=>RTN[k]===L['행차']);if(!rt)return{fatal:'행차 줄을 읽을 수 없습니다.'};
+ const n=(k,re)=>num(L[k],re||/^(\d+)/),R={name:L['이름'],end,diff:D.k,rt,score:n('점수'),kd:n('왕의 옷'),q:n('솜씨 합계'),a:n('고증 합계'),sd:n('손님의 일'),rep:n('평판'),gold:n('금화'),rage:n('임금님 심기'),late:n('늦은 날'),cx:n('도감'),ts:n('플레이 시간',/\((\d+)초\)/),stamp:L['일시']};
+ if(Object.values(R).some(v=>typeof v==='number'&&isNaN(v)))return{fatal:'기록의 숫자를 읽을 수 없습니다.'};
+ const C=[],add=(ok,m)=>C.push([!!ok,m]),re=calcScore(R),fin=!['dew','quit'].includes(end);
+ add(mkCode(payload(R))===L['검증코드'].toUpperCase(),'검증코드 일치');
+ add(re===R.score,`점수 재계산: ${fmt(re)}점`);
+ add(R.kd<=5&&(!fin||R.kd===5),fin?'다섯 시대의 옷을 모두 바침':'바친 옷 수 (0~5벌)');
+ add(R.q<=R.kd*100&&R.a<=R.kd*100,'솜씨와 고증 합계 범위');
+ add(R.sd<=Math.min(20,(R.kd+1)*4),'손님의 일 수 (막마다 4건까지)');
+ add(R.cx<=CXN,`도감 수 (0~${CXN})`);
+ add(R.rep<=100&&R.rage<=100,'평판과 심기 범위 (0~100)');
+ add(end==='dew'?R.rage===100:!fin||R.rage<100,end==='dew'?'형장의 이슬: 심기 100':'심기 100 미만');
+ const N={flee:[rt==='plot','야반도주: 공범의 길'],trend:[rt==='plot'&&R.rage<=40,'벌거벗은 유행: 공범의 길, 심기 40 이하'],royal:[rt!=='plot'&&R.rage<=35,'왕실 수석 재단사: 심기 35 이하'],minist:[rt!=='plot','유행 장관: 행차를 넘김'],sans:[rt!=='plot','긴 바지의 혁명: 행차를 넘김'],book:[rt!=='plot'&&R.cx>=36,'복식 백과의 저자: 도감 36장 이상'],trade:[rt!=='plot'&&R.gold>=700,'옷감 상인: 금화 700닢 이상'],alley:[rt!=='plot','골목 옷가게: 행차를 넘김']}[end];if(N)add(N[0],N[1]);
+ if(fin)add(rt!=='none','행차 기록 있음');
+ add(R.ts>=R.kd*45,'플레이 시간과 바친 옷 수');
+ add(R.ts>=R.sd*12+R.kd*30,'플레이 시간 안에 할 수 있는 일의 수');
+ const mm=Math.floor(R.ts/60);
+ return{ok:C.every(c=>c[0]),C,rows:[['이름',esc(R.name)],['결말',END[end].i+' '+END[end].n],['점수',fmt(R.score)+'점'],['난이도',D.n],['왕의 옷',R.kd+'/5벌'],['솜씨 합계',R.q],['고증 합계',R.a],['손님의 일',R.sd+'건'],['평판',R.rep],['금화',fmt(R.gold)+'닢'],['임금님 심기',R.rage],['늦은 날',R.late+'일'],['도감',R.cx+'/'+CXN],['행차',RTN[rt]],['플레이 시간',(mm?mm+'분 ':'')+R.ts%60+'초'],['일시',esc(R.stamp)]]};}
+window.__v=verify;
+const $=s=>document.querySelector(s);
+$('#go').onclick=()=>{const r=verify($('#inp').value),o=$('#result');o.style.display='block';if(r.fatal){o.innerHTML=`<div class="verdict bad">확인할 수 없습니다</div><p>${esc(r.fatal)}</p>`;return;}
+ o.innerHTML=`<div class="verdict ${r.ok?'ok':'bad'}">${r.ok?'✅ 정상 기록입니다':'❌ 고쳐진 기록입니다'}</div><table>${r.rows.map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join('')}</table><ul>${r.C.map(c=>`<li>${c[0]?'✅':'❌'} ${esc(c[1])}</li>`).join('')}</ul>`;};
+$('#clr').onclick=()=>{$('#inp').value='';$('#result').style.display='none';};
+let lt=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lt<320&&e.target.tagName!=='TEXTAREA'){e.preventDefault();e.target.click&&e.target.click();}lt=n;},{passive:false});
+})();
+</script>
+</body>
+</html>

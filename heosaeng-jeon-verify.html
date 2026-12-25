@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>허생전 : 땡전 한 푼까지 점수검증기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Song+Myung&display=swap">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#10242b;color:#231e19;font-family:'Gowun Dodum','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;font-size:15px;line-height:1.5;touch-action:manipulation;word-break:keep-all;overflow-wrap:anywhere}
+.wrap{max-width:560px;margin:0 auto;padding:16px 12px 28px}
+.card{background:#ece2c8;border-radius:6px;padding:18px 16px}
+h1{margin:0 0 4px;font-family:'Song Myung','Nanum Myeongjo','Batang',serif;font-weight:400;font-size:26px;line-height:1.25}
+.sub{font-size:14px;color:#5e523f;margin:0 0 12px}
+textarea{width:100%;height:230px;font:14px/1.5 inherit;font-family:inherit;border-radius:4px;border:1px solid #b9a985;padding:10px;background:#f8f2e0;color:#231e19;resize:vertical}
+.btns{display:flex;gap:8px;margin:10px 0}
+button{flex:1;border-radius:4px;padding:12px;font:inherit;cursor:pointer;touch-action:manipulation;border:1px solid #b9a985;background:#f8f2e0;color:#231e19}
+#go{background:#c8452f;border-color:#c8452f;color:#fff6e8}
+button:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid #8a6410;outline-offset:2px}
+#result{display:none;margin-top:14px}
+.verdict{font-family:'Song Myung','Nanum Myeongjo','Batang',serif;font-size:21px;text-align:center;padding:12px;border-radius:4px;margin-bottom:10px}
+.ok{background:#cfe5d6;color:#1d5a3f}.bad{background:#f3d0c2;color:#8a2412}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:10px}td{padding:6px 2px;border-bottom:1px solid #d3c6a2;vertical-align:top}td:first-child{color:#5e523f;white-space:nowrap;padding-right:14px}
+ul{margin:0;padding:0;list-style:none;font-size:14px;line-height:1.8}
+.foot{text-align:center;margin-top:14px}.foot a{color:#e8b94f}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="card">
+  <h1>허생전 점수검증기</h1>
+  <p class="sub">게임이 끝난 뒤 복사한 기록을 그대로 붙여 넣으세요. 점수를 다시 계산하고 검증코드를 맞춰 봅니다.</p>
+  <textarea id="inp" aria-label="게임 기록" placeholder="🪙 허생전 : 땡전 한 푼까지 기록 (v1)&#10;이름: ...&#10;결과: ...&#10;...&#10;검증코드: XXXX-XXXX-XXXX"></textarea>
+  <div class="btns"><button id="go">검증하기</button><button id="clr">지우기</button></div>
+  <div id="result" role="status"></div>
+ </div>
+ <p class="foot"><a href="https://chillermaster.github.io/flashgame/heosaeng-jeon.html" target="_blank" rel="noopener">허생전 : 땡전 한 푼까지 하러 가기</a></p>
+</div>
+<script>
+'use strict';
+(()=>{
+const clamp=(v,a,b)=>v<a?a:v>b?b:v,fmt=n=>Math.round(n).toLocaleString('ko-KR');
+const DIFF={
+ easy:{k:'easy',n:'풋내기 장사치',debt:200000,money:300,rate:.004,dis:.75,par:600,mul:1,d:'나라빚 20만 냥, 밑천 300냥'},
+ normal:{k:'normal',n:'묵적골 선비',debt:500000,money:30,rate:.007,dis:1,par:900,mul:1.6,d:'나라빚 50만 냥, 밑천 30냥'},
+ hard:{k:'hard',n:'빈손 허생',debt:1000000,money:0,rate:.009,dis:1.3,par:1400,mul:2.4,d:'나라빚 100만 냥, 밑천 0냥'}
+};
+
+const TRIAL={
+ war:{n:'전란의 시대',p:15,d:'전쟁이 두 배로 잦고 오래간다'},
+ plague:{n:'역병의 해',p:15,d:'역병이 두 배로 잦고 더 아프다'},
+ drought:{n:'큰 가뭄',p:10,d:'가뭄과 메뚜기 떼가 두 배로 잦다'},
+ flood:{n:'큰물과 바람',p:10,d:'홍수와 태풍이 두 배로 잦다'},
+ bandit:{n:'들끓는 도적',p:15,d:'도적이 자주 나오고 많이 뺏는다'},
+ mood:{n:'흉흉한 민심',p:10,d:'민심 25로 시작하고 잘 오르지 않는다'},
+ usury:{n:'고리대',p:20,d:'나라빚 이자가 두 배'},
+ frail:{n:'병약한 몸',p:15,d:'건강 상한이 65'}
+};
+
+const LIMIT=1.4;
+function calcScore(r){ /* r: diff,trials[],end,debt0,paid,left,days,money,mood,talk,relief,corner,dis,hpMax */
+ const rate=clamp(1-r.left/r.debt0,0,1),D=DIFF[r.diff];
+ let b=Math.floor(rate*40000);
+ if(r.end==='clear'){b+=20000;b+=Math.max(0,(D.par-r.days)*40);b+=Math.min(6000,Math.floor(Math.sqrt(r.money)*12));}
+ b+=Math.floor(r.mood)*60+Math.min(r.talk,60)*120+Math.min(r.relief,40)*180+Math.min(r.dis,30)*150;
+ const m=D.mul*(1+r.trials.reduce((a,t)=>a+TRIAL[t].p,0)/100);return Math.max(0,Math.round(b*m));}
+
+const SALT='Heosaeng!TtaengJeon#Milo1652';
+function cyrb53(str,seed){let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(let i=0;i<str.length;i++){const ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677);}h1=Math.imul(h1^(h1>>>16),2246822507);h1^=Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507);h2^=Math.imul(h1^(h1>>>13),3266489909);return 4294967296*(2097151&h2)+(h1>>>0);}
+function mkCode(p){const a=cyrb53(SALT+'|'+p,7).toString(36).toUpperCase().padStart(11,'0');const b=cyrb53(p+'|'+SALT,131).toString(36).toUpperCase().padStart(11,'0');const s=a.slice(-6)+b.slice(-6);return s.slice(0,4)+'-'+s.slice(4,8)+'-'+s.slice(8,12);}
+
+const RESN={clear:'🏆 나라빚 완납',dead:'⚰️ 길에서 쓰러짐',riot:'🔥 성난 민심',ruin:'🏚️ 나라 살림 파탄',quit:'🏳️ 중도 하차'};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const field=(t,l)=>{const m=t.match(new RegExp('^\\s*'+l+'\\s*:\\s*(.*)$','m'));return m?m[1].trim():null;};
+const num=(s,re)=>{const m=s&&s.replace(/,/g,'').match(re);return m?parseInt(m[1],10):NaN;};
+function verify(raw){
+ const txt=raw.replace(/\r/g,'');if(!/허생전[^\n]*기록\s*\(v1\)/.test(txt))return{fatal:'기록 형식을 읽을 수 없습니다. 게임에서 복사한 기록 전체를 붙여 넣었는지 확인하세요.'};
+ const L={};for(const k of['이름','결과','점수','난이도','시련','갚은 돈','남은 빚','기간','남은 돈','민심','구슬린 사람','구휼','견딘 재난','매점','플레이 시간','일시','검증코드'])L[k]=field(txt,k);
+ const miss=Object.keys(L).filter(k=>L[k]===null);if(miss.length)return{fatal:'빠진 줄이 있습니다: '+miss.join(', ')};
+ const strip=s=>s.replace(/[^가-힣 ]/g,'').trim(),end=Object.keys(RESN).find(k=>strip(RESN[k])===strip(L['결과']));if(!end)return{fatal:'결과 줄을 읽을 수 없습니다.'};
+ const D=Object.values(DIFF).find(d=>L['난이도'].startsWith(d.n));if(!D)return{fatal:'난이도 줄을 읽을 수 없습니다.'};
+ let trials=[];if(L['시련']!=='없음'){trials=L['시련'].split(',').map(x=>Object.keys(TRIAL).find(k=>TRIAL[k].n===x.trim()));if(trials.some(x=>!x))return{fatal:'시련 줄을 읽을 수 없습니다.'};trials.sort();}
+ const n=(k,re)=>num(L[k],re||/^(\d+)/),R={end,diff:D.k,trials,debt0:num(L['난이도'],/나라빚\s*(\d+)냥/),score:n('점수'),paid:n('갚은 돈'),left:n('남은 빚'),days:n('기간'),money:n('남은 돈'),mood:n('민심'),talk:n('구슬린 사람'),relief:n('구휼'),dis:n('견딘 재난'),corner:n('매점'),ts:n('플레이 시간',/\((\d+)초\)/)};
+ if(Object.values(R).some(v=>typeof v==='number'&&isNaN(v)))return{fatal:'기록의 숫자를 읽을 수 없습니다.'};
+ const pl=['HEOSAENG','v1',L['이름'],end,D.k,trials.join('+')||'none',R.score,R.debt0,R.paid,R.left,R.days,R.money,R.mood,R.talk,R.relief,R.dis,R.corner,R.ts,L['일시']].join('|');
+ const C=[],add=(ok,m)=>C.push([!!ok,m]),re=calcScore(R);
+ add(mkCode(pl)===L['검증코드'].toUpperCase(),'검증코드 일치');
+ add(re===R.score,`점수 재계산: ${fmt(re)}점`);
+ add(R.debt0===D.debt,`난이도의 처음 나라빚: ${fmt(D.debt)}냥`);
+ const rate=D.rate*(trials.includes('usury')?2:1),mx=D.debt*Math.pow(1+rate,Math.ceil(R.days/30)+1)*Math.pow(1.02,Math.ceil(R.days/22)+1);
+ add(R.paid+R.left>=D.debt&&R.paid+R.left<=mx,'갚은 돈과 남은 빚의 합이 이자까지 맞는 범위');
+ if(end==='clear')add(R.left===0,'완납: 남은 빚 없음');
+ else if(end==='riot')add(R.mood===0,'성난 민심: 민심 0');
+ else if(end==='ruin')add(R.left>D.debt*LIMIT,'파탄: 나라빚이 처음의 1.4배를 넘음');
+ else add(R.left>0,'남은 빚이 있음');
+ add(R.mood>=0&&R.mood<=100,'민심 범위 (0~100)');
+ add(R.dis<=R.days/10+3,'견딘 재난 수와 기간');
+ add(R.corner<=R.days*.12+14,'매점 수와 기간');
+ add(R.ts>=R.days*.05,'플레이 시간과 기간');
+ add(R.talk*4+R.relief+R.corner<=R.ts+20,'플레이 시간 안에 할 수 있는 일의 수');
+ const mm=Math.floor(R.ts/60);
+ return{ok:C.every(c=>c[0]),C,rows:[['이름',esc(L['이름'])],['결과',esc(L['결과'])],['점수',fmt(R.score)+'점'],['난이도',esc(L['난이도'])],['시련',esc(L['시련'])],['갚은 돈',fmt(R.paid)+'냥'],['남은 빚',fmt(R.left)+'냥'],['기간',fmt(R.days)+'일'],['남은 돈',fmt(R.money)+'냥'],['민심',R.mood],['구슬린 사람',R.talk+'명'],['구휼',R.relief+'번'],['견딘 재난',R.dis+'번'],['매점',R.corner+'번'],['플레이 시간',(mm?mm+'분 ':'')+R.ts%60+'초'],['일시',esc(L['일시'])]]};}
+const $=s=>document.querySelector(s);
+$('#go').onclick=()=>{const r=verify($('#inp').value),o=$('#result');o.style.display='block';if(r.fatal){o.innerHTML=`<div class="verdict bad">확인할 수 없습니다</div><p>${esc(r.fatal)}</p>`;return;}
+ o.innerHTML=`<div class="verdict ${r.ok?'ok':'bad'}">${r.ok?'✅ 정상 기록입니다':'❌ 고쳐진 기록입니다'}</div><table>${r.rows.map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join('')}</table><ul>${r.C.map(c=>`<li>${c[0]?'✅':'❌'} ${esc(c[1])}</li>`).join('')}</ul>`;};
+$('#clr').onclick=()=>{$('#inp').value='';$('#result').style.display='none';};
+let lt=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lt<320&&e.target.tagName!=='TEXTAREA'){e.preventDefault();e.target.click&&e.target.click();}lt=n;},{passive:false});
+})();
+</script>
+</body>
+</html>

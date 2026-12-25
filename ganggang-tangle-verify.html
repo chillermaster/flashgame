@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>강강술래 : 얽히고설키고 · 점수검증기</title>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Gowun+Dodum&family=Song+Myung&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{min-height:100vh;background:#131a35 radial-gradient(circle at calc(100% - 52px) 50px,#ffe6a6 0 28px,#ffe6a62e 29px,#ffe6a600 170px) no-repeat;color:#f4ead4;font-family:"Gowun Dodum","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR","Malgun Gothic",sans-serif;touch-action:manipulation;padding:22px 14px 40px}
+.w{max-width:540px;margin:0 auto}
+h1{font-family:"Song Myung","Nanum Myeongjo","Noto Serif CJK KR",serif;font-weight:400;font-size:31px;line-height:1.15;color:#ffe6a6;padding-top:58px}h1 small{display:block;font-family:"Gowun Batang","Nanum Myeongjo","Noto Serif KR",serif;font-weight:700;font-size:19px;color:#f4ead4;margin-top:4px}
+.p{background:#f4ead4;color:#221c2b;border-radius:16px;padding:15px;margin-top:16px}
+.p>p{font-size:15px;line-height:1.55;margin-bottom:9px;word-break:keep-all}
+textarea{width:100%;height:230px;border-radius:10px;border:1.5px solid #bda775;background:#fffaf0;color:#221c2b;font:inherit;font-size:16px;line-height:1.5;padding:10px;resize:vertical}
+.b{display:flex;gap:8px;margin-top:10px}button{font:inherit;border:0;cursor:pointer;touch-action:manipulation;height:50px;border-radius:12px}
+#go{flex:1;background:#c9302f;color:#fff6e2;font-size:18px}#cl{background:#e3d3ae;color:#221c2b;padding:0 18px}
+button:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid #2f66cc;outline-offset:2px}
+.v{border-radius:12px;padding:13px;margin-top:12px;font-size:19px;text-align:center;line-height:1.4;word-break:keep-all}.ok{background:#cfe8d2;color:#17512c}.no{background:#f5cdc6;color:#8a1b18}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}td{padding:7px 4px;border-top:1px solid #cdb98a;vertical-align:top;line-height:1.45}td:first-child{width:116px;opacity:.75}
+ul{list-style:none;margin-top:10px;font-size:14.5px;line-height:1.5}li{padding:4px 0 4px 24px;position:relative;word-break:keep-all}li::before{content:"✔";position:absolute;left:2px;color:#2d7a45}li.x{color:#a3262a}li.x::before{content:"✖";color:#a3262a}
+.f{text-align:center;margin-top:18px}.f a{color:#ffe6a6}
+.mpv{margin-top:12px;border-radius:12px;padding:12px;background:#cfe8d2;color:#173220;font-size:15px;line-height:1.5}.mpv.bad{background:#f5cdc6;color:#6d1614}.mpv-h{font-size:18px;text-align:center;margin-bottom:6px}.mpv dl{display:grid;grid-template-columns:110px 1fr;gap:3px 8px}.mpv dt{opacity:.75}.mpv li.x::before{content:"✖"}.mpv li.w::before{content:"!"}
+</style>
+</head>
+<body><div class="w">
+<h1>강강술래 점수검증기<small>얽히고설키고</small></h1>
+<div class="p"><p>놀이가 끝난 뒤 복사한 기록을 통째로 붙여넣고 검증하기를 누르세요. 혼자 한 기록과 친구 대전 기록을 모두 확인해요.</p>
+<textarea id="t" aria-label="게임 기록" placeholder="🌕 강강술래 : 얽히고설키고 기록&#10;👤 이름: ...&#10;🏆 점수: ...&#10;...&#10;🔐 검증코드: GG-XXXX-XXXX-XXXX"></textarea>
+<div class="b"><button id="go">검증하기</button><button id="cl">지우기</button></div><div id="out" role="status"></div></div>
+<p class="f"><a href="https://chillermaster.github.io/flashgame/ganggang-tangle.html" target="_blank" rel="noopener">강강술래 하러 가기</a></p></div>
+<script src="rowen-net.js"></script>
+<script src="rowen-party.js"></script>
+<script>
+(()=>{'use strict';
+const LV={'마실꾼':[0,1],'놀이꾼':[1,1.3],'소리꾼':[2,1.7]},YD=['타작마당','돌탑마당','장독대'],RB=[3000,1500,500,0],CAP=70;
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),fmt=n=>n.toLocaleString('en-US');
+function h53(s,seed){let a=0xdeadbeef^seed,b=0x41c6ce57^seed;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677);}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return 4294967296*(2097151&b)+(a>>>0);}
+function codeOf(r){const s=['GG1',r.name,r.score,r.rank,r.len,r.max,r.join,r.steal,r.cap,r.weave,r.out,r.yard,r.lv,r.date].join('|'),k='GANGGANG#eolkigo-seolkigo|chillermaster',x=(h53(k+s,11).toString(36)+h53(s+k,977).toString(36)).toUpperCase().padStart(20,'0');return'GG-'+x.slice(0,4)+'-'+x.slice(5,9)+'-'+x.slice(12,16);}
+/* 규칙으로 얻을 수 있는 값인지 */
+function possible(s){const B=[];
+ if(s.len<0||s.len>CAP||s.max>CAP||s.max<5||s.len>s.max)B.push('줄 길이가 규칙 범위(최대 70명)를 벗어났어요');
+ if(s.max>5+s.join+s.steal*2+s.cap*16+s.out*11)B.push('손잡은 사람 수보다 줄이 더 길어요');
+ if(s.out>30||s.cap>30)B.push('3분 안에 나올 수 없는 덕석말이 횟수예요');
+ if(s.steal>160||s.join>400||s.weave>250)B.push('3분 안에 나올 수 없는 횟수예요');
+ if(s.len===0&&s.out===0)B.push('풀린 적이 없는데 줄이 0명이에요');return B;}
+function parse(t){t=t.replace(/\r/g,'');if(!/강강술래 : 얽히고설키고 기록/.test(t))return null;const g=re=>{const m=t.match(re);return m?m[1].trim():null;},n=re=>{const v=g(re);return v==null?null:parseInt(v.replace(/,/g,''),10);};
+ const r={name:g(/^[^가-힣\n]*이름: ?(.*)$/m),score:n(/^[^가-힣\n]*점수: ?([\d,]+)/m),rank:n(/^[^가-힣\n]*순위: ?(\d)위/m),len:n(/^[^가-힣\n]*마지막 줄: ?(\d+)명/m),max:n(/최장 (\d+)명/),join:n(/손잡은 구경꾼 (\d+)명/),cap:n(/덕석말이 (\d+)번/),steal:n(/꼬리따기 (\d+)번/),weave:n(/꿰기 (\d+)번/),out:n(/풀린 횟수 (\d+)번/),yn:g(/^[^가-힣\n]*마당: ?([가-힣]+)/m),ln:g(/상대: ?([가-힣]+)/),date:g(/(\d{4}-\d{2}-\d{2} \d{2}:\d{2})/),code:g(/^[^가-힣\n]*검증코드: ?(GG-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4})/m)};
+ r.yard=YD.indexOf(r.yn);r.lv=LV[r.ln]?LV[r.ln][0]:-1;r.miss=['name','score','rank','len','max','join','cap','steal','weave','out','yn','ln','date','code'].filter(k=>r[k]==null).length||r.yard<0||r.lv<0;return r;}
+function run(){const t=$('t').value,o=$('out');
+ const mp=window.PT?PT.verify(t,{codeKey:'PTGGT',salt:'GANGGANG-TANGLE-PARTY|LUCA|2026#9c1e',game:'ggt',setRows:q=>[['마당',YD[q.yard]||'?'],['빈자리 AI',Object.keys(LV)[q.lv]||'?']],
+  statRows:p=>{const s=p.st;return[['마지막 줄',s.l+'명 (최장 '+s.m+'명)'],['손잡은 구경꾼',s.j+'명'],['덕석말이 / 풀림',s.c+' / '+s.o],['꼬리따기 / 꿰기',s.s+' / '+s.w]];},
+  check:p=>{const R={bad:[],good:[]},s=p.st;if(!['l','m','j','s','c','w','o'].every(k=>Number.isInteger(s[k])&&s[k]>=0)||!Array.isArray(s.ls)||s.ls.length!==4||p.of!==4){R.bad.push('통계 값이 올바르지 않습니다.');return R;}
+   R.bad.push(...possible({len:s.l,max:s.m,join:s.j,steal:s.s,cap:s.c,weave:s.w,out:s.o}));if(s.ls[p.rk-1]!==s.l||s.ls.some((v,i)=>i&&v>s.ls[i-1]))R.bad.push('순위와 줄 길이가 맞지 않습니다.');if(p.o.length+1+p.ai!==4)R.bad.push('인원 수가 맞지 않습니다.');if(!R.bad.length)R.good.push('순위·줄 길이·횟수가 서로 맞습니다.');return R;}}):null;
+ if(mp){o.innerHTML=mp;return;}
+ const r=parse(t);if(!r){o.innerHTML='<div class="v no">기록을 읽을 수 없어요. 게임에서 복사한 기록 전체를 붙여넣어 주세요.</div>';return;}if(r.miss){o.innerHTML='<div class="v no">기록 일부가 빠졌거나 바뀌었어요. 전체를 그대로 붙여넣어 주세요.</div>';return;}
+ const m=Object.values(LV)[r.lv][1],base=r.len*100+r.steal*150+r.cap*700+r.weave*60+(RB[r.rank-1]||0)-r.out*400,need=Math.max(0,Math.round(Math.max(0,base)*m)),P=possible(r);
+ const C=[[codeOf(r)===r.code,'검증코드가 맞아요','검증코드가 달라요. 기록 내용이 바뀌었어요'],[need===r.score,'다시 계산한 점수가 맞아요 ('+fmt(need)+'점)','다시 계산하면 '+fmt(need)+'점이에요'],[r.rank>=1&&r.rank<=4,'순위가 올바르게 적혀 있어요','순위가 이상해요'],[!P.length,'규칙 안에서 나올 수 있는 기록이에요',P.join(', ')]],ok=C.every(c=>c[0]);
+ o.innerHTML='<div class="v '+(ok?'ok">정상 기록이에요':'no">'+(C[0][0]?'수치가 이상한 기록이에요':'위조되거나 바뀐 기록이에요'))+'</div><table>'+[['이름',r.name],['점수',fmt(r.score)],['순위',r.rank+'위 / 4명'],['마지막 줄',r.len+'명 (최장 '+r.max+'명)'],['손잡은 구경꾼',r.join+'명'],['덕석말이',r.cap+'번 (+'+fmt(r.cap*700)+')'],['꼬리따기',r.steal+'번 (+'+fmt(r.steal*150)+')'],['꿰기',r.weave+'번 (+'+fmt(r.weave*60)+')'],['풀린 횟수',r.out+'번 (−'+fmt(r.out*400)+')'],['순위 보너스','+'+fmt(RB[r.rank-1]||0)],['상대',r.ln+' (x'+m.toFixed(1)+')'],['마당',r.yn],['일시',r.date]].map(x=>'<tr><td>'+x[0]+'</td><td>'+esc(x[1])+'</td></tr>').join('')+'</table><ul>'+C.map(c=>'<li'+(c[0]?'':' class="x"')+'>'+esc(c[0]?c[1]:c[2])+'</li>').join('')+'</ul>';}
+$('go').onclick=run;$('cl').onclick=()=>{$('t').value='';$('out').innerHTML='';};
+let l=0;document.addEventListener('touchend',e=>{const t=Date.now();if(t-l<320&&!e.target.closest('textarea,button,a'))e.preventDefault();l=t;},{passive:false});document.addEventListener('dblclick',e=>{if(!e.target.closest('textarea'))e.preventDefault();},{passive:false});
+})();
+</script>
+</body>
+</html>
