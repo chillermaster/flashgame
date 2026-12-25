@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>대항해 견문록 점수검증기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;background:#17364e;font-family:'Galmuri11','Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#2b1d18;font-size:14px;line-height:1.6;padding:14px;touch-action:manipulation;word-break:keep-all}
+main{max-width:560px;margin:0 auto;background:#f4e8c8;border:3px solid #2b1d18;box-shadow:inset 0 0 0 3px #e8d6a6;padding:18px 16px}
+h1{font-weight:normal;font-size:22px;margin:0 0 4px;color:#b8402c}p{margin:0 0 10px;color:#7a6040;font-size:13px}
+textarea{width:100%;height:230px;border:2px solid #2b1d18;background:#fffaf0;font:13px/1.6 'Galmuri11',sans-serif;padding:9px;resize:vertical;border-radius:0}
+.r{display:flex;gap:8px;margin-top:8px}button{flex:1;font:15px 'Galmuri11',sans-serif;padding:11px;border:2px solid #2b1d18;background:#b8402c;color:#fff6dc;box-shadow:inset 0 2px 0 #ffffff30,0 2px 0 #2b1d18;cursor:pointer;touch-action:manipulation}button.k{flex:.45;background:#8a7252}
+.v{margin:14px 0 8px;padding:10px;text-align:center;color:#fff;font-size:17px}.ok{background:#3f7f52}.no{background:#b0302a}.wa{background:#b07820}
+table{width:100%;border-collapse:collapse;font-size:13px}td{padding:4px 3px;border-bottom:1px solid #d8c492}td:last-child{text-align:right}ul{list-style:none;margin:10px 0 0;padding:0;font-size:13px}li{padding:3px 0}
+</style>
+</head>
+<body>
+<main><h1>⛵ 대항해 견문록 점수검증기</h1><p>게임의 차림표에서 복사한 항해 기록을 그대로 붙여넣으면, 바뀐 곳이 없는지 확인합니다.</p>
+<textarea id="i" placeholder="⛵ 대항해 견문록 항해 기록&#10;👤 이름: …"></textarea><div class="r"><button id="go">확인하기</button><button class="k" id="cl">지우기</button></div><div id="o"></div></main>
+<script>
+(()=>{'use strict';
+const SALT='Atlas!Voyage#Milo1480',MAX={port:81,site:65,sea:62,folk:51,anim:53,good:81,mon:40,hist:103};
+const HY=[1482,1485,1488,1489,1492,1493,1494,1498,1500,1501,1504,1506,1507,1509,1510,1511,1513,1517,1519,1521,1522,1526,1529,1533,1534,1543,1545,1556,1557,1565,1569,1571,1582,1588,1590,1592,1597,1598,1600,1602,1605,1607,1609,1613,1618,1620,1621,1632,1636,1637,1641,1642,1644,1648,1652,1653,1657,1662,1666,1683,1687,1689,1693,1700,1703,1707,1712,1720,1722,1728,1735,1748,1755,1757,1761,1763,1769,1770,1773,1776,1780,1783,1789,1791,1793,1796,1799,1805,1807,1815,1820,1831,1840,1845,1853,1859,1861,1869,1883,1884,1903,1911,1914];
+function cyrb53(str,seed){let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(let i=0;i<str.length;i++){const ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677);}h1=Math.imul(h1^(h1>>>16),2246822507);h1^=Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507);h2^=Math.imul(h1^(h1>>>13),3266489909);return 4294967296*(2097151&h2)+(h1>>>0);}
+function mkCode(p){const a=cyrb53(SALT+'|'+p,7).toString(36).toUpperCase().padStart(11,'0');const b=cyrb53(p+'|'+SALT,131).toString(36).toUpperCase().padStart(11,'0');const s=a.slice(-6)+b.slice(-6);return s.slice(0,4)+'-'+s.slice(4,8)+'-'+s.slice(8,12);}
+
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const RX={name:/이름:[ \t]*([^\n]+)/,home:/고향:[ \t]*([^\n]+)/,lv:/레벨:[ \t]*(\d+)/,date:/항해 날짜:[ \t]*(\d+)년[ \t]*(\d+)월/,pt:/플레이 시간:[ \t]*(\d+)시간[ \t]*(\d+)분[ \t]*(\d+)초/,port:/항구:[ \t]*(\d+)\/\d+/,site:/유적:[ \t]*(\d+)\/\d+[ \t]*\(별[ \t]*(\d+)\)/,sea:/바다:[ \t]*(\d+)\/\d+/,folk:/인물:[ \t]*(\d+)\/\d+/,anim:/동물:[ \t]*(\d+)\/\d+/,good:/교역품:[ \t]*(\d+)\/\d+/,mon:/괴물:[ \t]*(\d+)\/\d+/,hist:/연표:[ \t]*(\d+)\/\d+/,expl:/탐사율:[ \t]*([\d.]+)%/,chap:/견문록:[ \t]*(\d+)\/8권/,qd:/의뢰:[ \t]*(\d+)/,qz:/문답:[ \t]*(\d+)/,round:/세계일주:[ \t]*(\d+)/,score:/점수:[ \t]*([\d,]+)/,when:/일시:[ \t]*([^\n]+)/,code:/검증코드:[ \t]*([A-Z0-9-]+)/i};
+const KN={name:'이름',home:'고향',lv:'레벨',date:'항해 날짜',pt:'플레이 시간',port:'항구',site:'유적',sea:'바다',folk:'인물',anim:'동물',good:'교역품',mon:'괴물',hist:'연표',expl:'탐사율',chap:'견문록',qd:'의뢰',qz:'문답',round:'세계일주',score:'점수',when:'일시',code:'검증코드'};
+const scoreOf=o=>o.port*100+o.site*250+o.star*50+o.sea*120+o.folk*200+o.anim*80+o.good*40+o.mon*150+o.hist*30+Math.round(o.expl*100)+o.chap*1500+o.qd*60+o.qz*30+o.round*3000+(o.lv-1)*100;
+function run(){const t=$('i').value.replace(/\r/g,'').replace(/^\s*⛵ 대항해 견문록 항해 기록/,''),f={},miss=[];for(const k in RX){const m=t.match(RX[k]);if(!m)miss.push(KN[k]);else f[k]=m;}
+ if(miss.length){$('o').innerHTML='<div class="v no">❌ 기록 형식이 올바르지 않습니다</div><p>빠진 항목: '+miss.join(', ')+'. 게임에서 복사한 기록 전체를 붙여넣어 주세요.</p>';return;}
+ const n=k=>+f[k][1],o={lv:n('lv'),y:n('date'),m:+f.date[2],pt:+f.pt[1]*3600+ +f.pt[2]*60+ +f.pt[3],port:n('port'),site:n('site'),star:+f.site[2],sea:n('sea'),folk:n('folk'),anim:n('anim'),good:n('good'),mon:n('mon'),hist:n('hist'),expl:n('expl'),chap:n('chap'),qd:n('qd'),qz:n('qz'),round:n('round'),score:+f.score[1].replace(/,/g,'')},nm=f.name[1].trim(),when=f.when[1].trim();
+ const pl=['VA1',nm,o.lv,o.y,o.m,o.pt,o.port,o.site,o.star,o.sea,o.folk,o.anim,o.good,o.mon,o.hist,o.expl.toFixed(1),o.chap,o.qd,o.qz,o.round,o.score,when].join('|');
+ const okc=mkCode(pl)===f.code[1].trim().toUpperCase(),want=scoreOf(o),disc=o.port+o.site+o.sea+o.folk+o.anim+o.good+o.mon;
+ const c=[[want===o.score,'항목으로 다시 계산한 점수가 맞음 ('+want.toLocaleString('en-US')+'점)'],[Object.keys(MAX).every(k=>o[k]<=MAX[k])&&o.chap<=8&&o.expl<=100,'모든 기록이 게임에 있는 수를 넘지 않음'],[o.star>=o.site&&o.star<=o.site*3,'유적의 별 수가 가능한 범위'],[o.y>=1480&&o.y<=1914&&o.m>=1&&o.m<=12,'항해 날짜가 가능한 범위'],[o.hist<=HY.filter(y=>y<=o.y).length,'연표가 항해한 해보다 앞서지 않음'],[o.pt>=disc*2&&o.pt>=o.round*60,'플레이 시간이 가능한 범위']];
+ const all=okc&&c.every(x=>x[0]);
+ $('o').innerHTML='<div class="v '+(all?'ok">✅ 정상 기록입니다':!okc?'no">❌ 검증코드가 맞지 않습니다. 내용이 바뀐 기록이에요':'wa">⚠️ 코드는 맞지만 수치가 이상합니다')+'</div><table>'+[['👤 이름',nm],['⚓ 고향',f.home[1].trim()],['🎖️ 레벨',o.lv],['📅 항해 날짜',o.y+'년 '+o.m+'월'],['⏱️ 플레이 시간',f.pt[1]+'시간 '+f.pt[2]+'분 '+f.pt[3]+'초'],['🏙️ 항구',o.port+' × 100'],['🏛️ 유적',o.site+' × 250 + 별 '+o.star+' × 50'],['🌊 바다',o.sea+' × 120'],['⭐ 인물',o.folk+' × 200'],['🦁 동물',o.anim+' × 80'],['📦 교역품',o.good+' × 40'],['🐉 괴물',o.mon+' × 150'],['📜 연표',o.hist+' × 30'],['🗺️ 탐사율',o.expl.toFixed(1)+'% × 100'],['📖 견문록',o.chap+' × 1,500'],['✅ 의뢰',o.qd+' × 60'],['🎓 문답',o.qz+' × 30'],['🌍 세계일주',o.round+' × 3,000'],['💯 점수',o.score.toLocaleString('en-US')],['🕒 일시',when]].map(r=>'<tr><td>'+r[0]+'</td><td>'+esc(r[1])+'</td></tr>').join('')+'</table><ul><li>'+(okc?'✅':'❌')+' 검증코드 일치</li>'+c.map(x=>'<li>'+(x[0]?'✅ ':'❌ ')+x[1]+'</li>').join('')+'</ul>';}
+$('go').onclick=run;$('cl').onclick=()=>{$('i').value='';$('o').innerHTML='';};document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
+})();
+</script>
+</body>
+</html>
