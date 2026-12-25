@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>연쇄의 첨탑 · 점수검증기</title>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:#171028;color:#efe6d4;font-family:"Gowun Dodum","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;touch-action:manipulation;min-height:100vh}
+.w{max-width:600px;margin:0 auto;padding:22px 16px 40px}
+h1{font-family:"Gowun Batang",serif;font-size:25px;color:#f1c66b;line-height:1.25;word-break:keep-all}
+p{font-size:14px;line-height:1.65;color:#cfc4e2;margin:7px 0 13px;word-break:keep-all}
+textarea{width:100%;height:250px;border-radius:12px;border:1px solid #46386e;background:#120b22;color:#efe6d4;font:inherit;font-size:16px;line-height:1.5;padding:12px;resize:vertical}
+.b{display:flex;gap:8px;margin-top:10px}button{font:inherit;min-height:48px;border-radius:12px;border:0;cursor:pointer;touch-action:manipulation}
+#go{flex:1;background:#f1c66b;color:#2a1a08;font-weight:700;font-size:17px}#cl{background:#2e2350;color:#efe6d4;border:1px solid #46386e;padding:0 16px}
+button:focus-visible,textarea:focus-visible{outline:2px solid #f1c66b;outline-offset:2px}
+#o{margin-top:16px}.v{border-radius:12px;padding:14px;font-size:18px;font-weight:700;text-align:center;line-height:1.4;word-break:keep-all}
+.ok{background:#1d4a35;color:#a5f7c2}.no{background:#57222e;color:#ffb3b3}.wa{background:#54431c;color:#ffdc8c}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px;background:#231a3b;border-radius:12px;overflow:hidden}td{padding:8px 11px;border-bottom:1px solid #35295a;line-height:1.5;vertical-align:top;word-break:keep-all}td:first-child{color:#b3a8c6;width:104px;white-space:nowrap}
+ul{list-style:none;margin-top:12px;font-size:14px;line-height:1.75}.f{margin-top:20px;text-align:center;font-size:14px}a{color:#b9a6ff}
+</style>
+</head>
+<body>
+<div class="w">
+<h1>🔍 연쇄의 첨탑 점수검증기</h1>
+<p>게임이 끝난 뒤 복사한 등반 기록을 통째로 붙여넣고 검증하기를 누르세요.</p>
+<textarea id="i" placeholder="🗼 연쇄의 첨탑 · 등반 기록&#10;👤 이름: ...&#10;...&#10;🔐 검증코드: XXXX-XXXX-XXXX-XXXX"></textarea>
+<div class="b"><button id="go">✅ 검증하기</button><button id="cl">지우기</button></div>
+<div id="o"></div>
+<div class="f">🗼 <a href="https://chillermaster.github.io/flashgame/rowen-spire.html" target="_blank" rel="noopener">연쇄의 첨탑 하러 가기</a></div>
+</div>
+<script>
+(()=>{'use strict';
+const T={"cls":["서약 기사","잿빛 단검수","녹엽 궁수","화염 마법사","늪뿌리 주술사","새벽 수녀"],"sp":["은빛 베기","방패 강타","기사창 돌격","용살의 일격","서약의 포효","불타는 서약검","독 바른 쌍단검","잿빛 연막","그림자 연격","사막 독침 세례","급소 찌르기","독초 부인의 키스","덩굴 화살","녹엽 화살비","폭풍 화살","가시 그물","매의 눈 저격","별빛 화살","불씨 화염구","서리 고리","연쇄 번개","성운 운석","얼음 창","비전 증폭","저주 인형","역병 안개","늪비","뼈토템의 절규","영혼 사슬","가시뿌리 솟구침","성수 투척","성광 일격","새벽의 대종","달그늘 기도","안셀모의 성가","해와 달의 문장"],"rel":["마력석 원석","별의 파편","까마귀 눈","저주 거울","늪꿀 사탕","화염 정령의 심장","얼음왕관 조각","카르나크의 깃털","실버린 성수병","조상의 뼈토템","펜리크의 송곳니","고르반의 모루","저주 가면","해의 조각","순례의 작은 종","은모래 시계","쌍둥이 결계 반지","그라벤의 외눈","용살자의 창끝","굶주린 성배","따개비 갑주","비전 프리즘","균열 도화선","균열의 씨앗"],"pact":["피의 계약","눈먼 계약","얼어붙은 손","역병 숙주","불타는 맹세","침묵의 서약","유리 심장","균열 중독","겁쟁이의 표식","탐욕의 저울"]};
+const SALT='ROWEN|BLACK-SPIRE|CHAIN|v1',A='0123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz',$=q=>document.querySelector(q);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function h32(str,seed){let h=(seed^0x811c9dc5)>>>0;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,0x01000193);h^=h>>>13;}h=Math.imul(h^(h>>>16),0x85ebca6b);h=Math.imul(h^(h>>>13),0xc2b2ae35);h^=h>>>16;return h>>>0;}
+function makeCode(c){const s=SALT+'|'+c,x=[h32(s,7),h32(s,1337),h32(s+'#',99)].map(v=>v.toString(16).padStart(8,'0')).join('').toUpperCase();return x.slice(0,4)+'-'+x.slice(4,8)+'-'+x.slice(8,12)+'-'+x.slice(12,16);}
+function dec(c){const m=c.match(/^([0-5])([0-9A-Za-z]{5})-([0-9A-Za-z]{3})(?:-([0-9A-Za-z]{1,2}))?$/);if(!m)return null;const g=(s,L)=>[...(s||'')].map(x=>L[A.indexOf(x)]);return{cls:T.cls[+m[1]],sp:g(m[2],T.sp),rel:g(m[3],T.rel),pact:g(m[4],T.pact)};}
+function run(){
+ const t=$('#i').value.replace(/\r/g,''),o=$('#o'),R={name:/이름:[ \t]*([^\n]+)/,res:/결과:[ \t]*(정복|추락)[ \t]*(\d+)\/30층/,time:/시간:[ \t]*([\d.]+)초/,score:/점수:[ \t]*([\d,]+)/,cls:/결사:[ \t]*([^\n]+)/,sp:/주문:[ \t]*([^\n]+)/,rel:/유물:[ \t]*([^\n]+)/,pact:/계약:[ \t]*([^\n]+)/,bo:/각인:[ \t]*([^\n]+)/,ch:/최대 연쇄:[ \t]*(\d+)/,rx:/반응:[ \t]*(\d+)회/,det:/기폭:[ \t]*(\d+)회/,fall:/쓰러짐:[ \t]*(\d+)회/,seed:/탑 번호:[ \t]*(\d+)/,code:/조합코드:[ \t]*([0-9A-Za-z-]+)/,when:/일시:[ \t]*([^\n]+)/,v:/검증코드:[ \t]*([A-Fa-f0-9-]+)/};
+ const f={},miss=[];for(const k in R){const m=t.match(R[k]);if(m)f[k]=m;else miss.push(k);}
+ if(miss.length){o.innerHTML='<div class="v no">❌ 기록 형식이 맞지 않아요</div><p style="margin-top:10px">빠진 줄이 있습니다. 게임에서 복사한 기록 전체를 그대로 붙여넣어 주세요.</p>';return;}
+ const won=f.res[1]==='정복',fl=+f.res[2],tm=f.time[1],sc=+f.score[1].replace(/,/g,''),code=f.code[1].trim(),n=k=>+f[k][1],S=k=>f[k][1].trim(),L=k=>S(k)==='없음'?[]:S(k).split(', ').map(x=>x.trim());
+ const okc=makeCode(['SP1',S('name'),won?1:0,fl,tm,sc,code,L('rel').length,n('ch'),n('rx'),n('det'),n('fall'),n('seed'),S('when')].join('|'))===S('v').toUpperCase();
+ const d=dec(code),same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
+ const need=fl*1000+(won?Math.max(0,Math.round((900-parseFloat(tm))*50)):0);
+ const c=[[!!d&&d.cls===S('cls')&&same(d.sp,L('sp'))&&same(d.pact,L('pact')),'조합코드와 결사·주문·계약 이름이 같음'],
+  [L('rel').length>=3&&L('rel').length<=6&&L('rel').every(x=>T.rel.includes(x))&&new Set(L('rel')).size===L('rel').length,'유물이 게임에 있는 것이고 6개 이하'],
+  [L('bo').length<=6,'각인이 6칸 이내'],
+  [Math.abs(need-sc)<=5,'층과 시간으로 다시 계산한 점수가 맞음 ('+need.toLocaleString('en-US')+'점)'],
+  [won?fl===30&&n('fall')<=2:fl<30&&n('fall')<=3,'층과 쓰러진 횟수가 규칙에 맞음'],
+  [parseFloat(tm)>=fl*1.2+n('fall')*10,'시간이 물리적으로 가능한 범위'],
+  [n('ch')<=n('rx')&&n('rx')<=parseFloat(tm)*30,'반응·연쇄 횟수가 가능한 범위']];
+ const all=okc&&c.every(x=>x[0]),tt=parseFloat(tm);
+ o.innerHTML='<div class="v '+(all?'ok">✅ 정상 기록입니다':!okc?'no">❌ 검증코드가 맞지 않습니다. 내용이 바뀐 기록이에요':'wa">⚠️ 코드는 맞지만 수치가 이상합니다')+'</div><table>'+[['👤 이름',S('name')],['🏁 결과',(won?'정복 ':'추락 ')+fl+'/30층'],['⏱️ 시간',Math.floor(tt/60)+'분 '+(tt%60).toFixed(1)+'초'],['💯 점수',sc.toLocaleString('en-US')],['🛡️ 결사',S('cls')],['📜 주문',S('sp')],['💍 유물',S('rel')],['⛓️ 계약',S('pact')],['✒️ 각인',S('bo')],['🔗 최대 연쇄',S('ch')],['💥 반응',S('rx')+'회'],['🧨 기폭',S('det')+'회'],['💫 쓰러짐',S('fall')+'회'],['🔢 탑 번호',S('seed')],['🧬 조합코드',code],['📅 일시',S('when')]].map(r=>'<tr><td>'+r[0]+'</td><td>'+esc(r[1])+'</td></tr>').join('')+'</table><ul><li>'+(okc?'✅':'❌')+' 검증코드 일치</li>'+c.map(x=>'<li>'+(x[0]?'✅ ':'❌ ')+x[1]+'</li>').join('')+'</ul>';
+}
+$('#go').onclick=run;$('#cl').onclick=()=>{$('#i').value='';$('#o').innerHTML='';};document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
+})();
+</script>
+</body>
+</html>
