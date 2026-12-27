@@ -57,6 +57,7 @@ a.vlink{display:block;text-align:center;margin:.5em 0 .2em;color:#3d73c6;font-we
 </head>
 <body>
 <div id="wrap"><div id="stage"><canvas id="cv" tabindex="0"></canvas><div id="ov"></div></div></div>
+<script src="todaylunch-save.js?v=2"></script>
 <script>
 (()=>{
 'use strict';
@@ -327,7 +328,8 @@ const SFX={
 /* ================= STATE ================= */
 let mode='title',G=null,D=null,T=0,gest=null,CID=0,lastSettle=null,flakes=[];
 for(let i=0;i<54;i++)flakes.push({x:Math.random()*W,y:20+Math.random()*84,v:6+Math.random()*10,p:Math.random()*6,s:Math.random()<.25?2:1});
-function newRun(slot){return{v:1,slot,savedAt:'',stage:0,day:1,daysDone:0,cash:START_CASH,rep:50,repAcc:0,rentDue:0,flyerNext:false,weather:1,
+const newGid=()=>Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36);
+function newRun(slot){return{v:1,gid:newGid(),slot,savedAt:'',stage:0,day:1,daysDone:0,cash:START_CASH,rep:50,repAcc:0,rentDue:0,flyerNext:false,weather:1,
  up:{mold:0,fire:0,bowl:0,tray:0,stove:0,staff:0,esp:0},st:{revenue:0,tips:0,fish:0,gold:0,drinks:0,served:0,lost:0,burnt:0,time:0},result:null,stamp:''};}
 const bowlCap=()=>8+4*G.up.bowl,trayCap=()=>8+4*G.up.tray,brewTime=()=>G.up.esp?1.3:2.2;
 const lineY=li=>136+li*40,moldX=(j,n)=>Math.round(50+(128-(n*26-2))/2)+j*26;
@@ -663,12 +665,25 @@ function update(dt){
  updCustomers(dt);}
 
 /* ================= SAVE ================= */
-function save(){if(!G||G.slot==null)return;G.savedAt=stampNow();lsSet(SLOT_KEY+G.slot,JSON.stringify(G));}
+function save(){if(!G||G.slot==null||CLD&&CLD.gone())return;G.savedAt=stampNow();G.at=Date.now();lsSet(SLOT_KEY+G.slot,JSON.stringify(G));if(CLD)CLD.saved(G.gid+G.day+'.'+G.stage);}
+function rawSlot(i){try{const s=JSON.parse(lsGet(SLOT_KEY+i)||'null');return s&&s.v===1&&s.up&&s.st?s:null;}catch(e){return null;}}
 function loadSlot(i){try{const s=JSON.parse(lsGet(SLOT_KEY+i)||'null');if(s&&s.v===1&&!s.result&&s.up&&s.st){s.slot=i;return s;}}catch(e){}return null;}
-function clearSave(){if(G&&G.slot!=null)lsDel(SLOT_KEY+G.slot);}
+function clearSave(){if(CLD&&G)CLD.drop(G);if(G&&G.slot!=null)lsDel(SLOT_KEY+G.slot);}
 (function migrate(){const old=lsGet(SAVE_KEY);if(!old)return;let to=-1;for(let i=0;i<SLOTS;i++)if(!lsGet(SLOT_KEY+i)){to=i;break;}if(to>=0)lsSet(SLOT_KEY+to,old);lsDel(SAVE_KEY);})();
 function getName(){return(lsGet(NAME_KEY)||'').slice(0,10);}
 function cleanName(n){return String(n||'').replace(/[|\r\n\t]/g,'').trim().slice(0,10)||'익명';}
+
+/* ================= 계정 저장 (공용 파일 todaylunch-save.js) ================= */
+let CLD=null,MSG='',scr='';
+const cUser=()=>window.TLSave?TLSave.user():'',cSt=()=>({busy:'저장하는 중',err:'올리지 못했어요',ok:'저장됨'})[TLSave.state().k]||'';
+const accBtn=()=>window.TLSave?`<button class="pb wide b" data-acc>${cUser()?`☁️ 계정 ${esc(cUser())} <small id="acs">${cSt()}</small>`:'☁️ 로그인하고 계정에 저장'}</button>`:'';
+const accOn=()=>{const b=ov.querySelector('[data-acc]');if(b)b.onclick=()=>TLSave.open();};
+function accInit(){if(!window.TLSave)return;TLSave.theme({bg:'#3a2416',fg:'#fff4da',dim:'#e0c9a0',line:'#94673a',ac:'#c8432b',field:'#23140b',font:"Galmuri11,'Apple SD Gothic Neo','Malgun Gothic',sans-serif"});let u=cUser();
+ const re=()=>{if(mode==='title'){if(scr==='slots')showSlots();else if(scr==='title')showTitle();}else if(mode==='pause'&&ov.querySelector('#pR')){mode='play';openPause();}};
+ TLSave.on(()=>{if(cUser()!==u){u=cUser();re();}else{const e=ov.querySelector('#acs');if(e)e.textContent=cSt();}});
+ CLD=TLSave.slots({game:'bungeo-tycoon',n:SLOTS,get:rawSlot,set:(i,s)=>lsSet(SLOT_KEY+i,JSON.stringify(Object.assign({},s,{slot:i}))),del:i=>lsDel(SLOT_KEY+i),
+  cmp:(a,b)=>(a.daysDone||0)-(b.daysDone||0),at:s=>s.at,live:()=>mode!=='title'&&G&&!G.result?G:null,slot:()=>G.slot,
+  kick:m=>{MSG=m;setTimeout(showTitle,0);},draw:()=>{if(mode==='title'&&scr==='slots')showSlots();}});}
 
 /* ================= SETTLE / SHOP ================= */
 function settle(){
@@ -752,29 +767,33 @@ function showResult(){
 async function copyText(t){try{await navigator.clipboard.writeText(t);return true;}catch(e){const ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.top='0';ta.style.opacity='0';document.body.appendChild(ta);ta.focus();ta.select();let ok=false;try{ok=document.execCommand('copy');}catch(e2){}ta.remove();return ok;}}
 
 /* ================= TITLE / MENUS ================= */
-function showOv(html,cls){ov.className='show'+(cls?' '+cls:'');ov.innerHTML=html;}
+function showOv(html,cls){scr='';ov.className='show'+(cls?' '+cls:'');ov.innerHTML=html;}
 function hideOv(){ov.className='';ov.innerHTML='';}
 function startNew(slot){ac();G=newRun(slot);G.weather=1;save();newDay();hideOv();mode='play';SFX.open();try{cv.focus({preventScroll:true});}catch(_){}}
 function showTitle(){
- mode='title';G=null;D=null;
+ mode='title';G=null;D=null;if(CLD)CLD.back();
  showOv(`<div class="panel"><div class="tsub">⛺ 포장마차 → 🏪 상가 → 🏢 붕어빵 카페<br>28일 겨울 시즌 동안 가게를 키워요!</div>
  <label class="nm">👤 사장님 이름 <input id="nm" maxlength="10" value="${esc(getName())}" placeholder="이름"></label>
  <button class="pb wide" id="bPlay">🐟 게임 시작 (세이브 슬롯)</button>
+ ${accBtn()}
  <button class="pb wide y" id="bHow">📖 게임 방법</button>
+ ${MSG?`<div class="mini" style="color:#2a7a3a">${MSG}</div>`:''}${window.TLSave&&TLSave.risk&&!cUser()?'<div class="mini">아이폰·사파리는 블로그 안에서 한 저장을 앱을 끌 때 지워요. 로그인하면 계정에 남아요.</div>':''}
  ${showKeys?'<div class="mini">⌨️ PC: Space 반죽 · 1·2·3 소 · 4·5·6 음료 · QWERT / ASDFG / ZXCVB 틀 · 손님은 클릭</div>':''}</div>`,'clear');
  document.getElementById('nm').addEventListener('input',e=>lsSet(NAME_KEY,e.target.value.slice(0,10)));
- document.getElementById('bPlay').onclick=showSlots;
+ scr='title';MSG='';accOn();
+ document.getElementById('bPlay').onclick=e=>{const b=e.currentTarget;CLD?CLD.start(b,()=>{if(mode==='title')showSlots();}):showSlots();};
  document.getElementById('bHow').onclick=showHow;}
 function showSlots(){
  let h='<div class="panel"><h2>💾 세이브 슬롯</h2>';
  for(let i=0;i<SLOTS;i++){const s=loadSlot(i);
   if(s)h+=`<div class="slot"><div class="st"><b>슬롯 ${i+1}</b> · ${s.day}일차 ${STAGES[s.stage].ic} ${STAGES[s.stage].n}<br><small>현금 ${won(s.cash)} · 평판 ♥${s.rep}${s.savedAt?' · '+esc(s.savedAt):''}</small></div><button class="pb g" data-c="${i}">▶ 이어하기</button><button class="pb k" data-d="${i}">🗑</button></div>`;
   else h+=`<div class="slot em"><div class="st"><b>슬롯 ${i+1}</b> · 비어 있음</div><button class="pb" data-n="${i}">🐟 새 시즌</button></div>`;}
- h+='<div class="mini">슬롯마다 따로 시즌을 진행할 수 있어요 · 결산 때마다 자동 저장</div><button class="pb wide k" id="bBack">돌아가기</button></div>';
- showOv(h);
+ h+='<div class="mini">슬롯마다 따로 시즌을 진행할 수 있어요 · 결산 때마다 자동 저장'+(CLD&&CLD.more()?'<br>자리가 없어 기다리는 저장이 '+CLD.more()+'개 있어요.<br><button class="pb b" id="bTurn" style="margin-top:.4em">🔄 기다리는 저장과 바꾸기</button>':'')+'</div><button class="pb wide k" id="bBack">돌아가기</button></div>';
+ showOv(h);scr='slots';
+ if(document.getElementById('bTurn'))document.getElementById('bTurn').onclick=()=>{CLD.turn();showSlots();};
  ov.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>startNew(+b.dataset.n));
  ov.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const i=+b.dataset.c,sv=loadSlot(i);if(!sv)return showSlots();ac();G=sv;newDay();hideOv();mode='play';SFX.open();try{cv.focus({preventScroll:true});}catch(_){}});
- ov.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const i=+b.dataset.d;confirmBox('슬롯 '+(i+1)+'의 진행을 삭제할까요?<br>되돌릴 수 없어요.',()=>{lsDel(SLOT_KEY+i);showSlots();},showSlots);});
+ ov.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const i=+b.dataset.d;confirmBox('슬롯 '+(i+1)+'의 진행을 삭제할까요?<br>되돌릴 수 없어요.',()=>{if(CLD)CLD.drop(rawSlot(i));lsDel(SLOT_KEY+i);if(CLD)CLD.fill();showSlots();},showSlots);});
  document.getElementById('bBack').onclick=showTitle;}
 function confirmBox(msg,yes,no){showOv(`<div class="panel"><h2>🤔 확인</h2><div class="mini" style="font-size:1em">${msg}</div><div class="row2"><button class="pb g" id="cY">예</button><button class="pb k" id="cN">아니요</button></div></div>`);
  document.getElementById('cY').onclick=yes;document.getElementById('cN').onclick=no;}
@@ -804,10 +823,11 @@ function openPause(){if(mode!=='play')return;mode='pause';
  showOv(`<div class="panel"><h2>⏸ 일시정지</h2>
  <button class="pb wide g" id="pR">▶ 계속하기</button>
  <button class="pb wide b" id="pS">${sndOn?'🔊 소리 끄기':'🔇 소리 켜기'}</button>
+ ${accBtn()}
  <button class="pb wide y" id="pQ">🏳️ 여기서 시즌 정산하기</button>
  <button class="pb wide k" id="pT">🏠 처음 화면으로</button>
  <div class="mini">진행은 매일 결산 때 자동 저장돼요.<br>처음 화면으로 가면 오늘 영업은 저장되지 않아요.</div></div>`);
- document.getElementById('pR').onclick=()=>{hideOv();mode='play';try{cv.focus({preventScroll:true});}catch(_){}};
+ accOn();document.getElementById('pR').onclick=()=>{hideOv();mode='play';try{cv.focus({preventScroll:true});}catch(_){}};
  document.getElementById('pS').onclick=()=>{toggleSnd();mode='play';openPause();};
  document.getElementById('pQ').onclick=()=>confirmBox('지금까지의 기록으로 정산하고<br>시즌을 끝낼까요?',()=>{G.result='quit';finish();},()=>{mode='play';openPause();});
  document.getElementById('pT').onclick=()=>showTitle();}
@@ -865,7 +885,7 @@ window.addEventListener('resize',resize);resize();
 let last=performance.now();
 function frame(now){let dt=(now-last)/1000;last=now;if(!(dt>0))dt=0;if(dt>.05)dt=.05;update(dt);render();requestAnimationFrame(frame);}
 if(document.fonts&&document.fonts.load){document.fonts.load('10px '+FONT).catch(()=>{});}
-showTitle();requestAnimationFrame(frame);
+accInit();showTitle();requestAnimationFrame(frame);
 })();
 </script>
 </body>
