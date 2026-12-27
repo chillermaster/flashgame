@@ -159,6 +159,7 @@ h3{font-family:'Jua',system-ui,sans-serif;font-weight:400;font-size:16px;margin:
       <div class="namebox"><input id="nameIn" maxlength="12" placeholder="이름 (최대 12자)" aria-label="이름"><button class="btn" id="nameBtn">이름 바꾸기</button></div>
       <button class="wide" id="endBtn">오늘 낚시 마치고 기록 만들기</button>
       <h3>🌦️ 해양 환경</h3><p class="sub">날씨는 지역 특성에 맞춰 무작위로 바뀌며, 바람 방향·풍속에 따라 파도 상태가 달라집니다. 지역마다 날씨 변화 주기와 거친 바다 빈도가 다릅니다. 바람 세기에 따라 파도가 달라지며, 히든 어종은 특정 루어를 포함한 비공개 조건에서 출현합니다.</p><button class="btn" id="waWeatherBtn" style="width:100%;margin:8px 0">지역 날씨 다시 굴리기</button>
+      <div id="accBox" class="hidden"><h3>계정 저장</h3><p class="sub" id="accS"></p><button class="btn solid" id="accB" style="width:100%;margin:8px 0"></button><div id="accL"></div></div>
       <h3>저장 코드</h3>
       <p class="sub" id="saveWarn">진행 상황은 이 브라우저에 자동 저장돼요. 다른 기기·브라우저에서 이어 하거나, 블로그 안에서 저장이 안 될 때는 저장 코드를 복사해 두세요.</p>
       <div class="btns"><button class="btn" id="codeCopy">저장 코드 복사</button><button class="btn" id="codeLoad">저장 코드 불러오기</button></div>
@@ -181,6 +182,7 @@ h3{font-family:'Jua',system-ui,sans-serif;font-weight:400;font-size:16px;margin:
   <p class="sub" style="margin:6px 0 12px">월드아쿠아 개발 기준 버전 · 배를 몰고 어군을 찾아 낚시하고, 레벨을 올려 세계의 바다로 나아가세요.</p>
   <div class="namebox"><input id="startName" maxlength="12" placeholder="이름 (최대 12자)" aria-label="이름"></div>
   <button class="wide" id="startBtn">출항하기</button>
+  <div id="startAccBox" class="hidden"><button class="btn solid" id="startAcc" style="width:100%;margin-top:8px;padding:10px 0"></button><p class="note" id="startAccS" style="margin-top:4px"></p></div>
   <button class="btn" id="startCodeBtn" style="width:100%;margin-top:8px;padding:10px 0">저장 코드로 이어하기</button>
   <textarea id="startCode" rows="3" class="hidden" placeholder="MBSAVE-로 시작하는 저장 코드를 붙여 넣으세요" style="width:100%;margin-top:8px;font:inherit;font-size:14px;padding:8px;border:1px solid var(--line);border-radius:9px"></textarea>
   <p class="sub" style="margin-top:10px">조작: 왼쪽 원을 끌어 배를 몰고, 하얀 물결(어군) 위에서 멈춰 낚시하기</p>
@@ -188,6 +190,7 @@ h3{font-family:'Jua',system-ui,sans-serif;font-weight:400;font-size:16px;margin:
 </div></div>
 
 <div class="modal hidden" id="errM"><div class="card"><div class="big">3D 화면을 열 수 없어요</div><p class="sub" style="margin-top:8px">이 브라우저에서 WebGL을 쓸 수 없거나 그래픽 라이브러리를 불러오지 못했어요. 다른 브라우저에서 열어 주세요.</p></div></div>
+<script src="todaylunch-save.js?v=3"></script>
 <script>
 (function(){
 'use strict';
@@ -336,15 +339,41 @@ function waRollWeather(showMessage){
 }
 function waShiftWeather(showMessage){ waRollWeather(showMessage!==false); }
 
-function fresh(name){ return {v:2,name,xp:0,pearls:0,catches:0,dex:{},best:null,gear:{rod:0,line:0,bait:0,boat:0,tank:0},tank:[],spot:0,playSec:0}; }
+function fresh(name){ return {v:2,gid:Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36),name,xp:0,pearls:0,catches:0,dex:{},best:null,gear:{rod:0,line:0,bait:0,boat:0,tank:0},tank:[],spot:0,playSec:0}; }
 let storageOK=true;
-function packSave(){ const d=JSON.stringify(S); return JSON.stringify({d,s:hmacHex(SAVE_SECRET,d)}); }
-function save(){ if(!S) return; try{ localStorage.setItem(SAVE_KEY,packSave()); storageOK=localStorage.getItem(SAVE_KEY)!==null; }catch(e){ storageOK=false; } }
+function packSave(s){ const d=JSON.stringify(s||S); return JSON.stringify({d,s:hmacHex(SAVE_SECRET,d)}); }
+// 저장소가 막힌 브라우저에서도 창이 열려 있는 동안은 lsm에 기억해 두고, 로그인했으면 계정에 올린다
+const lsm={}, lsG=()=>{ let v=null; try{ v=localStorage.getItem(SAVE_KEY); }catch(e){} return v==null&&SAVE_KEY in lsm?lsm[SAVE_KEY]:v; };
+const lsS=v=>{ try{ localStorage.setItem(SAVE_KEY,v); storageOK=localStorage.getItem(SAVE_KEY)!==null; if(storageOK) delete lsm[SAVE_KEY]; else lsm[SAVE_KEY]=v; }catch(e){ storageOK=false; lsm[SAVE_KEY]=v; } };
+const lsD=()=>{ delete lsm[SAVE_KEY]; try{ localStorage.removeItem(SAVE_KEY); }catch(e){} };
+function save(){ if(!S||CLD&&CLD.gone()) return; S.at=Date.now(); lsS(packSave()); if(CLD) CLD.saved(S.gid+lvFromXp(S.xp)+'.'+S.spot+'.'+Object.values(S.gear).join('')); }
 function saveCode(){ return 'MBSAVE-'+btoa(unescape(encodeURIComponent(packSave()))); }
 function readCode(code){ try{ const m=String(code).trim().replace(/\s+/g,'').match(/MBSAVE-([A-Za-z0-9+/=]+)/); if(!m) return null; const o=JSON.parse(decodeURIComponent(escape(atob(m[1]))));
   if(!o||typeof o.d!=='string'||hmacHex(SAVE_SECRET,o.d)!==o.s) return null; const d=JSON.parse(o.d); return d&&d.v===2?d:null; }catch(e){ return null; } }
-function load(){ try{ const raw=localStorage.getItem(SAVE_KEY); if(!raw) return null; const o=JSON.parse(raw);
+function load(){ try{ const raw=lsG(); if(!raw) return null; const o=JSON.parse(raw);
   if(!o||typeof o.d!=='string'||hmacHex(SAVE_SECRET,o.d)!==o.s) return 'bad'; return JSON.parse(o.d); }catch(e){ return null; } }
+// ---------- 계정 저장 (공용 파일 todaylunch-save.js) ----------
+let CLD=null;
+const getS=()=>{ const s=load(); return s&&s!=='bad'&&s.v===2&&s.gear&&s.dex&&Array.isArray(s.tank)?s:null; };
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const cUser=()=>window.TLSave?TLSave.user():'';
+const accS=()=>cUser()?({busy:'저장하는 중',err:'계정에 올리지 못했어요. 이 기기에는 저장돼 있어요',ok:'계정에 저장했어요'})[TLSave.state().k]||'':TLSave.risk?'아이폰·사파리는 블로그 안에서 한 저장을 앱을 끌 때 지워요. 로그인하면 계정에 남아요.':'로그인하면 앱을 끄거나 기기를 바꿔도 이어서 할 수 있어요.';
+function accUI(){ if(!window.TLSave) return; const t=cUser()?'☁️ 계정 '+cUser():'☁️ 로그인하고 계정에 저장'; $('accB').textContent=t; $('startAcc').textContent=t; $('accS').textContent=$('startAccS').textContent=accS();
+  if(cUser()) $('saveWarn').textContent='계정에 저장되고 있어요. 저장 코드는 따로 보관하고 싶을 때 쓰세요.';
+  const L=CLD?CLD.list():[], cur=getS(), h=CLD&&CLD.more()?'<p class="sub" style="margin:10px 0 4px">저장이 '+L.length+'개 있어요. 바꿔도 지금 저장은 목록에 남아요.</p>'+L.map(s=>{ const me=cur&&s.gid===cur.gid;
+    return '<div class="wrow'+(me?' cur':'')+'"><div class="grow"><div class="nm">'+esc(s.name)+'</div><div class="sub">Lv.'+lvFromXp(s.xp)+' · '+fmt(s.xp)+'점 · '+fmt(s.catches)+'마리'+(me?' · 지금 저장':'')+'</div></div>'+(me?'':'<button class="btn solid" data-pk="'+esc(s.gid)+'">바꾸기</button><button class="btn" data-ts="'+esc(s.gid)+'">지우기</button>')+'</div>'; }).join(''):'';
+  $('accL').innerHTML=h; $('accL').querySelectorAll('[data-pk]').forEach(b=>b.addEventListener('click',()=>{ save(); CLD.pick(b.dataset.pk); swap(getS(),'저장을 바꿨어요'); }));
+  $('accL').querySelectorAll('[data-ts]').forEach(b=>b.addEventListener('click',()=>{ if(!b.dataset.s){ b.dataset.s=1; b.textContent='정말 지우기'; return; } CLD.toss(b.dataset.ts); accUI(); })); }
+// 하던 낚시를 거두고 다른 저장으로 갈아탄다
+function swap(d,msg){ if(!d) return; endFightUi(); if(F.obj){ F.obj.parent&&F.obj.parent.remove(F.obj); F.obj=null; } lastCatch=null; $('catchBox').classList.add('hidden'); F.st='idle'; mode='fish'; exitFish();
+  S=d; swimmers=[]; $('sheet').classList.add('hidden'); $('worldM').classList.add('hidden'); tab=''; begin(); hud(); if(msg) say(msg,0,5); }
+function accInit(){ if(!window.TLSave) return; TLSave.theme({bg:'#0d2f5c',fg:'#eef6fb',dim:'#b5cfe6',line:'#4a80b8',ac:'#1f6fd0',field:'#08203f',font:"'Gowun Dodum','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif"});
+  $('accBox').classList.remove('hidden'); $('startAccBox').classList.remove('hidden');
+  const op=()=>{ save(); TLSave.open({done:ok=>{ accUI(); if(ok&&S&&CLD.more()){ if(!canMenu()) return; openSheet('rec'); $('accBox').scrollIntoView(); } }}); };
+  $('accB').addEventListener('click',op); $('startAcc').addEventListener('click',op); TLSave.on(accUI);
+  CLD=TLSave.slots({game:'world-aqua',n:1,get:getS,set:(i,s)=>lsS(packSave(s)),del:lsD,cmp:(a,b)=>(a.xp||0)-(b.xp||0)||(a.catches||0)-(b.catches||0)||(a.playSec||0)-(b.playSec||0),at:s=>s.at,live:()=>S,slot:()=>0,
+    kick:m=>setTimeout(()=>{ CLD.back(); const d=getS(); if(d) swap(d,m); else { S=null; $('sheet').classList.add('hidden'); tab=''; $('startM').classList.remove('hidden'); $('startNote').textContent=m; accUI(); } },0),
+    draw:()=>{ const d=getS(); if(!S&&d){ S=d; begin(); } accUI(); }}); accUI(); }
 const cleanName=s=>String(s||'').replace(/[|\n\r🔐]/g,'').trim().slice(0,12);
 
 function hud(){
@@ -1006,7 +1035,7 @@ function ymdNow(){ const d=new Date(); return [d.getFullYear(),d.getMonth()+1,d.
 function playTxt(sec){ const m=Math.floor(sec/60); return Math.floor(m/60)+'시간 '+(m%60)+'분'; }
 function renderRec(){ const lv=lvFromXp(S.xp), dex=Object.keys(S.dex).length, best=S.best?FISH[S.best.id].n+' '+fmtW(S.best.w):'없음';
   $('stats').innerHTML=[['이름',S.name],['레벨','Lv.'+lv],['점수',fmt(S.xp)+'점'],['조과',fmt(S.catches)+'마리'],['도감',dex+' / '+FISH.length],['최대어',best],['플레이 시간',playTxt(S.playSec)],['진주',fmt(S.pearls)]]
-    .map(a=>'<div class="stat"><span>'+a[0]+'</span><b>'+a[1]+'</b></div>').join(''); $('nameIn').value=S.name; }
+    .map(a=>'<div class="stat"><span>'+a[0]+'</span><b>'+a[1]+'</b></div>').join(''); $('nameIn').value=S.name; accUI(); }
 $('nameBtn').addEventListener('click',()=>{ const n=cleanName($('nameIn').value); if(!n) return; S.name=n; save(); renderRec(); $('recArea').classList.add('hidden'); });
 function makeRecord(){ if(!S.catches||!S.best) return null;
   const lv=lvFromXp(S.xp), dex=Object.keys(S.dex).length, f=FISH[S.best.id], wh=Math.round(S.best.w*100), min=Math.floor(S.playSec/60), [y,mo,d]=ymdNow();
@@ -1070,22 +1099,27 @@ resize(); buildRegion(0); setBoat(0); armPose('rest');
 waUpdateEnvHud(); document.getElementById('waWeatherBtn')?.addEventListener('click',()=>waShiftWeather(true));
 function testStorage(){ try{ localStorage.setItem('mb_t','1'); const ok=localStorage.getItem('mb_t')==='1'; localStorage.removeItem('mb_t'); return ok; }catch(e){ return false; } }
 storageOK=testStorage();
-$('codeCopy').addEventListener('click',async()=>{ save(); const c=saveCode(), b=$('codeBox'); b.classList.remove('hidden'); b.value=c; let ok=false;
+let myCode='';
+$('codeCopy').addEventListener('click',async()=>{ save(); const c=myCode=saveCode(), b=$('codeBox'); b.classList.remove('hidden'); b.value=c; let ok=false;
   try{ if(navigator.clipboard&&window.isSecureContext){ await navigator.clipboard.writeText(c); ok=true; } }catch(e){}
   if(!ok){ b.focus(); b.select(); try{ ok=document.execCommand('copy'); }catch(e){} }
   $('codeMsg').textContent=ok?'저장 코드를 복사했어요. 메모장 등에 보관하세요':'위 칸을 길게 눌러 직접 복사하세요'; });
 $('codeLoad').addEventListener('click',()=>{ const b=$('codeBox');
-  if(b.classList.contains('hidden')||b.value.startsWith('MBSAVE-')&&b.value===saveCode()){ b.classList.remove('hidden'); b.value=''; b.focus(); $('codeMsg').textContent='코드를 붙여 넣고 한 번 더 누르세요'; return; }
+  if(b.classList.contains('hidden')||b.value.startsWith('MBSAVE-')&&b.value===myCode){ b.classList.remove('hidden'); b.value=''; b.focus(); $('codeMsg').textContent='코드를 붙여 넣고 한 번 더 누르세요'; return; }
   const d=readCode(b.value); if(!d){ $('codeMsg').textContent='올바른 저장 코드가 아니에요'; return; }
-  S=d; save(); $('sheet').classList.add('hidden'); tab=''; setBoat(S.gear.boat); if(mode!=='drive'){ mode='fish'; exitFish(); } goRegion(S.spot); say('저장 코드로 불러왔어요',0,3); });
+  save(); if(CLD) CLD.stow(); swap(own(d),CLD?'저장 코드로 불러왔어요. 하던 저장은 기록 화면의 목록에 남아 있어요':'저장 코드로 불러왔어요'); if(CLD) CLD.soon(); });
+// 이미 있는 저장의 코드를 불러오면 새 표를 달아 따로 둔다
+function own(d){ if(!d.gid||CLD&&CLD.has(d.gid)) d.gid=CLD?CLD.nid():fresh('').gid; return d; }
 $('startCodeBtn').addEventListener('click',()=>{ const b=$('startCode');
   if(b.classList.contains('hidden')){ b.classList.remove('hidden'); b.focus(); $('startNote').textContent='코드를 붙여 넣고 한 번 더 누르세요'; return; }
-  const d=readCode(b.value); if(!d){ $('startNote').textContent='올바른 저장 코드가 아니에요'; return; } S=d; save(); begin(); });
+  const d=readCode(b.value); if(!d){ $('startNote').textContent='올바른 저장 코드가 아니에요'; return; } if(S) return; if(CLD&&getS()) CLD.stow(); S=own(d); save(); begin(); });
 if(!storageOK){ $('saveWarn').textContent='⚠ 이 화면에서는 브라우저가 자동 저장을 막고 있어요 (블로그에 넣은 게임에서 흔해요). 그만하기 전에 꼭 저장 코드를 복사해 두세요.'; $('saveWarn').style.color='#c8322a'; }
+accInit();
 const loaded=load();
 if(loaded&&loaded!=='bad'&&loaded.v===2){ S=loaded; begin(); }
 else { $('startM').classList.remove('hidden'); if(loaded==='bad') $('startNote').textContent='저장 기록이 손상되어 새로 시작해요.'; if(!storageOK) $('startNote').textContent='⚠ 이 화면에서는 자동 저장이 막혀 있어요. 플레이 후 기록 탭에서 저장 코드를 꼭 복사해 두세요.';
-  $('startBtn').addEventListener('click',()=>{ const n=cleanName($('startName').value); if(!n){ $('startName').focus(); return; } S=fresh(n); save(); begin(); }); }
+ }
+$('startBtn').addEventListener('click',e=>{ const n=cleanName($('startName').value); if(!n){ $('startName').focus(); return; } const go=()=>{ if(S) return; const d=getS(); S=d||fresh(n); save(); begin(); }; CLD?CLD.start(e.currentTarget,go):go(); });
 requestAnimationFrame(loop);
 })();
 </script>

@@ -72,6 +72,11 @@ function slots(o){const T='tls.t.'+o.game,M='tls.m.'+o.game,K=o.key||'gid',I=[..
  function adopt(p){let n=0;const v=o.live(),i0=v?o.slot():-1,f=s=>{const q=(p.c||[]).find(q=>id(q)===id(s));if(!(q?at(q)!==at(s)||cmp(q,s):(p.t||{})[id(s)]))return 0;s[K]=nid();n++;return 1},L=more();for(const i of I){const s=raw(i),was=id(s);if(s&&f(s)){o.set(i,s);if(i===i0&&id(v)===was)v[K]=s[K]}}for(const s of L)f(s);W(M,L);return n}
  norm();const c=attach({game:o.game,read,write,merge,adopt,flush:o.flush,count:d=>d.c.length,wait:()=>more().length,empty:()=>({v:1,c:[],t:{},x:{},e:1})});
  return Object.assign(c,{nid,more:()=>more().length,fill,norm,
+  // 지울 것을 고르는 화면이나 칸이 하나인 게임에서. list: 칸과 기다리는 저장 모두, pick: 기다리는 저장을 첫 칸에 (있던 것은 기다린다), stow: 첫 칸을 기다리는 쪽으로, toss: 기다리는 저장 지우기
+  list:()=>[...I.map(raw),...more()].filter(Boolean),
+  pick(x){const L=more(),i=L.findIndex(s=>id(s)===String(x));if(i<0)return 0;const s=L.splice(i,1)[0],q=raw(0);if(q)L.unshift(q);o.set(0,s);W(M,L);c.soon();return 1},
+  stow(){const q=raw(0);if(q){W(M,[q,...more()]);o.del(0)}},
+  toss(x){const t=J(T,{});t[x]=Date.now();W(T,t);W(M,more().filter(s=>id(s)!==String(x)));c.soon()},
   // 칸이 모자랄 때 기다리는 저장과 자리를 바꾼다. 지우는 것은 없다
   turn(){const J_=I.filter(i=>raw(i)),L=J_.map(raw),w=more();if(!w.length||!J_.length)return;const a=[...L,...w],k=Math.min(w.length,L.length),b=[...a.slice(k),...a.slice(0,k)];J_.forEach((i,n)=>o.set(i,b[n]));W(M,b.slice(J_.length))},
   // 지우거나 끝낸 저장. 칸을 비우기 전에 부른다
@@ -119,5 +124,5 @@ function open(o){o=o||{};if(ui)close();mode=A?'me':o.signup?'up':'in';back=o.don
 function close(ok){if(!ui)return;ui.remove();ui=null;const b=back;back=null;emit();b&&b(!!ok)}
 // 다른 창에서 로그인하거나 로그아웃했을 때
 addEventListener('storage',e=>{if(e.key&&e.key.startsWith('tls.'))delete mm[e.key];if(e.key!==LS)return;const u=A&&A.uid;let a=null;try{a=JSON.parse(e.newValue||'null')}catch(x){}A=a;if((a&&a.uid)!==(u||undefined)){for(const c of adp){c.reset();if(A)c.now(1).catch(()=>{})}st.k='';emit()}});
-window.TLSave={attach,slots,risk:RISK,open,close,user:()=>A?A.id:'',state:()=>({k:st.k,text:status()}),on:f=>{subs.push(f)},theme:t=>Object.assign(TH,t),logout,_v:2};
+window.TLSave={attach,slots,risk:RISK,open,close,user:()=>A?A.id:'',state:()=>({k:st.k,text:status()}),on:f=>{subs.push(f)},theme:t=>Object.assign(TH,t),logout,_v:3};
 })();

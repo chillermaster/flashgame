@@ -131,7 +131,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
 .title .art .sb{position:absolute;right:calc(26px + clamp(46px,14vw,72px));top:22px;font-family:var(--disp);writing-mode:vertical-rl;white-space:nowrap;font-size:clamp(18px,5.2vw,25px);letter-spacing:.12em;color:#8f2412}
 .title .bd{padding:14px 16px 24px;flex:1}
 .title .bd>p{margin:0 0 12px;color:var(--sub);font-size:14px}
-.slot{display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:8px}.slot .btn{text-align:left}.slot .del{width:52px;text-align:center;font-size:13px;display:grid;place-items:center}
+.slot{display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:8px}.slot .btn{text-align:left}.slot .del{width:52px;padding:0;white-space:nowrap;text-align:center;font-size:13px;display:grid;place-items:center}
 .fld{display:block;margin-bottom:14px}.fld input{width:100%;background:#0c1c22;border:1px solid var(--line);border-radius:4px;padding:10px 12px;font-size:16px;margin-top:4px}
 .pick{display:grid;gap:8px;margin-bottom:14px}.pick .btn{text-align:left}.pick .btn[aria-pressed=true]{background:#2f5a52;border-color:var(--gold)}.pick .btn[aria-pressed=true] small{color:#cfe3d6}
 .pick.two{grid-template-columns:1fr 1fr}.pick.two .btn{padding:9px 10px;font-size:14px}
@@ -159,6 +159,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
 <div id="title"></div>
 <div id="layer"></div>
 <div id="toast" role="status"></div>
+<script src="todaylunch-save.js?v=3"></script>
 <script>
 'use strict';
 /* ===== 허생전 : 땡전 한 푼까지 — 규칙(화면과 무관) ===== */
@@ -281,7 +282,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const fmt=n=>Math.round(n).toLocaleString('ko-KR');
 /* ---- 새 판 ---- */
 function newGame(o){
- const D=DIFF[o.diff],S={v:1,name:o.name||'허생',diff:o.diff,trials:(o.trials||[]).slice().sort(),rng:(o.seed||Math.floor(Math.random()*2**31))|0,
+ const D=DIFF[o.diff],S={v:1,gid:Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36),name:o.name||'허생',diff:o.diff,trials:(o.trials||[]).slice().sort(),rng:(o.seed||Math.floor(Math.random()*2**31))|0,
   day:0,city:'hanyang',money:D.money,debt0:D.debt,debt:D.debt,paid:0,hp:0,hpMax:100,mood:50,exp:0,cart:0,ship:0,bag:{},cost:{},
   mk:{},seen:{},dis:[],omen:null,nextDis:18,ill:[],cn:{},cnCd:{},loan:null,credit:0,isle:{know:0,crew:0,lv:0,store:0},
   hag:null,cd:{},ev:[],trip:null,st:{talk:0,talkTry:0,relief:0,corner:0,dis:0,trade:0,donate:0,maxMoney:D.money,dist:0},ms:0,codex:[],flag:{},log:[],over:null,ts:0};
@@ -880,11 +881,23 @@ let tab='market',slot=0,moving=false,fast=false,lastT=0,heroPos=null;
 const P1=v=>v<100?(Math.round(v*10)/10).toLocaleString('ko-KR'):fmt(v);
 const coinSvg='<svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#c98f2c"/><circle cx="12" cy="12" r="8.6" fill="none" stroke="#7a5412" stroke-width="1.2"/><rect x="8.4" y="8.4" width="7.2" height="7.2" fill="#10242b" stroke="#7a5412" stroke-width="1.2"/></svg>';
 /* ---- 저장 ---- */
-const LS={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}},del(k){try{localStorage.removeItem(k);}catch(e){}}};
-const save=()=>{if(S&&!S.over){S.when=Date.now();LS.set('heosaeng_s'+slot,JSON.stringify(S));}};
-const loadS=i=>{try{const o=JSON.parse(LS.get('heosaeng_s'+i));return o&&o.v===1?o:null;}catch(e){return null;}};
+const lsm={},LS={get(k){let v=null;try{v=localStorage.getItem(k);}catch(e){}return v==null&&k in lsm?lsm[k]:v;},set(k,v){try{localStorage.setItem(k,v);delete lsm[k];}catch(e){lsm[k]=String(v);}},del(k){delete lsm[k];try{localStorage.removeItem(k);}catch(e){}}};
+const save=()=>{if(S&&!S.over&&!(CLD&&CLD.gone())){S.when=Date.now();LS.set('heosaeng_s'+slot,JSON.stringify(S));if(CLD)CLD.saved(S.gid+S.ms+'.'+S.cart+S.city);}};
+const loadS=i=>{try{const o=JSON.parse(LS.get('heosaeng_s'+i));return o&&o.v===1&&DIFF[o.diff]&&CITY[o.city]&&o.st?o:null;}catch(e){return null;}};
 try{const o=JSON.parse(LS.get('heosaeng_opt')||'{}');mute=!!o.mute;bgOn=o.bg!==false;}catch(e){}
 const saveOpt=()=>LS.set('heosaeng_opt',JSON.stringify({mute,bg:bgOn}));
+/* ---- 계정 저장 (공용 파일 todaylunch-save.js) ---- */
+let CLD=null,MSG='',setting=0;
+const cUser=()=>window.TLSave?TLSave.user():'',cSt=()=>cUser()?({busy:'저장하는 중',err:'올리지 못했다',ok:'계정에 저장했다'})[TLSave.state().k]||'':TLSave.risk?'아이폰과 사파리는 앱을 끄면 장부가 지워진다':'앱을 끄거나 기기를 바꿔도 이어서 한다';
+const accH=()=>window.TLSave?`${cUser()?'계정 '+esc(cUser()):'로그인하고 계정에 저장'}<small id="acs">${cSt()}</small>`:'';
+function accInit(){try{MSG=sessionStorage.getItem('heosaeng_msg')||'';sessionStorage.removeItem('heosaeng_msg');}catch(e){}if(!window.TLSave)return;
+ TLSave.theme({bg:'#17313a',fg:'#efe8d8',dim:'#a3babb',line:'#3a5c66',ac:'#c8452f',field:'#0c1c22',font:"'Gowun Dodum','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif"});let u=cUser();
+ const re=()=>{if(!S&&!setting)title();},bs=()=>+LS.get('heosaeng_best')||0;
+ TLSave.on(()=>{if(cUser()!==u){u=cUser();re();}const e=$('#acs');if(e)e.textContent=cSt();});
+ CLD=TLSave.slots({game:'heosaeng-jeon',n:3,get:loadS,set:(i,s)=>LS.set('heosaeng_s'+i,JSON.stringify(s)),del:i=>LS.del('heosaeng_s'+i),
+  cmp:(a,b)=>(a.day||0)-(b.day||0)||(a.ts||0)-(b.ts||0),at:s=>s.when,live:()=>S&&!S.over?S:null,slot:()=>slot,
+  kick:m=>{try{sessionStorage.setItem('heosaeng_msg',m);}catch(e){}location.reload();},draw:re,flush:save,
+  x:{get:()=>bs()?{b:bs()}:{},set:x=>x.b?LS.set('heosaeng_best',x.b):LS.del('heosaeng_best'),merge:(a,b)=>{const m=Math.max(+a.b||0,+b.b||0);return m?{b:m}:{};}}});}
 /* ---- 겹창 ---- */
 function open(html,o){o=o||{};const ov=document.createElement('div');ov.className='ov'+(o.mid?' mid':'');ov.innerHTML=`<div class="sheet ${o.cls||''}" role="dialog" aria-modal="true" tabindex="-1">${o.x?'<button class="x" data-v="" aria-label="닫기">×</button>':''}${html}</div>`;layer.appendChild(ov);const el=ov.firstElementChild;
  const p=new Promise(res=>{ov.done=v=>{if(ov.gone)return;ov.gone=1;ov.remove();res(v);};});
@@ -1116,35 +1129,37 @@ function seal(c,x,y,h,bad){c.fillStyle=bad?'#c8452f':'#3c8f70';c.strokeStyle='#f
 mapC.addEventListener('click',e=>{if(!S||moving||!vp)return;const r=mapC.getBoundingClientRect(),x=(e.clientX-r.left-vp.ox)/vp.s,y=(e.clientY-r.top-vp.oy)/vp.s;let b=null,bd=30/Math.max(.8,vp.s)+6;for(const k of CK){if(CITY[k].hid&&!openCity(S,k)&&!(k==='janggi'&&S.isle.know))continue;const d=Math.min(Math.hypot(CITY[k].x-x,CITY[k].y-y),Math.hypot(CITY[k].x-x,CITY[k].y+18-y));if(d<bd){bd=d;b=k;}}if(b)citySheet(b);});
 requestAnimationFrame(frame);
 /* ---- 차림표 ---- */
-async function menu(){const v=await dlg(`<h2>차림표</h2><div class="opts"><button class="btn" data-v="cx">견문록 (${S.codex.length}/${Object.keys(CODEX).length})<small>길에서 알게 된 역사와 원작 이야기</small></button><button class="btn" data-v="hp">놀이 방법</button><button class="btn" data-v="mu">소리 ${mute?'켜기':'끄기'}</button><button class="btn" data-v="bg">가야금 ${bgOn?'끄기':'켜기'}</button><button class="btn" data-v="hm">처음 화면으로<small>장부는 저장된다</small></button><button class="btn" data-v="qt">여기서 그만두고 기록 남기기</button></div>`,{x:1});
- if(v==='mu'){setMute(!mute);saveOpt();toast(mute?'소리를 껐다':'소리를 켰다');}if(v==='bg'){setBg(!bgOn);saveOpt();toast(bgOn?'가야금을 켰다':'가야금을 껐다');}if(v==='cx')codexUI();if(v==='hp')help();
+async function menu(){const v=await dlg(`<h2>차림표</h2><div class="opts"><button class="btn" data-v="cx">견문록 (${S.codex.length}/${Object.keys(CODEX).length})<small>길에서 알게 된 역사와 원작 이야기</small></button><button class="btn" data-v="hp">놀이 방법</button><button class="btn" data-v="mu">소리 ${mute?'켜기':'끄기'}</button><button class="btn" data-v="bg">가야금 ${bgOn?'끄기':'켜기'}</button>${window.TLSave?`<button class="btn" data-v="ac">${accH()}</button>`:''}<button class="btn" data-v="hm">처음 화면으로<small>장부는 저장된다</small></button><button class="btn" data-v="qt">여기서 그만두고 기록 남기기</button></div>`,{x:1});
+ if(v==='mu'){setMute(!mute);saveOpt();toast(mute?'소리를 껐다':'소리를 켰다');}if(v==='bg'){setBg(!bgOn);saveOpt();toast(bgOn?'가야금을 켰다':'가야금을 껐다');}if(v==='cx')codexUI();if(v==='hp')help();if(v==='ac'){save();TLSave.open();}
  if(v==='hm'){if(moving){toast('길을 가는 중에는 갈 수 없다. 저장은 되고 있다');return;}save();S=window.S=null;title();}
  if(v==='qt'){if(moving){toast('고을에 닿은 뒤에 할 수 있다');return;}if(await dlg('<h2>정말 그만둘까</h2><p>지금까지의 기록으로 점수를 매기고 이 장부는 닫는다. 되돌릴 수 없다.</p><div class="opts"><button class="btn go" data-v="y">그만둔다</button><button class="btn" data-v="">계속한다</button></div>',{x:1})==='y'){S.over='quit';checkOver();}}}
 async function codexUI(){const ks=Object.keys(CODEX);const v=await dlg(`<h2>견문록</h2><p class="s">${S.codex.length} / ${ks.length}. 모르는 것은 길에서 알게 된다.</p><div class="opts">${ks.map(k=>S.codex.includes(k)?`<button class="btn" data-v="${k}">${CODEX[k][0]}</button>`:'').join('')||'<p class="s">아직 적은 것이 없다.</p>'}</div>`,{x:1});if(v&&CODEX[v]){const c=CODEX[v];await dlg(`<h2>${c[0]}</h2><p>${c[1]}</p><p class="s">출처: ${c[2]}</p><div class="opts"><button class="btn" data-v="b" style="text-align:center">견문록으로</button></div>`,{x:1});codexUI();}}
-const help=()=>dlg(`<h2>놀이 방법</h2><p>싼 고을에서 사서 비싼 고을에 팔고, 번 돈을 한양 호조에 가져가 나라빚을 갚는다. 마지막 한 푼까지 갚으면 끝난다.</p><p><b>장사</b> 초록 값은 싸고 붉은 값은 비싸다. 한곳에 많이 팔면 값이 떨어지니 나눠 판다.</p><p><b>매점</b> 주산지 물건을 싹쓸이하면 온 나라 값이 뛴다. 대신 민심을 잃는다.</p><p><b>구슬리기</b> 상대의 말과 몸짓에서 마음을 읽고 맞는 말을 고른다.</p><p><b>재난</b> 도장을 누르면 무슨 일인지 보인다. 소문을 들으면 미리 안다.</p><p><b>끝나는 때</b> 건강이나 민심이 0이 되거나, 나라빚이 처음의 1.4배를 넘으면 진다.</p><div class="opts"><button class="btn" data-v="" style="text-align:center">알겠다</button></div>`,{x:1});
+const help=()=>dlg(`<h2>놀이 방법</h2><p>싼 고을에서 사서 비싼 고을에 팔고, 번 돈을 한양 호조에 가져가 나라빚을 갚는다. 마지막 한 푼까지 갚으면 끝난다.</p><p><b>장사</b> 초록 값은 싸고 붉은 값은 비싸다. 한곳에 많이 팔면 값이 떨어지니 나눠 판다.</p><p><b>매점</b> 주산지 물건을 싹쓸이하면 온 나라 값이 뛴다. 대신 민심을 잃는다.</p><p><b>구슬리기</b> 상대의 말과 몸짓에서 마음을 읽고 맞는 말을 고른다.</p><p><b>재난</b> 도장을 누르면 무슨 일인지 보인다. 소문을 들으면 미리 안다.</p><p><b>끝나는 때</b> 건강이나 민심이 0이 되거나, 나라빚이 처음의 1.4배를 넘으면 진다.</p><p><b>저장</b> 고을에 닿을 때마다 저절로 저장된다. 로그인하면 계정에도 남아 다른 기기에서 이어진다.</p><div class="opts"><button class="btn" data-v="" style="text-align:center">알겠다</button></div>`,{x:1});
 /* ---- 결산 ---- */
 const RESN={clear:'🏆 나라빚 완납',dead:'⚰️ 길에서 쓰러짐',riot:'🔥 성난 민심',ruin:'🏚️ 나라 살림 파탄',quit:'🏳️ 중도 하차'};
 function record(R){const p2=n=>String(n).padStart(2,'0'),D=DIFF[R.diff],T=R.trials.length?R.trials.map(t=>TRIAL[t].n).join(', '):'없음';const pl=['HEOSAENG','v1',R.name,R.end,R.diff,R.trials.join('+')||'none',R.score,R.debt0,R.paid,R.left,R.days,R.money,R.mood,R.talk,R.relief,R.dis,R.corner,R.ts,R.stamp].join('|');
  return`🪙 허생전 : 땡전 한 푼까지 기록 (v1)\n이름: ${R.name}\n결과: ${RESN[R.end]}\n점수: ${fmt(R.score)}점\n난이도: ${D.n} (나라빚 ${fmt(R.debt0)}냥)\n시련: ${T}\n갚은 돈: ${fmt(R.paid)}냥\n남은 빚: ${R.end==='clear'?'0냥':fmt(R.left)+'냥 1푼'}\n기간: ${fmt(R.days)}일\n남은 돈: ${fmt(R.money)}냥\n민심: ${R.mood}\n구슬린 사람: ${R.talk}명\n구휼: ${R.relief}번\n견딘 재난: ${R.dis}번\n매점: ${R.corner}번\n플레이 시간: ${Math.floor(R.ts/60)}분 ${R.ts%60}초 (${R.ts}초)\n일시: ${R.stamp}\n검증코드: ${mkCode(pl)}`;}
-async function ending(){const end=S.over;S.ending=1;moving=false;LS.del('heosaeng_s'+slot);if(end!=='clear'){SFX.lose();await sceneUI(SC[end](S));}else SFX.win();
+async function ending(){const end=S.over;S.ending=1;moving=false;if(CLD)CLD.drop(S);LS.del('heosaeng_s'+slot);if(end!=='clear'){SFX.lose();await sceneUI(SC[end](S));}else SFX.win();
  const d=new Date(),z=n=>String(n).padStart(2,'0');const R={name:S.name,end,diff:S.diff,trials:S.trials,debt0:S.debt0,paid:S.paid,left:end==='clear'?0:S.debt,days:S.day,money:S.money,mood:Math.floor(S.mood),talk:S.st.talk,relief:S.st.relief,dis:S.st.dis,corner:S.st.corner,ts:S.ts,stamp:`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`};R.score=calcScore(R);const bk='heosaeng_best',best=+(LS.get(bk)||0);if(R.score>best)LS.set(bk,R.score);
  const w=open(`<div class="res"><h2>${{clear:'땡전 한 푼까지 다 갚았다',dead:'길에서 쓰러졌다',riot:'민심을 잃었다',ruin:'나라가 무너졌다',quit:'책으로 돌아갔다'}[end]}</h2><div class="sc0">${fmt(R.score)}</div><p class="s">${R.score>best?'지금까지 가장 높은 점수':'최고 점수 '+fmt(best)}</p><label>이름<input id="nm" maxlength="12" value="${esc(R.name)}"></label><label>기록<textarea id="rc" readonly></textarea></label><div class="opts"><button class="btn go" id="cp" style="text-align:center">기록 복사하기</button><button class="btn" id="ag" style="text-align:center">처음 화면으로</button></div><p class="s" style="margin:12px 0 0">블로그 댓글에 붙여 넣으세요. <a href="${URLV}" target="_blank" rel="noopener">점수검증기</a></p></div>`,{mid:1});
  $('#toast').innerHTML='';const rc=w.el.querySelector('#rc'),up=()=>rc.value=record(R);up();w.el.querySelector('#nm').oninput=e=>{R.name=e.target.value.replace(/[|\n\r]/g,'').trim()||'허생';up();};
  w.el.querySelector('#cp').onclick=async e=>{let ok=false;try{await navigator.clipboard.writeText(rc.value);ok=true;}catch(_){rc.focus();rc.select();rc.setSelectionRange(0,99999);try{ok=document.execCommand('copy');}catch(_){}}e.target.textContent=ok?'복사했습니다':'길게 눌러 복사하세요';SFX.coin();};
  w.el.querySelector('#ag').onclick=()=>{w.close();S=window.S=null;title();};}
 /* ---- 첫 화면 ---- */
-function title(){app.hidden=true;const T=$('#title');const L=[0,1,2].map(i=>loadS(i));
- T.innerHTML=`<div class="title"><div class="in"><div class="art"><canvas></canvas><div class="tw">${portrait('heo')}</div><h1>허생전</h1><div class="sb">땡전 한 푼까지</div></div><div class="bd"><p>나라빚을 마지막 한 푼까지 갚아야 끝나는 조선 상단 이야기</p>${L.map((s,i)=>s?`<div class="slot"><button class="btn" data-l="${i}">${esc(s.name)}의 장부<small>${DIFF[s.diff].n} · ${s.day}일째 · ${CITY[s.city].n} · ${fmt(s.money)}냥 · 갚은 비율 ${Math.floor(paidRate(s)*100)}%</small></button><button class="btn del" data-x="${i}">지우기</button></div>`:`<button class="btn ${i===L.findIndex(q=>!q)?'go':''}" data-n="${i}" style="width:100%;margin-bottom:8px;text-align:left">새 장부 펴기<small>${i+1}번 칸이 비어 있다</small></button>`).join('')}<div class="bar2" style="margin-top:14px"><button class="btn" id="hp">놀이 방법</button><button class="btn" id="mu">소리 ${mute?'켜기':'끄기'}</button></div></div></div></div>`;
+function title(){setting=0;if(CLD)CLD.back();app.hidden=true;const T=$('#title');const L=[0,1,2].map(i=>loadS(i));
+ T.innerHTML=`<div class="title"><div class="in"><div class="art"><canvas></canvas><div class="tw">${portrait('heo')}</div><h1>허생전</h1><div class="sb">땡전 한 푼까지</div></div><div class="bd"><p>나라빚을 마지막 한 푼까지 갚아야 끝나는 조선 상단 이야기</p>${MSG?`<p style="color:var(--gold)">${MSG}</p>`:''}${L.map((s,i)=>s?`<div class="slot"><button class="btn" data-l="${i}">${esc(s.name)}의 장부<small>${DIFF[s.diff].n} · ${s.day}일째 · ${CITY[s.city].n} · ${fmt(s.money)}냥 · 갚은 비율 ${Math.floor(paidRate(s)*100)}%</small></button><button class="btn del" data-x="${i}">지우기</button></div>`:`<button class="btn ${i===L.findIndex(q=>!q)?'go':''}" data-n="${i}" style="width:100%;margin-bottom:8px;text-align:left">새 장부 펴기<small>${i+1}번 칸이 비어 있다</small></button>`).join('')}${CLD&&CLD.more()?`<p style="margin:2px 0 8px;color:var(--sub);font-size:14px">자리가 없어 기다리는 장부가 ${CLD.more()}권 있다.</p><button class="btn" id="trn" style="width:100%;margin-bottom:8px">기다리는 장부와 바꾸기</button>`:''}${window.TLSave?`<button class="btn" id="ac" style="width:100%;margin-top:6px;text-align:left">${accH()}</button>`:''}<div class="bar2" style="margin-top:14px"><button class="btn" id="hp">놀이 방법</button><button class="btn" id="mu">소리 ${mute?'켜기':'끄기'}</button></div></div></div></div>`;
  const m=new Date().getMonth()+1;scene(T.querySelector('canvas'),'home',season(m),11);
- T.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{ac();bgStart();SFX.tap();slot=+b.dataset.l;S=window.S=loadS(slot);T.innerHTML='';start(true);});
- T.querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{ac();if(await dlg('<h2>장부를 지울까</h2><p>되돌릴 수 없다.</p><div class="opts"><button class="btn go" data-v="y">지운다</button><button class="btn" data-v="">그만둔다</button></div>',{x:1})==='y'){LS.del('heosaeng_s'+b.dataset.x);title();}});
- T.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{ac();bgStart();SFX.tap();slot=+b.dataset.n;setup();});
+ const wt=(b,fn)=>CLD?CLD.start(b,fn):fn();
+ T.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{ac();bgStart();SFX.tap();const i=+b.dataset.l,g=L[i].gid;wt(b,()=>{if(S)return;const s=loadS(i);if(!s||s.gid!==g)return title();MSG='';slot=i;S=window.S=s;T.innerHTML='';start(true);});});
+ if($('#ac'))$('#ac').onclick=()=>TLSave.open();if($('#trn'))$('#trn').onclick=()=>{SFX.tap();CLD.turn();title();};
+ T.querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{ac();const i=+b.dataset.x,g=L[i].gid;if(await dlg('<h2>장부를 지울까</h2><p>'+(cUser()?'계정에서도 지워지고 ':'')+'되돌릴 수 없다.</p><div class="opts"><button class="btn go" data-v="y">지운다</button><button class="btn" data-v="">그만둔다</button></div>',{x:1})==='y'){const s=loadS(i);if(s&&s.gid===g){if(CLD)CLD.drop(s);LS.del('heosaeng_s'+i);if(CLD)CLD.fill();}title();}});
+ T.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{ac();bgStart();SFX.tap();const i=+b.dataset.n;wt(b,()=>{if(S)return;if(loadS(i))return title();MSG='';slot=i;setup();});});
  T.querySelector('#hp').onclick=()=>{ac();help();};T.querySelector('#mu').onclick=()=>{ac();setMute(!mute);saveOpt();title();};}
-function setup(){const T=$('#title');let diff='normal',tr=[],nm=LS.get('heosaeng_name')||'';
+function setup(){setting=1;const T=$('#title');let diff='normal',tr=[],nm=LS.get('heosaeng_name')||'';
  const draw=()=>{const v=T.querySelector('#nm');if(v)nm=v.value;const sc=T.firstElementChild?T.firstElementChild.scrollTop:0;const mul=DIFF[diff].mul*(1+tr.reduce((a,t)=>a+TRIAL[t].p,0)/100);
   T.innerHTML=`<div class="title"><div class="in"><div class="bd"><h3 style="font-size:26px;margin:6px 0 14px">새 장부</h3><label class="fld">이름<input id="nm" maxlength="12" placeholder="허생" value="${esc(nm)}"></label><h3>밑천과 나라빚</h3><div class="pick">${Object.values(DIFF).map(d=>`<button class="btn" data-d="${d.k}" aria-pressed="${d.k===diff}">${d.n}<small>${d.d} · 점수 ${d.mul}배</small></button>`).join('')}</div><h3>시련 고르기</h3><p style="margin:-4px 0 8px;color:var(--sub);font-size:13.5px">고르지 않아도 재난은 온다. 고르면 더 모질고 점수도 더 받는다.</p><div class="pick two">${Object.keys(TRIAL).map(k=>`<button class="btn" data-t="${k}" aria-pressed="${tr.includes(k)}">${TRIAL[k].n} +${TRIAL[k].p}%<small>${TRIAL[k].d}</small></button>`).join('')}</div><p>점수 배수 <span class="mul">${mul.toFixed(2)}배</span></p><div class="bar2"><button class="btn" id="bk" style="flex:.5">뒤로</button><button class="btn go" id="go">묵적골을 나선다</button></div></div></div></div>`;T.firstElementChild.scrollTop=sc;
   T.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{SFX.tap();diff=b.dataset.d;draw();});T.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{SFX.tap();const k=b.dataset.t;tr=tr.includes(k)?tr.filter(x=>x!==k):tr.concat(k);draw();});
-  T.querySelector('#bk').onclick=title;T.querySelector('#go').onclick=async()=>{const name=(T.querySelector('#nm').value.replace(/[|\n\r]/g,'').trim()||'허생').slice(0,12);LS.set('heosaeng_name',name);S=window.S=newGame({name,diff,trials:tr});save();T.innerHTML='';app.hidden=false;place();setTab('market');await sceneUI(SC.intro(S));uncodex(S,'heo');delete S.flag.newCodex;start(false);};};draw();}
+  T.querySelector('#bk').onclick=title;T.querySelector('#go').onclick=async()=>{const name=(T.querySelector('#nm').value.replace(/[|\n\r]/g,'').trim()||'허생').slice(0,12);LS.set('heosaeng_name',name);if(loadS(slot)){const k=[0,1,2].find(k=>!loadS(k));if(k==null){MSG='계정의 장부를 불러와 빈 칸이 없어졌다. 한 칸을 비우고 다시 펴자.';return title();}slot=k;}S=window.S=newGame({name,diff,trials:tr});save();T.innerHTML='';app.hidden=false;place();setTab('market');await sceneUI(SC.intro(S));uncodex(S,'heo');delete S.flag.newCodex;start(false);};};draw();}
 function start(res){app.hidden=false;tab='market';app.dataset.tab=tab;moving=false;mapBase=null;place();tripUI();render();if(S.over){checkOver();return;}if(res&&S.trip)go();else if(!res)toast('위쪽 노란 글을 따라가 보자');}
 setInterval(()=>{if(S&&!S.over&&!document.hidden&&!app.hidden)S.ts++;},1000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save();else if(AC)AC.resume();});window.addEventListener('pagehide',save);
@@ -1152,7 +1167,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)save();else
 let lt=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lt<320&&!/INPUT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();const b=e.target.closest('button,a,[data-v]');if(b&&!b.disabled)b.click();}lt=n;},{passive:false});
 document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});['gesturestart','gesturechange'].forEach(k=>document.addEventListener(k,e=>e.preventDefault(),{passive:false}));
 let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(S)render();else if($('#title canvas'))title();},150);});
-title();
+accInit();title();
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{mapDirty=true;});
 
 </script>
