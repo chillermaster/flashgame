@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>산타클로스 타이쿤 — 점수검증기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#16204a;color:#3a2432;font-family:'Galmuri11','Apple SD Gothic Neo','Malgun Gothic',sans-serif;touch-action:manipulation}
+.wrap{max-width:500px;margin:0 auto;padding:16px 12px 28px}
+.card{background:#fff8e8;border:3px solid #1d1226;border-radius:10px;padding:18px 16px;box-shadow:0 5px 0 #0a0f28,inset 0 0 0 3px #d8323a}
+h1{margin:0 0 6px;font-size:20px;text-align:center;color:#b3202e}
+.sub{text-align:center;font-size:13px;color:#6a5a62;margin-bottom:12px;line-height:1.5;word-break:keep-all}
+textarea{width:100%;height:240px;font-size:16px;line-height:1.45;font-family:inherit;border-radius:8px;border:2px solid #8a5a4a;padding:8px;background:#fff;resize:vertical;color:#3a2432}
+.btns{text-align:center;margin:10px 0}
+.btn{border:2px solid #1d1226;border-radius:8px;padding:10px 18px;font-size:15px;cursor:pointer;margin:3px;font-family:inherit;touch-action:manipulation;box-shadow:0 3px 0 #1d1226}
+.b1{background:#2f9e58;color:#fff}.b2{background:#e8dcd0;color:#3a2432}
+#result{display:none;margin-top:6px}
+.verdict{font-size:18px;text-align:center;padding:12px;border-radius:8px;margin-bottom:10px}
+.ok{background:#e0f2e4;color:#1f6b35}.bad{background:#f9dfdc;color:#a42a1f}
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin-bottom:10px;word-break:keep-all}
+td{padding:6px 4px;border-bottom:1px solid rgba(106,40,50,.15);vertical-align:top}
+td:first-child{color:#7a6a70;white-space:nowrap;width:32%}td small{color:#8a7a80}
+ul{margin:0;padding-left:4px;list-style:none;font-size:13px;line-height:1.75;word-break:keep-all}
+.foot{text-align:center;font-size:13px;margin-top:14px;color:#dfe8fa}.foot a{color:#ffe04a}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="card">
+  <h1>🔍 산타클로스 타이쿤 점수검증기</h1>
+  <div class="sub">게임에서 복사한 기록을 그대로 붙여 넣어 주세요.<br>검증코드와 이브마다의 점수를 다시 계산해 확인해요.</div>
+  <textarea id="inp" placeholder="🎅 산타클로스 타이쿤 기록 (v1)&#10;이름: ...&#10;결과: ...&#10;...&#10;검증코드: XXXX-XXXX-XXXX"></textarea>
+  <div class="btns"><button class="btn b1" id="go">✅ 검증하기</button><button class="btn b2" id="clr">지우기</button></div>
+  <div id="result" role="status"></div>
+ </div>
+ <div class="foot">🎅 <a href="https://chillermaster.github.io/flashgame/santa-tycoon.html" target="_blank" rel="noopener">산타클로스 타이쿤 하러 가기</a></div>
+</div>
+<script>
+(()=>{
+'use strict';
+const SALT='Santa!Eve#Milo2026';
+// 도시: 이름, 집, 다른 명절, 깨는 아이, 잠드는 아이, 우는 아이+안 자는 아이, 낮 시간
+const YRS=[['로바니에미',10,1,0,0,2,80],['로텐부르크',12,2,1,0,3,88],['파리',14,2,1,1,4,95],['런던',16,3,1,1,4,102],['뉴욕',18,3,2,1,6,110],['시드니',20,3,2,1,6,116],['서울',22,4,2,2,6,122]];
+const DEB={'폭주':1,'새떼':2,'지정':4},RES={'일곱 이브 완주':'clear','산타 자격 정지':'fired','중도 정산':'quit'};
+const RANKS=[[45000,'전설의 산타'],[32000,'세계의 산타'],[20000,'든든한 산타'],[10000,'새내기 산타'],[0,'굴뚝 청소부']];
+const RK=['d','L','S','W','K','T','D','P','X','C','B','M','R','Z','U','Q'],KO={D:'배달',P:'쏙',X:'지나침',C:'연속',B:'실수',M:'빗나감',R:'새',Z:'딴선물',U:'빈손',Q:'다시',L:'편지',S:'완벽',W:'포장',K:'명단',T:'시간'};
+const mult10=d=>10+(d&1?4:0)+(d&2?4:0)+(d&4?3:0)+(d===7?2:0);
+const prep=r=>r.L*20+r.S*20+r.W*10+r.K*30+r.T*2,clean=r=>r.D>0&&!(r.B||r.M||r.R||r.Z||r.U);
+const fly=r=>r.D*100+r.P*50+r.X*40+r.C*20-r.B*150-r.M*30-r.R*50-r.Z*60-r.U*40-r.Q*100+(clean(r)?300:0);
+const calc=r=>Math.max(0,Math.round((prep(r)+fly(r))*mult10(r.d)/10));
+function cyrb53(str,seed){let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(let i=0;i<str.length;i++){const ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677);}h1=Math.imul(h1^(h1>>>16),2246822507);h1^=Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507);h2^=Math.imul(h1^(h1>>>13),3266489909);return 4294967296*(2097151&h2)+(h1>>>0);}
+function mkCode(p){const a=cyrb53(SALT+'|'+p,7).toString(36).toUpperCase().padStart(11,'0'),b=cyrb53(p+'|'+SALT,131).toString(36).toUpperCase().padStart(11,'0'),s=a.slice(-6)+b.slice(-6);return s.slice(0,4)+'-'+s.slice(4,8)+'-'+s.slice(8,12);}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),fmt=n=>n.toLocaleString('ko-KR');
+const field=(t,k)=>{const m=t.match(new RegExp('^\\s*'+k+'\\s*:\\s*(.*)$','m'));return m?m[1].trim():null;};
+const int=s=>{const m=s&&s.replace(/,/g,'').match(/^(\d+)/);return m?+m[1]:NaN;};
+function verify(raw){const txt=raw.replace(/\r/g,'').replace(/\u00a0/g,' ');
+ if(!/산타클로스 타이쿤 기록\s*\(v1\)/.test(txt))return{fatal:'기록 형식을 읽을 수 없어요. 게임에서 복사한 기록 전체를 붙여 넣었는지 확인해 주세요.'};
+ const L={};for(const k of['이름','결과','칭호','점수','동심','플레이 시간','일시','검증코드'])if((L[k]=field(txt,k))===null)return{fatal:'‘'+k+'’ 줄이 없어요. 기록 전체를 붙여 넣어 주세요.'};
+ const res=Object.keys(RES).find(k=>L['결과'].includes(k));if(!res)return{fatal:'결과 줄을 읽을 수 없어요.'};
+ const Y=[];for(let i=0;i<7;i++){const l=field(txt,(i+1)+'번째 '+YRS[i][0]);if(l===null)break;const r={s:int(l),d:0};for(const k in KO){const m=l.match(new RegExp('(?:^|[ /])'+KO[k]+'(\\d+)(?=\\D|$)'));if(!m)return{fatal:(i+1)+'번째 이브 줄에서 ‘'+KO[k]+'’을 읽을 수 없어요.'};r[k]=+m[1];}
+  const dm=l.match(/디버프\s*(.+)$/);if(!dm||isNaN(r.s))return{fatal:(i+1)+'번째 이브 줄을 읽을 수 없어요.'};if(dm[1].trim()!=='없음')for(const q of dm[1].trim().split('+')){if(!DEB[q])return{fatal:(i+1)+'번째 이브의 디버프를 읽을 수 없어요.'};r.d|=DEB[q];}Y.push(r);}
+ if(!Y.length)return{fatal:'이브 기록이 한 줄도 없어요.'};
+ const score=int(L['점수']),hp=int(L['동심']),ts=+((L['플레이 시간'].match(/\((\d+)초\)/)||[])[1]);if([score,hp,ts].some(isNaN))return{fatal:'기록의 숫자를 읽을 수 없어요.'};
+ const C=[],add=(ok,m)=>C.push([!!ok,m]),end=RES[res];
+ add(mkCode(['SANTA','v1',L['이름'],end,score,hp,ts,L['일시'],...Y.map(r=>RK.map(k=>r[k]).join(',')+','+r.s)].join('|'))===L['검증코드'].toUpperCase(),'검증코드 일치');
+ add(Y.reduce((a,r)=>a+r.s,0)===score,'점수 = 이브마다의 점수를 더한 값 ('+fmt(Y.reduce((a,r)=>a+r.s,0))+'점)');
+ const bad=[],why=[];Y.forEach((r,i)=>{const[n,N,h,tw,tz,ca,day]=YRS[i],good=N-h-ca-tw+tz,let_=N-h,no=(ok,m)=>{if(!ok)why.push((i+1)+'번째 '+n+': '+m);};
+  if(calc(r)!==r.s)bad.push((i+1)+'번째 '+n+'은 '+fmt(calc(r))+'점이어야 해요');
+  no(r.D+r.U+r.Z===good,'선물을 받을 집은 '+good+'곳이에요');no(r.X+r.B===N-good,'지나칠 집은 '+(N-good)+'곳이에요');no(r.P<=r.D,'‘쏙’이 배달보다 많아요');no(r.C<=r.D+r.X,'연속이 너무 길어요');
+  if(!(r.B||r.M||r.R||r.Z||r.U))no(r.C===N,'실수가 없으면 연속은 '+N+'이에요');
+  no(r.L<=let_&&r.S<=let_&&r.W<=let_,'편지·완벽·포장은 '+let_+'까지예요');no(r.K<=N,'명단은 '+N+'까지예요');no(r.T<day&&(r.T===0||r.W===let_),'남은 시간이 맞지 않아요');
+  no(r.D+r.B+r.M+r.Z<=Math.max(3,r.W)+2,'던진 선물이 실은 것보다 많아요');no((r.d&2)||!r.R,'새떼 없이 새와 부딪혔어요');no((r.d&4)||!r.Z,'지정 없이 다른 선물이 있어요');});
+ add(!bad.length,bad.length?bad.join(', '):'이브마다의 점수 다시 계산');add(!why.length,why.length?why.join(', '):'집·선물·횟수가 규칙 안에 있음');
+ add(hp<=100&&(end==='fired'?hp===0:hp>0)&&(end!=='clear'||Y.length===7),'결과와 동심이 서로 맞음');
+ const min=Y.reduce((a,r,i)=>a+YRS[i][1]*2.2+4,0);add(ts>=min,'플레이 시간이 충분함 (적어도 '+Math.ceil(min)+'초)');
+ const rank=RANKS.find(q=>score>=q[0])[1];add(rank===L['칭호'],'칭호 = 점수 구간 ('+rank+')');
+ const ok=C.every(c=>c[0]),rows=[['이름',esc(L['이름'])],['결과',esc(L['결과'])],['칭호',esc(rank)],['점수','<b>'+fmt(score)+'</b>점'],...Y.map((r,i)=>[(i+1)+'번째 '+YRS[i][0],'<b>'+fmt(r.s)+'</b>점 <small>×'+(mult10(r.d)/10).toFixed(1)+'<br>배달 '+r.D+' · 쏙 '+r.P+' · 실수 '+r.B+' · 빗나감 '+r.M+(r.d&2?' · 새 '+r.R:'')+(r.d&4?' · 딴선물 '+r.Z:'')+' · 빈손 '+r.U+(r.Q?' · 다시 '+r.Q:'')+'</small>']),['동심',hp],['플레이 시간',Math.floor(ts/60)+'분 '+ts%60+'초'],['일시',esc(L['일시'])]];return{ok,C,rows};}
+const $=s=>document.getElementById(s);
+$('go').addEventListener('click',()=>{const r=verify($('inp').value),o=$('result');o.style.display='block';if(r.fatal){o.innerHTML='<div class="verdict bad">⚠️ 확인할 수 없어요</div><p>'+esc(r.fatal)+'</p>';return;}
+ o.innerHTML='<div class="verdict '+(r.ok?'ok">✅ 정상 기록이에요':'bad">❌ 위조되었거나 바뀐 기록이에요')+'</div><table>'+r.rows.map(x=>'<tr><td>'+x[0]+'</td><td>'+x[1]+'</td></tr>').join('')+'</table><ul>'+r.C.map(c=>'<li>'+(c[0]?'✅ ':'❌ ')+esc(c[1])+'</li>').join('')+'</ul>';});
+$('clr').addEventListener('click',()=>{$('inp').value='';$('result').style.display='none';});
+})();
+</script>
+</body>
+</html>
