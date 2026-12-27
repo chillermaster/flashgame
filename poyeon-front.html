@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%}</style>
 <title>포연전선 砲煙戰線 — 기갑 포격전</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap" rel="stylesheet">
@@ -138,6 +138,33 @@ a{color:#8fc8ff}
  h1{font-size:34px}
  #touchL,#touchR{bottom:178px}
 }
+
+/* 세로 화면: 전장은 위, 조작은 아래 판에 따로 */
+.port #rotHint{display:none}
+.port #topbar{flex-wrap:wrap;gap:5px}
+.port #windBox{min-width:0;flex:1 1 auto;padding:4px 8px;height:34px}
+.port #timer{height:34px;min-width:46px;padding:4px 6px}
+.port #order{order:9;flex:0 0 calc(100% - 128px)}
+.port #mini{top:46px;width:120px;height:55px}
+.port #msg{font-size:23px;white-space:normal;width:94%;top:120px}
+.port #sub{font-size:13px;white-space:normal;width:94%;text-align:center;top:146px}
+.port #bottom{gap:5px;bottom:5px}
+.port .pn{padding:4px 7px}
+.port #pInfo{flex:1 1 130px;min-width:0}
+.port #wpnBox{flex:0 0 auto;min-width:0}
+.port #wDesc{display:none}
+.port .wbtn{min-width:62px;padding:6px 6px;max-width:86px}
+.port .wbtn small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.port #aimBox{flex:1 1 118px;min-width:0}
+.port #aimTop{font-size:12px;white-space:nowrap;gap:6px}
+.port .slot{width:36px;height:40px;font-size:19px}
+.port #items{gap:4px}
+.port #touchL,.port #touchR{bottom:calc(var(--bh,120px) + 13px)}
+.port #touchL .tb{width:60px;height:80px}
+.port #angCol{gap:6px}
+.port #angCol .tb{width:52px;height:37px;font-size:16px}
+.port #fireBtn{width:80px;height:80px}
+.port #hud::before{content:"";position:absolute;left:0;right:0;bottom:0;height:var(--dock,0px);background:linear-gradient(180deg,#1a2013,#0f120b);border-top:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -1714,13 +1741,18 @@ const cv = $('cv'), ctx = cv.getContext('2d');
 let DPR = 1, CW = 800, CH = 600;
 function resize(){
   DPR = Math.min(window.devicePixelRatio || 1, 2);
+  const A = $('app'), port = A.clientHeight > A.clientWidth*1.15; document.body.classList.toggle('port', port);
+  if (port && !$('hud').classList.contains('hidden')){
+    const bh = $('bottom').offsetHeight, fr = $('fireBtn').offsetHeight, dock = bh + fr + 24;
+    A.style.setProperty('--bh', bh + 'px'); A.style.setProperty('--dock', dock + 'px'); cv.style.height = `calc(100% - ${dock}px)`;
+  } else cv.style.height = '';
   CW = cv.clientWidth || window.innerWidth; CH = cv.clientHeight || window.innerHeight;
   cv.width = Math.round(CW*DPR); cv.height = Math.round(CH*DPR);
   const mc = $('mini'); mc.width = mc.clientWidth*DPR; mc.height = mc.clientHeight*DPR;
   $('rotHint').classList.toggle('hidden', !(CH > CW*1.15 && G && !G.over));
 }
 function viewScale(){
-  const normal = Math.min(CW/1250, CH/600);
+  const normal = document.body.classList.contains('port') ? Math.min(CW/980, CH/600) : Math.min(CW/1250, CH/600);
   if (!G || !G.cam.zoomOut) return normal;
   return Math.min(normal, Math.min(CW/WORLD_W, CH/(WORLD_H + 260)));
 }
@@ -2264,6 +2296,7 @@ function bindInput(){
   document.addEventListener('gesturestart', e => e.preventDefault());
   window.addEventListener('resize', resize);
   if (window.matchMedia && window.matchMedia('(pointer:fine)').matches) document.body.classList.add('fine');
+  if (window.ResizeObserver) new ResizeObserver(() => resize()).observe($('bottom'));
 }
 function toggleSound(){ const m = SFX.toggle(); $('btnSnd').textContent = m ? '🔇' : '🔊'; }
 

@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%}</style>
 <title>환무 幻武 : 미스틱 스트라이크</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gowun+Dodum&display=swap" rel="stylesheet">
@@ -42,6 +42,25 @@ a.vlink{display:block;text-align:center;margin-top:12px;color:var(--gold);font-s
 .pb.big{width:84px;height:84px;font-size:26px}
 .pb small{font-size:11px;display:block;font-family:'Gowun Dodum',sans-serif}
 #mute{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:calc(50% + 50px);z-index:15;font-size:12px;padding:5px 9px;box-shadow:none;background:rgba(0,0,0,.4);border-radius:10px;font-family:'Gowun Dodum',sans-serif}
+
+/* 폰 세로 화면 */
+@media(orientation:portrait) and (max-width:600px){
+ #mute{left:auto;right:8px;top:62px}
+ .pb{width:56px;height:56px}.pb.big{width:78px;height:78px}
+ .pb[data-k=U]{left:66px!important;bottom:122px!important}
+ .pb[data-k=L]{left:8px!important;bottom:66px!important}
+ .pb[data-k=R]{left:124px!important;bottom:66px!important}
+ .pb[data-k=D]{left:66px!important;bottom:10px!important}
+ .pb[data-k=X]{right:91px!important;bottom:12px!important}
+ .pb[data-k=Z]{right:8px!important;bottom:76px!important}
+}
+@media(orientation:portrait) and (max-width:345px){
+ .pb{width:49px;height:49px}.pb.big{width:68px;height:68px;font-size:23px}
+ .pb[data-k=U]{left:57px!important;bottom:108px!important}
+ .pb[data-k=L]{left:6px!important;bottom:58px!important}
+ .pb[data-k=R]{left:108px!important;bottom:58px!important}
+ .pb[data-k=X]{right:80px!important}
+}
 </style>
 </head>
 <body>
@@ -107,7 +126,7 @@ const GY=480, SW=960, WALL=20;
 /* ================= 캔버스 ================= */
 const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
 let W,H,DPR,SC,VW,VH,OY;
-function resize(){DPR=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);SC=Math.min(H/540,W/SW);VW=W/SC;VH=H/SC;OY=VH>540?Math.min((VH-540)*0.3,170):0;}
+function resize(){DPR=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);SC=H>W*1.1?Math.max(W/SW,Math.min(W/680,H/900)):Math.min(H/540,W/SW);VW=W/SC;VH=H/SC;OY=VH>540?Math.min((VH-540)*0.3,170):0;}
 addEventListener('resize',resize);resize();
 
 /* ================= 사운드 ================= */
@@ -682,7 +701,7 @@ function step(){
  if(G.mode==='over'){G.overT++;for(const e of E)updEnemy(e);if(G.overT>=100)showResult();}
 }
 function stageClear(){G.mode='clear';G.clearT=0;G.combo=0;G.comboT=0;G.comboLv.clear();G.triDone=false;}
-function updCam(){cam.x=(SW-VW)/2;}
+function updCam(){cam.x=VW<SW-1&&P?lerp(cam.x,clamp(P.x+P.face*50-VW/2,0,SW-VW),0.14):(SW-VW)/2;}
 function ePose(e){
  const t=ET[e.type];
  switch(e.state){
@@ -893,6 +912,10 @@ function drawText(c,t){const k=t.life/t.max;const pop=t.max-t.life<6?1+(6-(t.max
 
 /* ================= 그리기: HUD ================= */
 function drawHUD(c){
+ // 세로 화면: 화면 밖 적은 가장자리에 화살표로, 글자는 키워서
+ const K=VW<SW-1?1.45:1,V0=VW,O0=OY;
+ if(K>1&&G.mode==='play')for(const e of E){if(e.state==='dead')continue;const x=e.x-cam.x;if(x>-6&&x<VW+6)continue;const d=x<0?-1:1,ex=d<0?16:VW-16,ey=OY+Math.min(GY-20,e.y-50);c.fillStyle='rgba(216,67,46,.9)';c.beginPath();c.moveTo(ex+d*11,ey);c.lineTo(ex-d*9,ey-13);c.lineTo(ex-d*9,ey+13);c.fill();}
+ c.save();c.scale(K,K);VW=V0/K;OY=O0/K;
  const top=10;
  // 체력
  c.save();c.font=`15px ${FONT}`;c.fillStyle='#efe6d2';c.textBaseline='top';c.fillText(G.name,16,top);
@@ -924,13 +947,14 @@ function drawHUD(c){
  if(G.mode==='clear'){const a=Math.min(1,G.clearT/15);c.save();c.globalAlpha=a;c.fillStyle='rgba(10,8,16,0.5)';c.fillRect(0,OY+170,VW,140);c.textAlign='center';c.textBaseline='middle';const s=1+Math.max(0,1-G.clearT/12)*0.6;c.save();c.translate(VW/2,OY+222);c.scale(s,s);c.font=`64px ${FONT}`;c.lineWidth=8;c.strokeStyle='#1a0c08';c.strokeText('돌파!',0,0);c.fillStyle='#f2c14e';c.fillText('돌파!',0,0);c.restore();
   if(G.clearT>=40){c.font=`20px ${FONT}`;c.fillStyle='#efe6d2';c.fillText(`남은 시간 ${Math.ceil(G.timeLeft/60)}초  →  시간 보너스 +${comma(G.bonus)}`,VW/2,OY+282);}c.restore();}
  if(G.mode==='over'&&!G.clear){c.save();c.globalAlpha=Math.min(1,G.overT/20);c.fillStyle='rgba(10,8,16,0.55)';c.fillRect(0,OY+190,VW,100);c.textAlign='center';c.textBaseline='middle';c.font=`58px ${FONT}`;c.fillStyle='#d8432e';c.fillText(G.timeLeft<=0?'시간 초과':'패배',VW/2,OY+240);c.restore();}
+ VW=V0;OY=O0;c.restore();
 }
 
 /* ================= 렌더 ================= */
 function render(){
  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
  if(!S)return;
- cam.x=(SW-VW)/2;
+ if(VW>=SW-1||!P)cam.x=(SW-VW)/2;
  const base=DPR*SC;ctx.setTransform(base,0,0,base,0,0);
  drawBG(ctx);
  if(G.mode==='title'){ctx.save();ctx.translate(-cam.x,OY);drawGround(ctx);ctx.restore();drawAmb(ctx);return;}

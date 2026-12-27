@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%}</style>
 <title>성운 핀볼</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
@@ -836,6 +836,14 @@ function resize(){
   var topLim=1-2*Math.min(0.24,130/h);
   var lo=10, hi=200;
   for(var it=0;it<30;it++){ var d=(lo+hi)/2; placeCam(d); var ok=fitPts.every(function(p){ var v=p.clone().project(cam); return Math.abs(v.x)<0.97&&v.y<topLim&&v.y>-0.97; }); if(ok) hi=d; else lo=d; }
+  // 세로 화면: 위 점수판과 아래 단추 사이를 꽉 채우도록 판을 키우고 가운데로 옮긴다
+  if(cam.view) cam.clearViewOffset();
+  if(h>w*1.1){
+    var botLim=-1+2*Math.min(0.23,112/h), span=topLim-botLim, mm=function(){ var a=9,b=-9; fitPts.forEach(function(p){ var y=p.clone().project(cam).y; if(y<a)a=y; if(y>b)b=y; }); return [a,b]; };
+    lo=10; hi=200;
+    for(it=0;it<30;it++){ d=(lo+hi)/2; placeCam(d); var m=mm(), okx=fitPts.every(function(p){ return Math.abs(p.clone().project(cam).x)<0.95; }); if(okx&&m[1]-m[0]<span) hi=d; else lo=d; }
+    placeCam(hi); var q=mm(); cam.setViewOffset(w,h,0,((topLim+botLim)/2-(q[0]+q[1])/2)*h/2,w,h);
+  }
   cam.userData.d=hi; placeCam(hi);
 }
 function placeCam(d){ cam.position.set(camTarget.x,camTarget.y+Math.cos(TILT)*d,camTarget.z+Math.sin(TILT)*d); cam.lookAt(camTarget); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }
