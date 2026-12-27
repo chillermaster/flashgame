@@ -57,7 +57,7 @@ window.GAMES = [
   { title:"아발론 스트라이커", sub:"횡스크롤 비행슈팅액션게임", tags:["슈팅","도트","중세판타지"], post:15, play:"avalon-striker.html", verify:"avalon-striker-verifier.html" },
   { title:"성운 핀볼 (Nebula Pinball)", sub:"우주 기믹이 가득한 3D 핀볼", tags:["슈팅","핀볼","3D"], post:14, pop:1, play:"nebula_pinball.html", verify:"" },
   { title:"석양의 총잡이", sub:"당신의 동체시력은 CPU를 이길 수 있을까", tags:["슈팅","반응속도","멀티"], post:13, play:"sunset_gunslinger_v4.html", verify:"sunset_gunslinger_verify.html" },
-  { title:"월드아쿠아 : 이 시대의 낚시왕 (저장가능)", sub:"배를 타고 낚시하고 세계로 나아가자", tags:["롤플레잉","낚시","성장","3D"], post:12, play:"WorldAqua_Integrated_v1.7.html", verify:"" },
+  { title:"월드아쿠아 : 이 시대의 낚시왕 (저장가능)", sub:"배를 타고 낚시하고 세계로 나아가자", tags:["롤플레잉","낚시","성장","3D"], post:12, play:"WorldAqua_Integrated_v1.7.html", verify:"WorldAqua_Integrated_v1.7-verify.html" },
   { title:"큐브팝", sub:"같은 색상의 블럭을 한 번에 많이 터뜨리는 게임", tags:["퍼즐"], post:10, pop:5, play:"cube_pop.html", verify:"cube_pop_verify.html" },
   { title:"창공의 기사단", sub:"종스크롤 슈팅게임", tags:["슈팅","종스크롤"], post:8, pop:1, play:"aether-wings-game.html", verify:"aether-wings-verifier.html" },
   { title:"흔들흔들 균형왕", sub:"균형을 잡아라 (Balance Game)", tags:["액션"], post:4, play:"balance-game.html", verify:"" },
@@ -116,4 +116,5 @@ window.GAMES = [
   { title:"황야의 철도왕 : 대륙을 이어라", sub:"1850년, 철도 회사를 세워 서부와 동부를 이어라! 지역마다 철길을 직접 놓고 월드 뷰로 넘나드는 2D 도트 철도 타이쿤 · 지역 36곳 · 거점 60곳 · 생산지 99곳 · 열차 강도 총격전과 은신처 토벌 · 저장 슬롯 3개", tags:["일반","전략","타이쿤","철도","경영","서부","역사","도트"], post:96, play:"rail-baron.html", verify:"rail-baron-verify.html", new:true },
   { title:"언덕 아래의 비명 : 교회 지하 실종사건", sub:"교회 지하에서 비명이 들리고 마을 사람이 사라진다! 세 막 24층을 내려가는 2D 도트 고딕 다크판타지 액션 RPG · 딜러와 법사 · 고증 장비 120종과 유물 21종 · 구할 사람 16명 · 장비를 들고 오르는 난이도 3단계 · 디버프 24종 · 저장코드로 기기 옮기기", tags:["롤플레잉","액션","던전","고딕","중세","역사","도트"], post:97, play:"beneath-the-hill.html", verify:"beneath-the-hill-verify.html", new:true },
   { title:"산타클로스 타이쿤 : 이브의 대작전", sub:"낮에는 공방, 밤에는 썰매! 편지를 읽고 선물을 만들고 포장해 굴뚝에 쏙 던져 넣는 2D 도트 크리스마스 타이쿤 · 도시 7곳 · 우는 아이·안 자는 아이 집은 지나가기 · 루돌프 폭주·버드스트라이크·지정 선물 디버프 3종 · 요정 상점 9종 · 저장 슬롯 3개", tags:["일반","액션","타이쿤","경영","크리스마스","도트"], post:98, play:"santa-tycoon.html", verify:"santa-tycoon-verify.html", new:true },
+  { title:"서유기 : 여든한 고비", sub:"늘어나라, 여의봉! 돌원숭이의 탄생부터 성불까지 원작 백 회를 스물일곱 장으로 걷는 2D 도트 택틱스 RPG · 다섯 일행 · 높낮이·협공·오행 상극 턴제 전투 32번 · 숨은 상자 · 고증 살린 무기와 보물 · 원전 노트 · 난이도 3단계 · 서약 6종 · 저장 슬롯 3개", tags:["롤플레잉","전략","턴제","택틱스","고전소설","신화","도트"], post:99, play:"xiyou-tactics.html", verify:"xiyou-tactics-verify.html", new:true },
 ];
