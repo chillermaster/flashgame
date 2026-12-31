@@ -9,7 +9,7 @@
              예) tags: ["카드","보드게임","추리"]  → 카드 탭, 보드게임 탭 두 곳 모두에 나옴
      post  : 블로그 글 번호 (todaylunch.tistory.com/번호). 아직 안 올렸으면 0
      pop   : 블로그 조회수 누적값 (인기순 정렬에 사용). 인기글 캡처를 받을 때마다 기존 값에 더함
-             · 마지막 반영: 2026-12-15 인기글 20개 캡처
+             · 마지막 반영: 2026-12-31 인기글 11개 캡처
      play  : 게임 iframe 주소 (GitHub Pages). 없으면 ""
      verify: 점수검증기 주소. 없으면 ""
      new   : true 면 NEW 표시
@@ -34,7 +34,7 @@ window.GAMES = [
   { title:"푸르츠 벨 러쉬 : 같은 그림 5개 맞추기", sub:"5개의 과일을 맞춰라", tags:["카드","반응속도","4인","멀티"], post:41, pop:13, play:"fruit-bell-rush.html", verify:"fruit-bell-rush-verify.html", new:true },
   { title:"3D장기 : 초한쟁패", sub:"유방 vs 항우, 초한지 장기", tags:["퍼즐","보드게임","전략","장기","초한지","멀티"], post:40, pop:4, play:"chohan-janggi.html", verify:"chohan-janggi-verify.html", new:true },
   { title:"딥 마린 : 심해포격전", sub:"바다 속 포트리스 게임", tags:["슈팅","잠수함","멀티"], post:37, pop:3, play:"deep_marine.html", verify:"deep_marine_verify.html" },
-  { title:"검 강화하기 : 어이쿠 손이 미끄러졌네", sub:"+100 강화에 도전하는 확률 게임", tags:["일반","성장","확률"], post:36, pop:2, play:"sword-enhance.html", verify:"sword-enhance-verify.html" },
+  { title:"검 강화하기 : 어이쿠 손이 미끄러졌네", sub:"+100 강화에 도전하는 확률 게임", tags:["일반","성장","확률"], post:36, pop:3, play:"sword-enhance.html", verify:"sword-enhance-verify.html" },
   { title:"수호탑 사성결계 : 커넥트 4", sub:"커넥트4와 마법사의 돌", tags:["퍼즐","보드게임","전략","로웬","2인","멀티"], post:35, play:"rowen-tower.html", verify:"rowen-tower-verify.html" },
   { title:"로웬 포커 디펜스 : 운명패 방위전", sub:"패 조합으로 직업을 뽑는 포커 디펜스", tags:["디펜스","로웬"], post:34, play:"rowen-poker.html", verify:"rowen-poker-verify.html" },
   { title:"로웬 결계 방어전 : 뭉친 유닛 디펜스", sub:"좁은 우리에 몰려드는 유닛을 막아라", tags:["디펜스","로웬"], post:33, pop:2, play:"rowen-ward.html", verify:"rowen-ward-verify.html" },
@@ -57,7 +57,7 @@ window.GAMES = [
   { title:"아발론 스트라이커", sub:"횡스크롤 비행슈팅액션게임", tags:["슈팅","도트","중세판타지"], post:15, play:"avalon-striker.html", verify:"avalon-striker-verifier.html" },
   { title:"성운 핀볼 (Nebula Pinball)", sub:"우주 기믹이 가득한 3D 핀볼", tags:["슈팅","핀볼","3D"], post:14, pop:1, play:"nebula_pinball.html", verify:"" },
   { title:"석양의 총잡이", sub:"당신의 동체시력은 CPU를 이길 수 있을까", tags:["슈팅","반응속도","멀티"], post:13, play:"sunset_gunslinger_v4.html", verify:"sunset_gunslinger_verify.html" },
-  { title:"월드아쿠아 : 이 시대의 낚시왕 (저장가능)", sub:"배를 타고 낚시하고 세계로 나아가자", tags:["롤플레잉","낚시","성장","3D","시뮬레이션"], post:12, play:"WorldAqua_Integrated_v1.7.html", verify:"WorldAqua_Integrated_v1.7-verify.html" },
+  { title:"월드아쿠아 : 이 시대의 낚시왕 (저장가능)", sub:"배를 타고 낚시하고 세계로 나아가자", tags:["롤플레잉","낚시","성장","3D","시뮬레이션"], post:12, pop:2, play:"WorldAqua_Integrated_v1.7.html", verify:"WorldAqua_Integrated_v1.7-verify.html" },
   { title:"큐브팝", sub:"같은 색상의 블럭을 한 번에 많이 터뜨리는 게임", tags:["퍼즐"], post:10, pop:5, play:"cube_pop.html", verify:"cube_pop_verify.html" },
   { title:"창공의 기사단", sub:"종스크롤 슈팅게임", tags:["슈팅","종스크롤"], post:8, pop:1, play:"aether-wings-game.html", verify:"aether-wings-verifier.html" },
   { title:"흔들흔들 균형왕", sub:"균형을 잡아라 (Balance Game)", tags:["액션"], post:4, play:"balance-game.html", verify:"" },
@@ -68,7 +68,7 @@ window.GAMES = [
   { title:"사보타지 : 황금 갱도", sub:"광부와 배신자가 섞여 황금을 캐는 갱도 게임", tags:["카드","보드게임","추리","멀티"], post:51, play:"gold-tunnel.html", verify:"gold-tunnel-verify.html" },
    { title:"로웬 달무티 : 맹약의 서열전", sub:"8인 서열 카드게임", tags:["카드","전략","로웬","멀티"], post:50, play:"rowen-dalmuti.html", verify:"rowen-dalmuti-verify.html" },
   { title:"로웬 프리셀 : 52인 서열정리", sub:"52장 모두 도트 초상화로 그린 프리셀", tags:["카드","퍼즐","로웬"], post:49, pop:11, play:"rowen-freecell.html", verify:"rowen-freecell-verify.html" },
- { title:"마피아 : 모닥불 재판", sub:"11인 직업 랜덤 마피아 추리 게임", tags:["전략","보드게임","추리","멀티"], post:55, play:"mafia-campfire.html", verify:"mafia-campfire-verify.html" },
+ { title:"마피아 : 모닥불 재판", sub:"11인 직업 랜덤 마피아 추리 게임", tags:["전략","보드게임","추리","멀티"], post:55, pop:1, play:"mafia-campfire.html", verify:"mafia-campfire-verify.html" },
   { title:"아이언 레이스 :철인 3종 경기", sub:"수영·자전거·달리기를 좌우 번갈아 눌러 달리는 8인 레이스", tags:["액션","대전","레이스","멀티"], post:46, play:"iron-triathlon.html", verify:"iron-triathlon-verify.html" },
   { title:"미끼를 조심해", sub:"미끼를 피해 물고기를 먹고 자라는 생존 게임", tags:["액션","생존","3D"], post:47, pop:1, play:"bait-dodger.html", verify:"bait-dodger-verify.html" },
   { title:"정화의 플라스크", sub:"로웬 마나 정화전 · VS AI", tags:["퍼즐","전략","로웬","멀티"], post:52, pop:1, play:"rowen-flask.html", verify:"rowen-flask-verify.html" },
@@ -104,19 +104,19 @@ window.GAMES = [
   { title:"최후의 파수 : 잿불", sub:"세상에 마지막 남은 인간의 다섯 밤! 베어도 베어도 몰려오는 2D 도트 핵앤슬래시 디펜스 · 기술 20종 · 고증 유물 66종 · 디버프 30종 · 최종보스 아바돈", tags:["액션","디펜스","롤플레잉","생존","고딕","도트"], post:84, play:"last-vigil.html", verify:"last-vigil-verify.html", new:true },
   { title:"저승차사 키우기", sub:"원혼을 수습하며 십대왕의 시험을 넘어라! 끝없는 2D 도트 방치형 RPG · 차사단 12명 오토배틀 · 10관문마다 대왕 · 막히면 환생해 전생을 쌓고 · 환생해도 남는 신물 12종", tags:["롤플레잉","일반","방치형","키우기","환생","신화","도트"], post:85, play:"chasa-raise.html", verify:"chasa-raise-verify.html", new:true },
   { title:"해무도 : 마지막 신호", sub:"안개 낀 섬에 갇힌 최대 100명, 마지막 한 사람만 배에 오른다! 폴더폰 화면으로 즐기는 2D 도트 턴제 배틀로얄 · 바뀌는 제한구역 · 움직이는 섬 · 직업 6종 · 결말 6가지", tags:["전략","롤플레잉","생존","배틀로얄","스토리","도트"], post:86, play:"haemudo.html", verify:"haemudo-verify.html", new:true },
-  { title:"대항해 견문록 : 빈 지도를 채우는 항해", sub:"1480년, 새하얀 지도책을 들고 떠나는 2D 도트 대항해 RPG! 실제 지형 세계지도 · 항구 81곳 · 유적 65곳 · 괴물 40종 · 놀다 보면 익는 지리와 역사 · 끝없이 이어하기", tags:["롤플레잉","액션","탐험","항해","역사","지리","도트","시뮬레이션"], post:88, play:"voyage-atlas.html", verify:"voyage-atlas-verify.html", new:true },
+  { title:"대항해 견문록 : 빈 지도를 채우는 항해", sub:"1480년, 새하얀 지도책을 들고 떠나는 2D 도트 대항해 RPG! 실제 지형 세계지도 · 항구 81곳 · 유적 65곳 · 괴물 40종 · 놀다 보면 익는 지리와 역사 · 끝없이 이어하기", tags:["롤플레잉","액션","탐험","항해","역사","지리","도트","시뮬레이션"], post:88, pop:2, play:"voyage-atlas.html", verify:"voyage-atlas-verify.html", new:true },
   { title:"직장인 타이쿤 : 인턴에서 사장까지", sub:"복사 심부름부터 사장실까지! 부탁·개인·팀·사내 프로젝트·거래처 협상·해외 출장으로 승진하는 2D 도트 회사 생활 타이쿤 · 직급 8단계 · 출장 도시 6곳 · 결말 5가지 · 저장 슬롯 3개", tags:["일반","타이쿤","경영","직장인","도트","시뮬레이션"], post:87, play:"office-tycoon.html", verify:"office-tycoon-verify.html", new:true },
   { title:"등불 군주 : 여섯 군세 오토체스", sub:"여섯 진영의 병사를 모아 마지막 등불을 지켜라! 정통 오토체스 룰의 3D 디오라마 8인 생존전 · 기물 36종 · 진영·직업 시너지 12종 · 3개 모아 ★ 합성 · 유물 10종 · 난이도 4단계 · 친구와 최대 8인", tags:["멀티","전략","오토체스","판타지","8인","3D"], post:89, play:"lantern-lords.html", verify:"lantern-lords-verify.html", new:true },
-  { title:"강강술래 : 얽히고설키고", sub:"손잡은 줄을 늘려 서로 꿰고 감아라! 보름달 마당에서 펼치는 3분 줄 싸움 · 청어엮기로 탈출 · 덕석말이로 가두기 · 꼬리따기 · 마당 3곳 · 친구와 최대 4인", tags:["멀티","액션","전략","4인","뱀게임","민속놀이","3D"], post:90, play:"ganggang-tangle.html", verify:"ganggang-tangle-verify.html", new:true },
+  { title:"강강술래 : 얽히고설키고", sub:"손잡은 줄을 늘려 서로 꿰고 감아라! 보름달 마당에서 펼치는 3분 줄 싸움 · 청어엮기로 탈출 · 덕석말이로 가두기 · 꼬리따기 · 마당 3곳 · 친구와 최대 4인", tags:["멀티","액션","전략","4인","뱀게임","민속놀이","3D"], post:90, pop:1, play:"ganggang-tangle.html", verify:"ganggang-tangle-verify.html", new:true },
   { title:"벌거벗은 임금님 : 왕실 재단사", sub:"변덕쟁이 임금님의 옷을 지어 바쳐라! 늦으면 형장의 이슬 · 르네상스부터 혁명 뒤까지 5막 · 마름질·박음질·주름·자수 손놀림 · 고증 살린 복식 도감 49장 · 결말 10가지 · 저장 슬롯 3개", tags:["일반","타이쿤","옷입히기","역사","복식","도트","시뮬레이션"], post:91, play:"naked-king-tailor.html", verify:"naked-king-tailor-verify.html", new:true },
   { title:"허생전 : 땡전 한 푼까지", sub:"칠 년째 글만 읽던 허생, 나라빚 50만 냥 1푼을 갚으러 나서다! 팔도 장사와 매점매석 · 속마음을 읽고 구슬리는 설득 승부 · 조선 12고을과 먼바다 · 재난 10가지 · 사건 31가지 · 저장 슬롯 3개", tags:["롤플레잉","일반","타이쿤","장사","역사","조선","고전소설","시뮬레이션"], post:92, play:"heosaeng-jeon.html", verify:"heosaeng-jeon-verify.html", new:true },
-  { title:"연쇄의 첨탑 : 로웬 검은 첨탑 등반", sub:"디버프를 겹쳐 터뜨리고 연쇄로 이어라! 가장 빠른 조합을 찾는 30층 탑 오르기 로그라이크 · 주문 36종 중 5개 · 유물 24종 · 반응 36종 · 저주 계약 10종 · 우두머리 10 · 같은 탑 번호로 기록 대결", tags:["전략","롤플레잉","로그라이크","탑오르기","디버프","로웬","3D"], post:93, play:"rowen-spire.html", verify:"rowen-spire-verify.html", new:true },
-  { title:"꽃과 창 : 왕립 마창대회", sub:"가위바위보보다 치열한 창 한 자루! 16강부터 결승까지 5판 3선승 토너먼트 · 투구·가슴·방패·흘리기 네 기술 · 산산이 부서지는 나무 창 6종 · 장비 파손과 일격 낙마 · 영애에게 바치는 꽃 · 친구와 1대1", tags:["멀티","액션","전략","대전","역사","중세","토너먼트","3D"], post:94, play:"royal-joust.html", verify:"royal-joust-verify.html", new:true },
-  { title:"어쩌다 구국기사 : 돈키호테 엉터리 편력기", sub:"잠옷 바람의 시골 노인, 어쩌다 나라를 구하다! 산초와 함께 떠나는 밝은 2D 도트 탑다운 액션 RPG · 본편 47단계 · 의뢰 19개 · 우두머리 10 · 입는 대로 바뀌는 모습 · 결말 3가지 · 저장 슬롯 3개", tags:["롤플레잉","액션","모험","코미디","고전소설","중세","도트"], post:95, play:"accidental-knight.html", verify:"accidental-knight-verify.html", new:true },
+  { title:"연쇄의 첨탑 : 로웬 검은 첨탑 등반", sub:"디버프를 겹쳐 터뜨리고 연쇄로 이어라! 가장 빠른 조합을 찾는 30층 탑 오르기 로그라이크 · 주문 36종 중 5개 · 유물 24종 · 반응 36종 · 저주 계약 10종 · 우두머리 10 · 같은 탑 번호로 기록 대결", tags:["전략","롤플레잉","로그라이크","탑오르기","디버프","로웬","3D"], post:93, pop:1, play:"rowen-spire.html", verify:"rowen-spire-verify.html", new:true },
+  { title:"꽃과 창 : 왕립 마창대회", sub:"가위바위보보다 치열한 창 한 자루! 16강부터 결승까지 5판 3선승 토너먼트 · 투구·가슴·방패·흘리기 네 기술 · 산산이 부서지는 나무 창 6종 · 장비 파손과 일격 낙마 · 영애에게 바치는 꽃 · 친구와 1대1", tags:["멀티","액션","전략","대전","역사","중세","토너먼트","3D"], post:94, pop:1, play:"royal-joust.html", verify:"royal-joust-verify.html", new:true },
+  { title:"어쩌다 구국기사 : 돈키호테 엉터리 편력기", sub:"잠옷 바람의 시골 노인, 어쩌다 나라를 구하다! 산초와 함께 떠나는 밝은 2D 도트 탑다운 액션 RPG · 본편 47단계 · 의뢰 19개 · 우두머리 10 · 입는 대로 바뀌는 모습 · 결말 3가지 · 저장 슬롯 3개", tags:["롤플레잉","액션","모험","코미디","고전소설","중세","도트"], post:95, pop:3, play:"accidental-knight.html", verify:"accidental-knight-verify.html", new:true },
   { title:"황야의 철도왕 : 대륙을 이어라", sub:"1850년, 철도 회사를 세워 서부와 동부를 이어라! 지역마다 철길을 직접 놓고 월드 뷰로 넘나드는 2D 도트 철도 타이쿤 · 지역 36곳 · 거점 60곳 · 생산지 99곳 · 열차 강도 총격전과 은신처 토벌 · 저장 슬롯 3개", tags:["일반","전략","타이쿤","철도","경영","서부","역사","도트","시뮬레이션"], post:96, play:"rail-baron.html", verify:"rail-baron-verify.html", new:true },
-  { title:"BENEATH : 교회 지하 실종사건", sub:"교회 지하에서 비명이 들리고 마을 사람이 사라진다! 언덕 아래에서 늪지, 고지대, 화산 평원, 설원, 숲, 사막의 무덤까지 이름 하나를 찾아가는 아홉 막짜리 2D 도트 고딕 다크판타지 액션 RPG · 딜러와 법사 · 고증 장비 165종과 유물 54종 · 구할 사람 40명 · 노멀·나이트메어·헬, 끝없이 이어지는 헬 회차 · 디버프 24종 · 저장코드로 기기 옮기기", tags:["롤플레잉","액션","던전","고딕","중세","역사","도트"], post:97, play:"beneath-the-hill.html", verify:"beneath-the-hill-verify.html", new:true },
+  { title:"BENEATH : 교회 지하 실종사건", sub:"교회 지하에서 비명이 들리고 마을 사람이 사라진다! 언덕 아래에서 늪지, 고지대, 화산 평원, 설원, 숲, 사막의 무덤까지 이름 하나를 찾아가는 아홉 막짜리 2D 도트 고딕 다크판타지 액션 RPG · 딜러와 법사 · 고증 장비 165종과 유물 54종 · 구할 사람 40명 · 노멀·나이트메어·헬, 끝없이 이어지는 헬 회차 · 디버프 24종 · 저장코드로 기기 옮기기", tags:["롤플레잉","액션","던전","고딕","중세","역사","도트"], post:97, pop:1, play:"beneath-the-hill.html", verify:"beneath-the-hill-verify.html", new:true },
   { title:"산타클로스 타이쿤 : 이브의 대작전", sub:"낮에는 공방, 밤에는 썰매! 편지를 읽고 선물을 만들고 포장해 굴뚝에 쏙 던져 넣는 2D 도트 크리스마스 타이쿤 · 도시 7곳 · 우는 아이·안 자는 아이 집은 지나가기 · 루돌프 폭주·버드스트라이크·지정 선물 디버프 3종 · 요정 상점 9종 · 저장 슬롯 3개", tags:["일반","액션","타이쿤","경영","크리스마스","도트","시뮬레이션"], post:98, play:"santa-tycoon.html", verify:"santa-tycoon-verify.html", new:true },
-  { title:"서유기 : 여든한 고비 - 2D 도트 택틱스 RPG", sub:"늘어나라, 여의봉! 돌원숭이의 탄생부터 성불까지 원작 백 회를 스물일곱 장으로 걷는 2D 도트 택틱스 RPG · 다섯 일행 · 높낮이·협공·오행 상극 턴제 전투 32번 · 숨은 상자 · 고증 살린 무기와 보물 · 원전 노트 · 난이도 3단계 · 서약 6종 · 저장 슬롯 3개", tags:["롤플레잉","전략","턴제","택틱스","고전소설","신화","도트"], post:101, play:"xiyou-tactics.html", verify:"xiyou-tactics-verify.html", new:true },
-  { title:"더 라스트 레퀴엠 : 마지막 진혼곡", sub:"종이 울리면 아침은 처음부터 다시 온다! 빵 냄새 나는 마을에서 시작해 검은 태양 아래로 걸어가는 2D 도트 다크판타지 액션 RPG · 검과 주문 두 갈래 · 고증 장비 157종과 유물 29종 · 지역 7곳 · 스스로 찾아내는 결말 5가지 · NORMAL부터 끝없는 HELL까지 · 저장 슬롯 3개", tags:["롤플레잉","액션","던전","다크판타지","타임루프","고딕","중세","도트"], post:102, play:"last-requiem.html", verify:"last-requiem-verify.html", new:true },
+  { title:"서유기 : 여든한 고비 - 2D 도트 택틱스 RPG", sub:"늘어나라, 여의봉! 돌원숭이의 탄생부터 성불까지 원작 백 회를 스물일곱 장으로 걷는 2D 도트 택틱스 RPG · 다섯 일행 · 높낮이·협공·오행 상극 턴제 전투 32번 · 숨은 상자 · 고증 살린 무기와 보물 · 원전 노트 · 난이도 3단계 · 서약 6종 · 저장 슬롯 3개", tags:["롤플레잉","전략","턴제","택틱스","고전소설","신화","도트"], post:101, pop:1, play:"xiyou-tactics.html", verify:"xiyou-tactics-verify.html", new:true },
+  { title:"더 라스트 레퀴엠 : 마지막 진혼곡", sub:"종이 울리면 아침은 처음부터 다시 온다! 빵 냄새 나는 마을에서 시작해 검은 태양 아래로 걸어가는 2D 도트 다크판타지 액션 RPG · 검과 주문 두 갈래 · 고증 장비 157종과 유물 29종 · 지역 7곳 · 스스로 찾아내는 결말 5가지 · NORMAL부터 끝없는 HELL까지 · 저장 슬롯 3개", tags:["롤플레잉","액션","던전","다크판타지","타임루프","고딕","중세","도트"], post:102, pop:8, play:"last-requiem.html", verify:"last-requiem-verify.html", new:true },
   { title:"49일 : 윤회의 문 - 저승 열 지옥 레이스", sub:"열 지옥을 모두 건너면 심판이 끝난다! 칼산 달리기, 끓는 솥 건너기, 참말 거짓말 가리기까지 지옥마다 종목이 바뀌는 3D 저승 철인경기 · 최대 8인 레이스 · 친구와 방 코드로 함께, 빈자리는 AI · 공덕이 업보다 무거우면 해탈, 가벼우면 환생 · 난이도 3단계", tags:["액션","레이싱","생존","신화","멀티","3D"], post:103, play:"samsara-gate.html", verify:"samsara-gate-verify.html", new:true },
 ];
